@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en" class="popup-shell">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Work &amp; Away</title>
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="popup.js"></script>
+</head>
+<body class="popup">
+  <div class="wallpaper" aria-hidden="true"></div>
+  <main aria-label="Work &amp; Away">
+    <button class="popup-launch" id="open-dashboard" type="button" aria-label="Show dashboard">
+      <span class="brand-mark icon" aria-hidden="true">schedule</span>
+      <span class="popup-launch-text">
+        <strong>Show dashboard</strong>
+        <span>Work &amp; Away</span>
+      </span>
+      <span class="icon" aria-hidden="true">arrow_outward</span>
+    </button>
+    <div class="popup-status">
+      <span class="status-dot" id="state-dot"></span>
+      <span id="status" title="">Reading timer…</span>
+      <button class="icon-button secondary" id="toggle" type="button" title="Pause tracking" aria-label="Pause tracking" disabled><span class="icon" aria-hidden="true">pause</span></button>
+      <button class="icon-button subtle" id="settings-link" type="button" title="Settings" aria-label="Open settings"><span class="icon" aria-hidden="true">settings</span></button>
+    </div>
+    <section class="popup-summary" aria-labelledby="popup-activity">
+      <div class="popup-section-heading">
+        <h2 id="popup-activity">Activity</h2>
+        <div class="segmented" role="group" aria-label="Activity period">
+          <button type="button" data-popup-range="today" aria-pressed="true">Today</button>
+          <button type="button" data-popup-range="week" aria-pressed="false">7 days</button>
+        </div>
+      </div>
+      <div class="popup-metrics">
+        <div class="popup-work"><h3><i class="phase-dot work"></i>Active work</h3><strong id="work-total">—</strong></div>
+        <div class="popup-short"><h3><i class="phase-dot pause"></i>Short idle</h3><strong id="pause-total">—</strong></div>
+        <div class="popup-idle"><h3><i class="phase-dot idle"></i>Long idle</h3><strong id="idle-total">—</strong></div>
+      </div>
+    </section>
+    <section class="popup-sites" aria-labelledby="sites-heading">
+      <div class="popup-section-heading">
+        <h2 id="sites-heading">Top websites</h2>
+        <button class="text-link" id="open-timeline" type="button">Timeline <span class="icon" aria-hidden="true">arrow_forward</span></button>
+      </div>
+      <ul id="sites"></ul>
+      <p class="empty" id="empty-sites" hidden>Websites will appear as you browse.</p>
+    </section>
+  </main>
+</body>
+</html>
