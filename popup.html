@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Five-Minute Web Timer</title>
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="view.js"></script>
+</head>
+<body class="popup">
+  <header class="popup-header">
+    <img src="icons/48.png" alt="" width="36" height="36">
+    <h1>Five-Minute Web Timer</h1>
+  </header>
+  <main>
+    <section class="summary">
+      <h2>Tracked today</h2>
+      <strong class="total" id="total">–</strong>
+      <p class="tracking-status" id="status">Reading timer…</p>
+    </section>
+    <section class="sites-section" aria-labelledby="sites-heading">
+      <h2 id="sites-heading">Top websites today</h2>
+      <ul class="site-list" id="sites"></ul>
+      <p class="empty" id="empty-sites" hidden>Websites will appear here as you browse.</p>
+    </section>
+    <button type="button" class="primary open-dashboard" id="open-dashboard">Open dashboard <span aria-hidden="true">↗</span></button>
+  </main>
+</body>
+</html>

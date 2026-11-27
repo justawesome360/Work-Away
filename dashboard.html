@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Five-Minute Web Timer</title>
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="view.js"></script>
+</head>
+<body class="dashboard">
+  <header class="topbar">
+    <div class="wrap brand">
+      <img src="icons/48.png" alt="" width="34" height="34">
+      <span>Five-Minute Web Timer</span>
+    </div>
+  </header>
+  <main class="wrap dashboard-main">
+    <section class="overview" aria-labelledby="date-heading">
+      <div class="overview-header">
+        <h1 id="date-heading">Browsing activity</h1>
+        <div class="controls">
+          <div class="day-controls">
+            <button type="button" id="previous" aria-label="Previous day">‹</button>
+            <input type="date" id="day" aria-label="Choose a date" required>
+            <button type="button" id="next" aria-label="Next day">›</button>
+          </div>
+          <button type="button" class="primary" id="export" disabled>Export CSV</button>
+        </div>
+      </div>
+      <div class="metrics">
+        <div>
+          <h2>Tracked time</h2>
+          <strong class="total" id="total">–</strong>
+        </div>
+        <div>
+          <h2>Websites</h2>
+          <strong id="site-count">–</strong>
+        </div>
+        <div>
+          <h2>Sessions</h2>
+          <strong id="session-count">–</strong>
+        </div>
+      </div>
+    </section>
+    <p class="error" id="error" role="alert" hidden>Couldn’t read your tracked time. Reopen the dashboard to try again.</p>
+    <div class="dashboard-grid">
+      <section class="panel" aria-labelledby="sites-heading">
+        <div class="panel-heading">
+          <h2 id="sites-heading">Time by website</h2>
+        </div>
+        <ul class="site-list" id="sites"></ul>
+        <p class="empty" id="empty-sites" hidden>No websites tracked on this day.</p>
+      </section>
+      <section class="panel" aria-labelledby="timeline-heading">
+        <div class="panel-heading">
+          <h2 id="timeline-heading">Timeline</h2>
+        </div>
+        <ol class="timeline" id="timeline"></ol>
+        <p class="empty" id="empty-timeline" hidden>No sessions on this day.</p>
+      </section>
+    </div>
+  </main>
+</body>
+</html>
