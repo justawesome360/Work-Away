@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Five-Minute Web Timer</title>
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="popup.js"></script>
+</head>
+<body class="popup">
+  <header class="popup-header">
+    <img src="icons/48.png" alt="" width="36" height="36">
+    <h1>Five-Minute Web Timer</h1>
+    <button class="icon-button subtle" id="settings-link" type="button" title="Settings" aria-label="Open settings"><span class="icon" aria-hidden="true">settings</span></button>
+  </header>
+  <main>
+    <div class="popup-status">
+      <span class="status-dot" id="state-dot"></span>
+      <span id="status" title="">Reading timer…</span>
+      <button class="icon-button secondary" id="toggle" type="button" title="Pause tracking" aria-label="Pause tracking" disabled><span class="icon" aria-hidden="true">pause</span></button>
+    </div>
+    <section class="popup-metrics" aria-label="Today's totals">
+      <div class="popup-work"><h2>Active work today</h2><strong id="work-total">—</strong></div>
+      <div class="popup-short"><h2>Short idle today</h2><strong id="pause-total">—</strong></div>
+    </section>
+    <section class="popup-sites" aria-labelledby="sites-heading">
+      <h2 id="sites-heading">Top websites today</h2>
+      <ul id="sites"></ul>
+      <p class="empty" id="empty-sites" hidden>Websites will appear as you browse.</p>
+    </section>
+    <button class="button primary full-width" id="open-dashboard" type="button">
+      Open dashboard <span class="icon" aria-hidden="true">arrow_outward</span>
+    </button>
+  </main>
+</body>
+</html>
