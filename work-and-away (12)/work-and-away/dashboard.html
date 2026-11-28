@@ -6,6 +6,7 @@
   <title>Work &amp; Away</title>
   <link rel="icon" type="image/png" sizes="32x32" href="icons/32.png">
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="graphs.css">
   <script type="module" src="dashboard.js"></script>
 </head>
 <body class="dashboard">
@@ -27,6 +28,7 @@
     <nav class="navigation" aria-label="Dashboard">
       <a href="#overview" data-page="overview" aria-current="page"><span class="icon" aria-hidden="true">bar_chart</span>Overview</a>
       <a href="#timeline" data-page="timeline"><span class="icon" aria-hidden="true">history</span>Timeline</a>
+      <a href="#graphs" data-page="graphs"><span class="icon" aria-hidden="true">monitoring</span>Graphs</a>
       <a href="#settings" data-page="settings"><span class="icon" aria-hidden="true">settings</span>Settings</a>
     </nav>
     <div class="rail-footer">
@@ -96,7 +98,7 @@
         <section class="metric metric-short" aria-labelledby="short-label">
           <div class="metric-heading"><span class="metric-icon icon" aria-hidden="true">pause</span><h2 id="short-label">Short Idle</h2></div>
           <strong class="metric-number" id="pause-total">—</strong>
-          <p id="pause-detail">Breaks below your idle cutoff</p>
+          <p>Short breaks or brief work outside the browser</p>
         </section>
         <section class="metric metric-long" aria-labelledby="long-label">
           <div class="metric-heading"><span class="metric-icon icon" aria-hidden="true">schedule</span><h2 id="long-label">Long Idle</h2></div>
@@ -210,6 +212,72 @@
         <span id="page-counter"></span>
         <button class="icon-button secondary" id="next-page" type="button" aria-label="Next page"><span class="icon" aria-hidden="true">chevron_right</span></button>
       </footer>
+    </section>
+
+    <section id="graphs-panel" hidden aria-label="Activity graphs">
+      <p class="card graph-status" id="graphs-status" role="status">Loading graphs…</p>
+      <div class="graphs-grid" id="graphs-content" hidden>
+        <section class="card graph-card" id="trend-card" aria-labelledby="trend-heading">
+          <header class="card-header">
+            <div><h2 id="trend-heading">Activity over time</h2><p id="graph-scale"></p></div>
+            <div class="segmented graph-switch" id="graph-trend-modes" role="group" aria-label="Trend chart type">
+              <button type="button" data-mode="bars" aria-pressed="true">Stacked bars</button>
+              <button type="button" data-mode="line" aria-pressed="false">Lines</button>
+            </div>
+          </header>
+          <div class="graph-key">
+            <span><i class="graph-swatch work" aria-hidden="true"></i>Active</span>
+            <span><i class="graph-swatch pause" aria-hidden="true"></i>Short idle</span>
+            <span><i class="graph-swatch idle" aria-hidden="true"></i>Long idle</span>
+          </div>
+          <div class="chart graph-trend" id="graph-trend"></div>
+          <p class="graph-inspector" id="trend-inspector" aria-hidden="true"></p>
+        </section>
+
+        <section class="card graph-card" id="mix-card" aria-labelledby="mix-heading">
+          <header class="card-header"><h2 id="mix-heading">Activity breakdown</h2></header>
+          <div id="graph-mix"></div>
+        </section>
+
+        <section class="card graph-card graph-wide" id="session-map-card" aria-labelledby="session-map-heading">
+          <header class="card-header">
+            <div><h2 id="session-map-heading">Session map</h2><p>Recorded time blocks during the day</p></div>
+            <div class="graph-field" id="graph-day-field">
+              <label for="graph-day">Day</label><input type="date" id="graph-day">
+            </div>
+          </header>
+          <div id="graph-sessions"></div>
+        </section>
+
+        <section class="card graph-card" id="heatmap-card" aria-labelledby="heatmap-heading">
+          <header class="card-header"><div><h2 id="heatmap-heading">When you’re active</h2><p>Active time by weekday and local hour</p></div></header>
+          <div id="graph-heatmap"></div>
+        </section>
+
+        <section class="card graph-card" id="lengths-card" aria-labelledby="lengths-heading">
+          <header class="card-header"><div><h2 id="lengths-heading">Session lengths</h2><p>Active entries by duration</p></div></header>
+          <div id="graph-lengths"></div>
+        </section>
+
+        <section class="card graph-card" id="rankings-card" aria-labelledby="rankings-heading">
+          <header class="card-header">
+            <div><h2 id="rankings-heading">Top activity</h2><p id="graph-rank-description">Ranked by active time</p></div>
+            <div class="segmented graph-switch" id="graph-rank-modes" role="group" aria-label="Group active time by">
+              <button type="button" data-mode="sites" aria-pressed="true">Websites</button>
+              <button type="button" data-mode="categories" aria-pressed="false">Categories</button>
+              <button type="button" data-mode="titles" aria-pressed="false">Tab titles</button>
+            </div>
+          </header>
+          <div id="graph-rankings"></div>
+        </section>
+
+        <section class="card graph-card" id="categories-graph-card" aria-labelledby="categories-graph-heading">
+          <header class="card-header">
+            <div><h2 id="categories-graph-heading">Category breakdown</h2><p>Categories inside · Websites outside</p></div>
+          </header>
+          <div id="graph-categories"></div>
+        </section>
+      </div>
     </section>
 
     <section class="settings-grid" id="settings-panel" hidden aria-label="Preferences">

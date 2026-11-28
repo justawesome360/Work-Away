@@ -503,7 +503,8 @@ tr:last-child td { border-bottom: 0; }
 .search-field .icon { font-size: 18px; }
 .search-field input { width: clamp(160px, 26vw, 320px); border: 0; background: transparent; outline: 0; }
 .results-label { display: flex; align-items: center; gap: 9px; min-height: 27px; margin-bottom: 7px; color: var(--muted); font-size: 12px; }
-.filter-chip { display: inline-flex; align-items: center; gap: 5px; border: 0; border-radius: 8px; padding: 4px 6px; background: var(--selected); color: var(--accent); }
+.filter-chip { display: inline-flex; align-items: center; gap: 5px; min-width: 0; border: 0; border-radius: 8px; padding: 4px 6px; background: var(--selected); color: var(--accent); }
+.filter-chip > span:first-child { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .filter-chip .icon { font-size: 15px; }
 .pagination { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding-top: 10px; color: var(--muted); font-size: 12px; }
 .pagination .icon-button { height: 30px; width: 30px; }

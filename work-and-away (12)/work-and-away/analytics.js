@@ -27,14 +27,19 @@ export function summarize(sessions) {
 
 export const categoryKey = name => name ? "category/" + name.toLowerCase() : "uncategorized";
 
-export function workByCategory(sessions, rules) {
+export function workByCategory(sessions, rules, { includeSites = false } = {}) {
   const groups = new Map();
   for (const row of sessions) {
     if (phaseOf(row) !== "work") continue;
     const name = sessionCategory(row, rules);
     const key = categoryKey(name);
     const group = groups.get(key) ?? { key, name: name || "Uncategorized", elapsed: 0 };
-    group.elapsed += row.end - row.start;
+    const elapsed = row.end - row.start;
+    group.elapsed += elapsed;
+    if (includeSites) {
+      group.sites ??= new Map();
+      group.sites.set(row.site, (group.sites.get(row.site) ?? 0) + elapsed);
+    }
     groups.set(key, group);
   }
   return [...groups.values()].sort((a, b) => b.elapsed - a.elapsed || a.name.localeCompare(b.name));
@@ -42,17 +47,22 @@ export function workByCategory(sessions, rules) {
 
 const emptyTotals = () => ({ work: 0, pause: 0, idle: 0 });
 
+export function* hourlySlices({ start, end }) {
+  for (let at = start; at < end;) {
+    const date = new Date(at);
+    const offset = ((date.getMinutes() * 60 + date.getSeconds()) * 1000) + date.getMilliseconds();
+    const next = Math.min(end, at + 3_600_000 - offset);
+    yield { hour: date.getHours(), elapsed: next - at };
+    at = next;
+  }
+}
+
 export function activityBuckets(sessions, from, to) {
   if (from === to) {
     const hours = Array.from({ length: 24 }, (_, hour) => ({ hour, ...emptyTotals() }));
     for (const row of sessions) {
-      for (let at = row.start; at < row.end;) {
-        const date = new Date(at);
-        const offset = ((date.getMinutes() * 60 + date.getSeconds()) * 1000) + date.getMilliseconds();
-        const next = Math.min(row.end, at + 3_600_000 - offset);
-        hours[date.getHours()][phaseOf(row)] += next - at;
-        at = next;
-      }
+      const phase = phaseOf(row);
+      for (const { hour, elapsed } of hourlySlices(row)) hours[hour][phase] += elapsed;
     }
     return hours;
   }
@@ -76,11 +86,6 @@ export function matchesBucket(row, bucket) {
   if (!bucket) return true;
   if (bucket.hour === undefined) return row.day >= bucket.from && row.day <= bucket.to;
 
-  for (let at = row.start; at < row.end;) {
-    const date = new Date(at);
-    if (date.getHours() === bucket.hour) return true;
-    const offset = ((date.getMinutes() * 60 + date.getSeconds()) * 1000) + date.getMilliseconds();
-    at += 3_600_000 - offset;
-  }
+  for (const { hour } of hourlySlices(row)) if (hour === bucket.hour) return true;
   return false;
 }

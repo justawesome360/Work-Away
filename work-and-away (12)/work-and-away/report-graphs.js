@@ -1,0 +1,487 @@
+import { activityScale, bucketName, renderActivityChart } from "./activity-chart.js";
+import { activityBuckets, matchesBucket, summarize, workByCategory } from "./analytics.js";
+import { activeHours, leadingGroups, matchesLength, rankTabTitles, sessionLengths, sessionsOnDay, weekdayOf } from "./graph-data.js";
+import { sessionCategory } from "./preferences.js";
+import { isDay, phaseOf } from "./tracking.js";
+import { byId, dateLabel, duration, element, hourLabel, symbol, timeLabel } from "./view.js";
+
+const phases = ["work", "pause", "idle"];
+const phaseLabels = { work: "Active", pause: "Short idle", idle: "Long idle" };
+const phaseColors = { work: "var(--accent-color)", pause: "var(--pause-color)", idle: "var(--idle-color)" };
+const categoryColors = ["var(--accent-color)", "#479f8b", "#a77cdf", "#dea052", "#d47c9e", "#8592ad"];
+const percent = new Intl.NumberFormat(undefined, { style: "percent", maximumFractionDigits: 1 });
+const shortWeekday = new Intl.DateTimeFormat(undefined, { weekday: "short", timeZone: "UTC" });
+const fullWeekday = new Intl.DateTimeFormat(undefined, { weekday: "long", timeZone: "UTC" });
+const weekdays = [1, 2, 3, 4, 5, 6, 0];
+const hourMs = 3_600_000;
+
+function chartButton(className, description, select) {
+  const button = element("button", className);
+  button.type = "button";
+  button.title = description;
+  button.setAttribute("aria-label", description);
+  button.addEventListener("click", select);
+  return button;
+}
+
+function inspect(button, readout, text) {
+  button.addEventListener("pointerenter", () => { readout.textContent = text; });
+  button.addEventListener("focus", () => { readout.textContent = text; });
+}
+
+function enableArrowKeys(container, buttons, columns, first = 0) {
+  let current = buttons[first];
+  for (const button of buttons) button.tabIndex = button === current ? 0 : -1;
+  container.addEventListener("focusin", event => {
+    if (!buttons.includes(event.target)) return;
+    current.tabIndex = -1;
+    current = event.target;
+    current.tabIndex = 0;
+  });
+  container.addEventListener("keydown", event => {
+    const index = buttons.indexOf(event.target);
+    if (index < 0) return;
+    const offsets = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -columns, ArrowDown: columns };
+    const next = event.key === "Home" ? 0 : event.key === "End" ? buttons.length - 1 : index + offsets[event.key];
+    if (buttons[next]) {
+      event.preventDefault();
+      buttons[next].focus();
+    }
+  });
+}
+
+function noWork(container) {
+  container.replaceChildren(element("p", "empty", "No active work in this period."));
+}
+
+function ringSegments(groups, total, className) {
+  const ring = element("div", className);
+  ring.ariaHidden = "true";
+  let sum = 0;
+  const stops = groups.filter(group => group.elapsed > 0).map(group => {
+    const start = sum / total * 100;
+    sum += group.elapsed;
+    return `${group.color} ${start}% ${sum / total * 100}%`;
+  });
+  ring.style.backgroundImage = `conic-gradient(${stops.join(", ")})`;
+  return ring;
+}
+
+function ringLabel(total, label) {
+  const center = element("div", "graph-ring-label");
+  center.append(element("strong", "", duration(total)), element("span", "", label));
+  center.title = `${duration(total, true)} ${label.toLowerCase()}`;
+  return center;
+}
+
+function swatch(color) {
+  const mark = element("span", "graph-swatch");
+  mark.ariaHidden = "true";
+  mark.style.backgroundColor = color;
+  return mark;
+}
+
+function legendRow({ name, elapsed, color }, total) {
+  const line = element("span", "graph-legend-line");
+  const label = element("span", "graph-legend-name");
+  label.append(swatch(color), element("span", "", name));
+  line.append(label, element("span", "graph-legend-value", duration(elapsed, true)),
+    element("span", "graph-share", percent.format(elapsed / total)));
+  return line;
+}
+
+function renderMix(totals, select) {
+  const container = byId("graph-mix");
+  const total = phases.reduce((sum, phase) => sum + totals[phase], 0);
+  const groups = phases.map(phase => ({
+    phase, name: phaseLabels[phase], elapsed: totals[phase], color: phaseColors[phase],
+  }));
+  const ring = element("div", "graph-ring");
+  ring.append(ringSegments(groups, total, "graph-ring-outer"), ringLabel(total, "Recorded time"));
+  const legend = element("ul", "graph-legend-list");
+  for (const group of groups) {
+    const { phase, name, elapsed } = group;
+    const item = element("li");
+    const row = chartButton("graph-legend-button",
+      `Show ${name.toLowerCase()} sessions, ${duration(elapsed, true)}, ${percent.format(elapsed / total)} of recorded time`,
+      () => select({ phase }));
+    row.append(legendRow(group, total));
+    item.append(row);
+    legend.append(item);
+  }
+  const layout = element("div", "graph-ring-layout");
+  layout.append(ring, legend);
+  container.replaceChildren(layout);
+}
+
+function topOfHour(at) {
+  const date = new Date(at);
+  return at - date.getMinutes() * 60_000 - date.getSeconds() * 1000 - date.getMilliseconds();
+}
+
+function renderSessionMap({ sessions, preferences }, day, select) {
+  const container = byId("graph-sessions");
+  const { lanes, start, end } = sessionsOnDay(sessions, day);
+  if (start === undefined) {
+    container.replaceChildren(element("p", "empty", "No sessions on this day."));
+    return;
+  }
+  const left = topOfHour(start);
+  const right = topOfHour(end - 1) + hourMs;
+  const position = at => (at - left) / (right - left) * 100;
+  const tickStep = Math.ceil((right - left) / (hourMs * 5)) * hourMs;
+  const ticks = [];
+  for (let at = left; at < right; at += tickStep) ticks.push(at);
+  // Keep nearby axis labels from colliding when the last interval is partial.
+  if (right - ticks.at(-1) < tickStep / 2) ticks.pop();
+  ticks.push(right);
+
+  const map = element("div", "graph-map");
+  const axis = element("div", "graph-map-axis");
+  axis.ariaHidden = "true";
+  for (const at of ticks) {
+    const tick = element("span", "graph-map-tick", hourLabel(new Date(at).getHours()));
+    tick.style.left = `${position(at)}%`;
+    axis.append(tick);
+  }
+  map.append(axis);
+  const readout = element("p", "graph-inspector", "Select a time block to open its Timeline entry.");
+  readout.ariaHidden = "true";
+  const buttons = [];
+  for (const phase of phases) {
+    const lane = element("div", "graph-map-lane");
+    const name = phaseLabels[phase];
+    const track = element("div", "graph-track");
+    for (const at of ticks.slice(1, -1)) {
+      const line = element("span", "graph-map-gridline");
+      line.style.left = `${position(at)}%`;
+      track.append(line);
+    }
+    for (const row of lanes[phase]) {
+      const label = row.label || row.site || (phase === "work" ? "Offline work" : name);
+      const when = `${timeLabel(row.start)} – ${timeLabel(row.end)}`;
+      const title = preferences.showTabTitles && row.tabTitle;
+      const category = phase === "work" && sessionCategory(row, preferences.categories);
+      const details = [name, label === name ? "" : label, title, category, when, duration(row.end - row.start, true)]
+        .filter(Boolean).join(" · ");
+      const button = chartButton(`graph-block ${phase}`, `Show session, ${details}`, () => select({
+        selection: {
+          label: `${dateLabel(row.day)} · ${timeLabel(row.start)}`,
+          matches: entry => entry.id === row.id && entry.day === row.day && entry.start === row.start,
+        },
+      }));
+      button.style.left = `${position(row.start)}%`;
+      button.style.width = `${position(row.end) - position(row.start)}%`;
+      inspect(button, readout, details);
+      buttons.push({ button, start: row.start });
+      track.append(button);
+    }
+    const marker = element("span", "graph-lane-label");
+    marker.append(swatch(phaseColors[phase]), element("span", "", name));
+    lane.append(marker, track);
+    map.append(lane);
+  }
+  enableArrowKeys(map, buttons.sort((a, b) => a.start - b.start).map(entry => entry.button), 1);
+  container.replaceChildren(map, readout);
+}
+
+function heatColor(fraction) {
+  return `color-mix(in srgb, var(--heat-peak) ${fraction ? 12 + fraction * 88 : 0}%, var(--soft))`;
+}
+
+function renderHeatmap(active, select) {
+  const container = byId("graph-heatmap");
+  if (!active.length) return noWork(container);
+  const heat = activeHours(active);
+  const peak = Math.max(...heat.flat());
+  const readout = element("p", "graph-inspector");
+  readout.ariaHidden = "true";
+  const table = element("table", "graph-heatmap");
+  table.setAttribute("aria-label", "Active time by weekday and local hour");
+  const heading = element("tr");
+  const emptyHead = element("th", "graph-heatmap-day");
+  emptyHead.scope = "col";
+  emptyHead.append(element("span", "sr-only", "Weekday"));
+  heading.append(emptyHead);
+  const hours = Array.from({ length: 24 }, (_, i) => i);
+  for (const hour of hours) {
+    const head = element("th");
+    head.scope = "col";
+    head.append(element("span", hour % 6 ? "sr-only" : "", hourLabel(hour)));
+    heading.append(head);
+  }
+  const head = element("thead");
+  head.append(heading);
+  table.append(head);
+
+  const tableBody = element("tbody");
+  const buttons = [];
+  let peakIndex = -1;
+  for (const weekday of weekdays) {
+    const date = Date.UTC(2024, 0, weekday || 7);
+    const name = fullWeekday.format(date);
+    const line = element("tr");
+    const axis = element("th", "graph-heatmap-day", shortWeekday.format(date));
+    axis.scope = "row";
+    line.append(axis);
+    for (const hour of hours) {
+      const elapsed = heat[weekday][hour];
+      const label = `${name} · ${bucketName({ hour })}`;
+      const details = `${label} · ${duration(elapsed, true)} active`;
+      const tile = chartButton("graph-heat-tile", `Show sessions, ${details}`, () => select({
+        phase: "work",
+        selection: { label, matches: row => weekdayOf(row.day) === weekday && matchesBucket(row, { hour }) },
+      }));
+      tile.style.backgroundColor = heatColor(elapsed / peak);
+      if (elapsed === peak && peakIndex < 0) {
+        peakIndex = buttons.length;
+        readout.textContent = `Peak · ${details}`;
+      }
+      inspect(tile, readout, details);
+      const cell = element("td");
+      cell.append(tile);
+      line.append(cell);
+      buttons.push(tile);
+    }
+    tableBody.append(line);
+  }
+  table.append(tableBody);
+  enableArrowKeys(table, buttons, 24, peakIndex);
+  const scroll = element("div", "graph-overflow");
+  scroll.append(table);
+  const scale = element("div", "graph-heat-scale");
+  scale.setAttribute("aria-label", `Heatmap scale from 0 seconds to ${duration(peak, true)}`);
+  scale.append(element("span", "", "0"));
+  for (const degree of [0, .25, .5, .75, 1]) scale.append(swatch(heatColor(degree)));
+  scale.append(element("span", "", duration(peak, true)));
+  const footer = element("div", "graph-heat-footer");
+  footer.append(readout, scale);
+  container.replaceChildren(scroll, footer);
+}
+
+function renderLengths(active, select) {
+  const container = byId("graph-lengths");
+  if (!active.length) return noWork(container);
+  const bins = sessionLengths(active);
+  const peak = Math.max(...bins.map(bin => bin.count));
+  const plot = element("ul", "graph-histogram");
+  for (const bin of bins) {
+    const { label, count } = bin;
+    const item = element("li");
+    const button = chartButton("graph-histogram-column",
+      `Show active entries lasting ${label}, ${count.toLocaleString()} ${count === 1 ? "entry" : "entries"}`,
+      () => select({ phase: "work", selection: { label: `Duration ${label}`, matches: row => matchesLength(row, bin) } }));
+    const bar = element("span", "graph-histogram-bar");
+    bar.style.setProperty("--height", `${count / peak * 100}%`);
+    bar.append(element("span", "graph-histogram-count", count.toLocaleString()));
+    const field = element("span", "graph-histogram-track");
+    field.append(bar);
+    button.append(field, element("span", "graph-histogram-label", label));
+    item.append(button);
+    plot.append(item);
+  }
+  container.replaceChildren(plot);
+}
+
+function renderRankings(mode, { sites, categories, active, totals, preferences }, select) {
+  const container = byId("graph-rankings");
+  const description = byId("graph-rank-description");
+  description.textContent = "Share of active time";
+  if (mode === "titles" && !preferences.showTabTitles) {
+    container.replaceChildren(element("p", "empty", "Turn on Show tab titles in Timeline to see this report."));
+    return;
+  }
+  if (!active.length) return noWork(container);
+  const groups = mode === "sites" ? sites.map(site => ({ ...site, name: site.site }))
+    : mode === "categories" ? categories : rankTabTitles(active);
+  if (!groups.length) {
+    container.replaceChildren(element("p", "empty", mode === "titles"
+      ? "No tab titles recorded in this period." : "No website activity in this period."));
+    return;
+  }
+
+  const limit = 6;
+  if (groups.length > limit) description.textContent = `Top ${limit} of ${groups.length.toLocaleString()} · Share of active time`;
+  const list = element("ul", "graph-rank-list");
+  for (const { name, site, key, elapsed } of groups.slice(0, limit)) {
+    const share = percent.format(elapsed / totals.work);
+    const button = chartButton("graph-rank-button",
+      `Show sessions for ${name}${mode === "titles" ? " on " + site : ""}, ${duration(elapsed, true)}, ${share} of active time`,
+      () => {
+        const selection = mode === "titles"
+          ? { label: name, needsTabTitles: true, matches: row => row.tabTitle === name }
+          : undefined;
+        select({ site, category: key, phase: "work", selection });
+      });
+    const title = element("span", "graph-rank-name", name);
+    if (mode === "titles") title.append(element("small", "", site));
+    const text = element("span", "graph-rank-line");
+    text.append(title, element("span", "graph-legend-value", duration(elapsed, true)),
+      element("span", "graph-share", share));
+    const track = element("span", "graph-rank-track");
+    const fill = element("span", "graph-rank-fill");
+    fill.style.width = `${elapsed / totals.work * 100}%`;
+    track.append(fill);
+    button.append(text, track);
+    const item = element("li");
+    item.append(button);
+    list.append(item);
+  }
+  container.replaceChildren(list);
+}
+
+function categoryBreakdown(groups) {
+  return leadingGroups(groups, 5, "Other categories").map((group, index) => {
+    const color = categoryColors[index];
+    const sites = group.sites ? [...group.sites].map(([site, elapsed]) => ({
+      site, name: site || "Offline work", elapsed,
+    })).sort((a, b) => b.elapsed - a.elapsed || a.name.localeCompare(b.name)) : [];
+    const children = sites.length ? leadingGroups(sites, 3, "Other websites") : [group];
+    return {
+      ...group,
+      color,
+      children: children.map((site, i) => ({
+        ...site, color: `color-mix(in srgb, ${color} ${86 - i * 19}%, var(--surface))`,
+      })),
+    };
+  });
+}
+
+function renderCategories(categories, total, select) {
+  const container = byId("graph-categories");
+  if (!total) return noWork(container);
+  const groups = categoryBreakdown(categories);
+  const ring = element("div", "graph-ring category-ring");
+  ring.append(ringSegments(groups, total, "graph-ring-inner"),
+    ringSegments(groups.flatMap(group => group.children), total, "graph-ring-outer"),
+    ringLabel(total, "Active time"));
+  const legend = element("ul", "graph-legend-list");
+  for (const group of groups) {
+    const { key, name } = group;
+    const item = element("li");
+    if (!key) {
+      const row = element("div", "graph-legend-static");
+      row.append(legendRow(group, total));
+      item.append(row);
+      legend.append(item);
+      continue;
+    }
+    const detail = element("details", "graph-category-detail");
+    const summary = element("summary");
+    summary.title = name;
+    summary.append(symbol("chevron_right"), legendRow(group, total));
+    const list = element("ul", "graph-category-sites");
+    const showCategory = chartButton("graph-legend-button",
+      `Show all active sessions in ${name}`, () => select({ category: key, phase: "work" }));
+    showCategory.textContent = "Open in Timeline";
+    const all = element("li");
+    all.append(showCategory);
+    list.append(all);
+    for (const site of group.children) {
+      const child = element("li");
+      const data = legendRow(site, total);
+      if (site.site === undefined) {
+        const row = element("div", "graph-legend-static");
+        row.append(data);
+        child.append(row);
+      } else {
+        const button = chartButton("graph-legend-button",
+          `Show ${site.name} in ${name}, ${duration(site.elapsed, true)}, ${percent.format(site.elapsed / total)} of active time`,
+          () => select({
+            site: site.site, category: key, phase: "work",
+            selection: site.site ? undefined : { label: "Offline work", matches: row => !row.site },
+          }));
+        button.append(data);
+        child.append(button);
+      }
+      list.append(child);
+    }
+    detail.append(summary, list);
+    item.append(detail);
+    legend.append(item);
+  }
+  const layout = element("div", "graph-ring-layout");
+  layout.append(ring, legend);
+  container.replaceChildren(layout);
+}
+
+function bindModes(id, update) {
+  const buttons = [...byId(id).querySelectorAll("button")];
+  for (const button of buttons) {
+    button.addEventListener("click", () => {
+      for (const item of buttons) item.setAttribute("aria-pressed", String(item === button));
+      update(button.dataset.mode);
+    });
+  }
+}
+
+export function bindGraphs(select) {
+  const date = byId("graph-day");
+  const status = byId("graphs-status");
+  let report;
+  let day;
+  let range;
+  let trendMode = "bars";
+  let rankMode = "sites";
+
+  function renderTrend() {
+    const { buckets, from, to } = report;
+    byId("graph-scale").textContent = activityScale(from, to);
+    const readout = byId("trend-inspector");
+    readout.textContent = "Select a time period to open its sessions in Timeline.";
+    renderActivityChart(byId("graph-trend"), buckets, {
+      phases,
+      mode: trendMode,
+      labels: phaseLabels,
+      onSelect: bucket => select({ bucket, phases }),
+      onInspect: (name, details) => { readout.textContent = [name, ...details].join(" · "); },
+    });
+  }
+
+  bindModes("graph-trend-modes", mode => {
+    trendMode = mode;
+    renderTrend();
+  });
+  bindModes("graph-rank-modes", mode => {
+    rankMode = mode;
+    renderRankings(rankMode, report, select);
+  });
+  date.addEventListener("change", () => {
+    if (isDay(date.value) && date.value >= report.from && date.value <= report.to) day = date.value;
+    else date.value = day;
+    renderSessionMap(report, day, select);
+  });
+
+  return (data, failed) => {
+    const hasData = Boolean(data?.sessions.length);
+    byId("graphs-content").hidden = !hasData;
+    status.hidden = hasData || failed;
+    status.textContent = data ? "No sessions in this period." : "Loading graphs…";
+    if (!hasData) {
+      report = undefined;
+      return;
+    }
+
+    const { sessions, from, to, preferences } = data;
+    const key = from + "/" + to;
+    if (key !== range) {
+      range = key;
+      day = sessions.at(-1).day;
+    }
+    date.min = from;
+    date.max = to;
+    date.value = day;
+    byId("graph-day-field").hidden = from === to;
+    const { totals, sites } = summarize(sessions);
+    const active = sessions.filter(row => phaseOf(row) === "work");
+    const categories = workByCategory(active, preferences.categories, { includeSites: true });
+    report = { ...data, totals, sites, categories, active, buckets: activityBuckets(sessions, from, to) };
+    renderTrend();
+    renderMix(totals, select);
+    renderSessionMap(report, day, select);
+    renderHeatmap(active, select);
+    renderLengths(active, select);
+    renderRankings(rankMode, report, select);
+    renderCategories(categories, totals.work, select);
+  };
+}

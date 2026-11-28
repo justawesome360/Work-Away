@@ -1,14 +1,16 @@
 import { activityBuckets, categoryKey, matchesBucket, PHASE_LABELS, summarize, workByCategory } from "./analytics.js";
-import { daysInRange, isDay, localDay, offsetDay, phaseOf } from "./tracking.js";
+import { activityScale, bucketName, renderActivityChart } from "./activity-chart.js";
+import { isDay, localDay, offsetDay, phaseOf } from "./tracking.js";
 import { readPreferences, sessionCategory } from "./preferences.js";
-import { backupIsDue, byId, calendarTime, dateLabel, download, duration, element, exportCsv, hourLabel, overrideAction, rangeLabel, send, setTheme, siteMark, symbol, timeLabel, timerStatus } from "./view.js";
+import { backupIsDue, byId, calendarTime, dateLabel, download, duration, element, exportCsv, overrideAction, rangeLabel, send, setTheme, siteMark, symbol, timeLabel, timerStatus } from "./view.js";
 import { bindReportingSettings } from "./dashboard-settings.js";
 import { bindEntryEditor } from "./entry-editor.js";
 import { afterAppearanceSaves } from "./appearance-settings.js";
 import { tabDetails } from "./timeline-tab-details.js";
+import { bindGraphs } from "./report-graphs.js";
 
 const PAGE_SIZE = 30;
-const headings = { overview: "Overview", timeline: "Timeline", settings: "Settings" };
+const headings = { overview: "Overview", timeline: "Timeline", graphs: "Graphs", settings: "Settings" };
 const presets = { today: 1, week: 7, month: 30 };
 const chartPhases = ["work", "pause", "idle"];
 const domainSearch = byId("search");
@@ -35,7 +37,7 @@ let loadedRange = "";
 let preferences = readPreferences();
 let sessions = [];
 let filtered = [];
-let bucketFilter = null;
+let chartFilter = null;
 let selectedSite = "";
 let pageIndex = 0;
 let request = 0;
@@ -43,6 +45,7 @@ let progress;
 let liveStatus;
 let statusLoading = false;
 const renderReportingSettings = bindReportingSettings(applyPreferences);
+const renderGraphs = bindGraphs(showTimeline);
 const openEntry = bindEntryEditor(async (entry, type, previousEntry) => {
   if (type === "remove-entry") notice(previousEntry?.origin ? "Correction undone." : "Entry removed.");
   else notice("Entry saved.");
@@ -80,11 +83,17 @@ function showPage() {
   renderRangeControls();
   renderCurrentPage();
   if (settingsSection) focusSettingsSection(settingsSection);
+  if (previousPage === "graphs" && page === "timeline") {
+    const heading = byId("heading");
+    heading.tabIndex = -1;
+    heading.focus({ preventScroll: true });
+  }
 }
 
 function renderCurrentPage() {
   exportButton.disabled = !loaded || (page === "timeline" ? filtered.length : sessions.length) === 0;
   byId("add-entry").disabled = !loaded;
+  if (page === "graphs") renderGraphs(loaded ? { sessions, from, to, preferences } : undefined, !byId("report-error").hidden);
   if (!loaded) return;
   if (page === "overview") renderOverview();
   if (page === "timeline") renderTimeline();
@@ -95,6 +104,7 @@ function renderPreferences() {
   byId("cutoff").value = String(preferences.idleMinutes);
   byId("theme").value = preferences.theme;
   showTabTitles.checked = preferences.showTabTitles;
+  if (chartFilter?.needsTabTitles && !preferences.showTabTitles) chartFilter = null;
   toggle.querySelector(".icon").textContent = preferences.paused ? "play_arrow" : "pause";
   byId("toggle-label").textContent = preferences.paused ? "Resume tracking" : "Pause tracking";
   toggle.disabled = false;
@@ -200,7 +210,7 @@ function setRange(first, last, mode) {
   from = first;
   to = last;
   preset = mode;
-  bucketFilter = null;
+  chartFilter = null;
   pageIndex = 0;
   if (loadedRange !== `${from}/${to}`) {
     loaded = false;
@@ -226,7 +236,6 @@ function browseDay(offset) {
 
 function renderOverview() {
   const { totals, sites } = summarize(sessions);
-  const breaks = new Set(sessions.filter(row => phaseOf(row) === "pause").map(row => row.id)).size;
   byId("work-total").textContent = duration(totals.work, true);
   byId("pause-total").textContent = duration(totals.pause, true);
   byId("idle-total").textContent = duration(totals.idle, true);
@@ -234,9 +243,6 @@ function renderOverview() {
   const offline = sessions.some(row => phaseOf(row) === "work" && !row.site);
   const websiteCount = sites.length === 1 ? "1 website" : `${sites.length} websites`;
   byId("work-detail").textContent = offline ? (sites.length ? websiteCount + " + offline work" : "Offline work") : websiteCount;
-  byId("pause-detail").textContent = breaks
-    ? `${breaks} short ${breaks === 1 ? "break" : "breaks"}`
-    : "Breaks below your idle cutoff";
   byId("domains-count").textContent = sites.length > 6 ? `Showing 6 of ${sites.length}` : "Ranked by active work";
   byId("domains-empty").hidden = sites.length > 0;
   byId("domains").replaceChildren(...sites.slice(0, 6).map(({ site, elapsed }) => {
@@ -311,66 +317,12 @@ function renderInsights(workTime) {
   byId("overview-insights").hidden = !showCategories && !goals.length;
 }
 
-function bucketName(item) {
-  if (item.hour !== undefined) return `${hourLabel(item.hour)} – ${hourLabel((item.hour + 1) % 24)}`;
-  return item.from === item.to ? dateLabel(item.from) : `${dateLabel(item.from)} – ${dateLabel(item.to)}`;
-}
-
 function renderChart() {
   const phases = chartPhases.filter(phase => byId(`show-${phase}`).checked);
-  const oneDay = from === to;
-  byId("activity-scale").textContent = oneDay
-    ? "By hour"
-    : daysInRange(from, to) <= 28 ? "By day" : "Grouped by date range";
-  if (!phases.length) {
-    byId("chart").replaceChildren(element("p", "empty chart-empty", "Select an activity to show it on the chart."));
-    return;
-  }
-
-  const buckets = activityBuckets(sessions, from, to);
-  const height = record => phases.reduce((sum, key) => sum + record[key], 0);
-  const peak = Math.max(0, ...buckets.map(height));
-  const step = [15_000, 60_000, 300_000, 900_000, 1_800_000, 3_600_000, 7_200_000, 14_400_000, 43_200_000]
-    .find(size => size * 3 >= peak) ?? Math.ceil(peak / 10_800_000) * 3_600_000;
-  const ceiling = step * 3;
-
-  const axis = element("div", "chart-axis");
-  for (const value of [ceiling, step * 2, step, 0]) {
-    axis.append(element("span", "", duration(value)));
-  }
-  axis.ariaHidden = "true";
-  const grid = element("div", "chart-grid");
-  grid.style.setProperty("--columns", buckets.length);
-  const plot = element("div", "plot");
-  const labels = element("div", "chart-dates");
-
-  buckets.forEach((item, index) => {
-    const name = bucketName(item);
-    const details = phases.map(phase => `${PHASE_LABELS[phase]} ${duration(item[phase], true)}`);
-    const button = element("button", "chart-column");
-    button.type = "button";
-    button.title = [name, ...details].join("\n");
-    button.setAttribute("aria-label", `Show sessions for ${[name, ...details].join(", ")}`);
-    const stack = element("span", "chart-stack");
-    stack.style.height = `${height(item) * 100 / ceiling}%`;
-    for (const phase of phases) {
-      if (!item[phase]) continue;
-      const bar = element("span", `chart-segment ${phase}`);
-      bar.style.flexGrow = item[phase];
-      stack.append(bar);
-    }
-    button.append(stack);
-    button.addEventListener("click", () => showTimeline({ bucket: item, phases }));
-    plot.append(button);
-
-    const spacing = Math.ceil(buckets.length / 7);
-    const visible = index % spacing === 0 || index === buckets.length - 1;
-    const label = oneDay ? hourLabel(item.hour) : dateLabel(item.from);
-    labels.append(element("span", "", visible ? label : ""));
+  byId("activity-scale").textContent = activityScale(from, to);
+  renderActivityChart(byId("chart"), activityBuckets(sessions, from, to), {
+    phases, onSelect: bucket => showTimeline({ bucket, phases }),
   });
-
-  grid.append(plot, labels);
-  byId("chart").replaceChildren(axis, grid);
 }
 
 function sessionRow(row, editable = false) {
@@ -453,8 +405,7 @@ function renderTimeline() {
       : [row.site, row.label, row.note].some(value => (value ?? "").toLowerCase().includes(search)))
     && (phase === "all" || phaseOf(row) === phase)
     && (!category || categoryKey(sessionCategory(row, preferences.categories)) === category)
-    && matchesBucket(row, bucketFilter)
-    && (!bucketFilter || bucketFilter.phases.includes(phaseOf(row))));
+    && (!chartFilter || chartFilter.matches(row)));
   if (timelineSort === "newest") filtered.reverse();
   const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   pageIndex = Math.min(pageIndex, pages - 1);
@@ -462,8 +413,13 @@ function renderTimeline() {
   byId("timeline-rows").replaceChildren(...rows.map(row => sessionRow(row, true)));
   byId("timeline-empty").hidden = filtered.length > 0;
   byId("results-count").textContent = `${filtered.length.toLocaleString()} ${filtered.length === 1 ? "session" : "sessions"}`;
-  byId("clear-bucket").hidden = !bucketFilter;
-  if (bucketFilter) byId("bucket-label").textContent = bucketName(bucketFilter);
+  const clearChart = byId("clear-bucket");
+  clearChart.hidden = !chartFilter;
+  if (chartFilter) {
+    byId("bucket-label").textContent = chartFilter.label;
+    clearChart.title = chartFilter.label;
+    clearChart.setAttribute("aria-label", `Clear chart filter for ${chartFilter.label}`);
+  }
   byId("pages").hidden = pages < 2;
   byId("previous-page").disabled = pageIndex === 0;
   byId("next-page").disabled = pageIndex === pages - 1;
@@ -471,11 +427,14 @@ function renderTimeline() {
   exportButton.disabled = filtered.length === 0;
 }
 
-function showTimeline({ site = "", bucket, phases, category = "", phase = "all" } = {}) {
+function showTimeline({ site = "", bucket, phases, category = "", phase = "all", selection } = {}) {
   pageIndex = 0;
   selectedSite = site;
   domainSearch.value = site;
-  bucketFilter = bucket ? { ...bucket, phases } : null;
+  chartFilter = selection ?? (bucket ? {
+    label: bucketName(bucket),
+    matches: row => phases.includes(phaseOf(row)) && matchesBucket(row, bucket),
+  } : null);
   phaseFilter.value = phase;
   categoryFilter.value = category;
   if (location.hash === "#timeline") showPage();
@@ -577,7 +536,7 @@ showTabTitles.addEventListener("change", async () => {
   showTabTitles.disabled = false;
 });
 byId("clear-bucket").addEventListener("click", () => {
-  bucketFilter = null;
+  chartFilter = null;
   pageIndex = 0;
   renderTimeline();
 });

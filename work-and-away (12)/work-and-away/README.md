@@ -26,6 +26,12 @@ Use the arrows beside the date to browse one day at a time. Select the date labe
 
 Use **Show dashboard** at the top of the toolbar popup. The popup also shows activity and top sites for today or the past seven days and provides shortcuts to the timeline and settings.
 
+## Explore your activity
+
+Open **Graphs** and choose a date range. Switch between stacked bars and line trends, review the activity mix, and pick a day on the session map to see its recorded time blocks. The heatmap groups active time by weekday and local hour. The session-length histogram counts active entries in each duration range.
+
+In **Top activity**, group active time by website, category, or recorded tab title. Expand a row in **Category breakdown** to see its leading websites. Select a chart bar, time block, or legend entry to open the matching sessions in Timeline. Graphs uses history from this browser profile.
+
 ## Edit and organize your history
 
 Use **Timeline → Add entry** to record a call, offline work, or a break. Open a session’s editor to correct its timestamps or activity type, or to add a label and notes. An entry replaces automatic time it overlaps, so the same minutes only count once. **Undo correction** restores the original tracked time. Entries, labels, notes, and website categories are included in history backups. The timeline can filter by category and search notes. CSV exports include labels, categories, notes, and any recorded tab titles.
