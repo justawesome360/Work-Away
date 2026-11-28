@@ -9,12 +9,6 @@ Since this isn't on the Chrome Web Store **YET**, you can load it manually in ab
 
 <img width="3643" height="1665" alt="image" src="https://github.com/user-attachments/assets/74b2f3f0-c02f-40d3-95c4-7e8537fa3117" />
 
-<img width="3773" height="1683" alt="image" src="https://github.com/user-attachments/assets/11da06ce-164f-473f-be19-0767aca4aa11" />
-
-<img width="2016" height="1690" alt="image" src="https://github.com/user-attachments/assets/4186f6bb-1979-4fee-ba79-6bdc71b35d9a" />
-
-<img width="3772" height="1661" alt="image" src="https://github.com/user-attachments/assets/102b13b0-586e-4bcb-8c25-e8a330112700" />
-
 **DISCLAIMERS**
 
 * **AI-Generated Project:** This extension was generated using AI with small manual revisions done myself. All credit goes to ChatGPT for generating the code. I am not a programmer and do not consider myself one. I had it build this strictly for my own personal use and decided to share it publicly in case anyone else finds it useful. I think it did an unbelievable job personally. I used ChatGPT 6.2 Sol in Work Mode on Max Effort. It used about 90% of a single 5 hour usage window, no additional credits were needed to be purchased. I have the Plus Plan.
@@ -44,3 +38,11 @@ I made this for my **Vivaldi** browser, so it should work any Chromium-based bro
 If it does not work, please let me know and I will try to fix it.
 
 No support for Gecko based browsers like Firefox yet. Sorry. If this somehow becomes super popular I will add Gecko support.
+
+# Gallery
+
+<img width="3773" height="1683" alt="image" src="https://github.com/user-attachments/assets/11da06ce-164f-473f-be19-0767aca4aa11" />
+
+<img width="2016" height="1690" alt="image" src="https://github.com/user-attachments/assets/4186f6bb-1979-4fee-ba79-6bdc71b35d9a" />
+
+<img width="3772" height="1661" alt="image" src="https://github.com/user-attachments/assets/102b13b0-586e-4bcb-8c25-e8a330112700" />
