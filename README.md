@@ -10,11 +10,11 @@
 A Chromium extension (Chrome, Vivaldi, Brave, Opera) that automatically tracks your work, break, away time, and personal browsing habits. Features customizable "soft idle" thresholds for paid short breaks and nostalgic Y2K Frutiger Aero themes. 100% free, open-source, and zero data tracking.
 
 ## Why I Made This
-I work from home and got exhausted manually logging my working time. I tried other time-tracking extensions, but they lacked a **"soft idle"** feature. Where I live, the law says any breaks less than 30 minutes are paid—so I built this to automatically separate short paid breaks from actual non-working away time. 
+I work from home and got exhausted manually logging my working time. I tried other time-tracking extensions, but they lacked a **"soft idle"** feature. Where I live, the law says any breaks less than 20 minutes are paid, so I built this to automatically separate short paid breaks from actual non-working away time. 
 
 You can adjust the soft idle threshold to whatever works for you (1 minute, 5 minutes, 30 minutes—it doesn't matter).
 
-I also added a bunch of fun customization options to make it pretty and make it yours, including the ability to make it look like proper **Y2K / Frutiger Aero**!
+I also added a bunch of fun customization options to make it look nice and make it yours, including the ability to make it look like **Y2K / Frutiger Aero**!
 
 ## Supported Browsers
 I made this for my **Vivaldi** browser, so it should work any Chromium-based browser:
