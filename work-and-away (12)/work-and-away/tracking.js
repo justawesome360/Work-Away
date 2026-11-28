@@ -1,4 +1,9 @@
 const MAX_UNOBSERVED_MS = 6 * 60 * 1000;
+export const INPUT_IDLE_SECONDS = 15;
+
+export function readTabTitle(value) {
+  return typeof value === "string" ? value.trim() || undefined : undefined;
+}
 
 export function localDay(timestamp = Date.now()) {
   const date = new Date(timestamp);
@@ -58,11 +63,12 @@ function finishQuiet(changes, quiet, end) {
 }
 
 export function advance(previous, sample, browserId) {
-  const { at, site, status, quietSince, pauseMinutes } = sample;
+  const { at, site, tabTitle, status, quietSince, pauseMinutes } = sample;
   const sameSession = previous?.browserId === browserId && at >= previous.checkedAt;
   const prior = sameSession && (previous.quiet || canContinue(previous, browserId, at))
     ? previous : null;
   const working = prior?.visit;
+  const earlierVisits = prior?.recentVisits ?? [];
   const away = status === "unfocused" || status === "idle" || status === "locked";
   let quiet = prior?.quiet ? { ...prior.quiet } : null;
   const changes = [];
@@ -79,12 +85,15 @@ export function advance(previous, sample, browserId) {
   }
 
   if (working && away) {
-    const start = Math.max(working.start, Math.min(quietSince ?? at, at));
+    const start = Math.max(earlierVisits[0]?.start ?? working.start, Math.min(quietSince ?? at, at));
     quiet = {
       start, until: start + pauseMinutes * 60_000, site: working.site,
       id: crypto.randomUUID(), pending: true,
     };
-    updateSegment(changes, working, working.end, start);
+    for (const visit of earlierVisits) {
+      if (visit.end > start) updateSegment(changes, visit, visit.end, Math.max(visit.start, start));
+    }
+    updateSegment(changes, working, working.end, Math.max(working.start, start));
   } else if (working) {
     updateSegment(changes, working, working.end, at);
   }
@@ -95,11 +104,22 @@ export function advance(previous, sample, browserId) {
   }
 
   let visit = null;
+  let recentVisits = [];
   if (status === "tracking") {
-    visit = working?.site === site
+    const sameSite = working && working.site === site;
+    const sameTitle = working?.tabTitle === tabTitle;
+    if (sameSite) {
+      // Keep recent title transitions available for the idle timer's backdating.
+      const cutoff = at - (INPUT_IDLE_SECONDS + 1) * 1000;
+      recentVisits = earlierVisits.filter(row => row.end > cutoff);
+      if (!sameTitle && working.start < at) recentVisits.push({ ...working, end: at });
+    }
+    visit = sameSite && sameTitle
       ? { ...working, end: at }
-      : { id: crypto.randomUUID(), site, start: at, end: at, kind: "work" };
+      : { id: crypto.randomUUID(), site, start: at, end: at, kind: "work", ...(tabTitle ? { tabTitle } : {}) };
   }
   const phase = quiet ? "break" : status;
-  return { state: { browserId, checkedAt: at, status: phase, visit, quiet }, changes };
+  const state = { browserId, checkedAt: at, status: phase, visit, quiet };
+  if (recentVisits.length) state.recentVisits = recentVisits;
+  return { state, changes };
 }

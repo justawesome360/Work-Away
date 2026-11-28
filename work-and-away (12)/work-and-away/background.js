@@ -1,5 +1,5 @@
 import { allEdits, allSessions, mergeHistory, readAppearance, readTracker, saveEdit, saveTracking, sessionsForRange } from "./history.js";
-import { advance, canContinue, isDay, localDay, phaseOf } from "./tracking.js";
+import { advance, canContinue, INPUT_IDLE_SECONDS, isDay, localDay, phaseOf, readTabTitle } from "./tracking.js";
 import { changePreferences, isExcluded, readCategoryRules, readPreferences } from "./preferences.js";
 import { makeBackup, readBackup } from "./backup.js";
 import { backupDueAt, trackingWindow, weekStart } from "./schedule.js";
@@ -8,7 +8,6 @@ import { makeSettingsFile, readSettingsFile } from "./settings-file.js";
 
 const HEARTBEAT = "save-session";
 const SCHEDULE_BOUNDARY = "tracking-hours";
-const INPUT_IDLE_SECONDS = 15;
 let pending = Promise.resolve();
 let browserId;
 let previous;
@@ -49,7 +48,8 @@ async function foreground(windowId) {
   if (!tab?.url || tab.incognito) return { status: "browser-page" };
   const url = new URL(tab.url);
   if (url.protocol !== "http:" && url.protocol !== "https:") return { status: "browser-page" };
-  return { status: "tracking", site: url.hostname.replace(/\.$/, "") };
+  const tabTitle = tab.status === "loading" || tab.pendingUrl ? undefined : tab.title;
+  return { status: "tracking", site: url.hostname.replace(/\.$/, ""), tabTitle };
 }
 
 async function lastInputTime(observation, checkedAt) {
@@ -85,6 +85,7 @@ async function transition(observation, prior, settings) {
   const { open } = trackingWindow(at, settings.schedule, settings.overrideUntil);
   const status = trackingStatus(front, idleEvent ?? idle, settings, open);
   const current = { at, site: front.site, status, pauseMinutes: settings.idleMinutes };
+  if (settings.showTabTitles && status === "tracking") current.tabTitle = readTabTitle(front.tabTitle);
   let earlier = [];
   if (settings.schedule && prior?.browserId === browserId && (prior.visit || prior.quiet) && prior.checkedAt <= at) {
     const window = trackingWindow(prior.checkedAt, settings.schedule, settings.overrideUntil);
@@ -213,16 +214,21 @@ function changeSession(message) {
       return {};
     }
     let origin = current?.origin;
+    let source = current;
     if (!current && message.origin) {
       origin = readOrigin(message.origin);
       const raw = await sessionsForRange(origin.day, origin.day);
       const rows = visibleSessions(raw, edits, origin.day, origin.day);
-      if (!rows.some(row => row.id === origin.id && row.entryStart === undefined
-        && row.start <= origin.start && row.end >= origin.end)) {
+      source = rows.find(row => row.id === origin.id && row.entryStart === undefined
+        && row.start <= origin.start && row.end >= origin.end);
+      if (!source) {
         throw new Error("This session changed. Close the editor and open it again.");
       }
     }
-    const entry = readEdit({ ...message.entry, id: current?.id ?? crypto.randomUUID(), origin, updatedAt, deleted: false });
+    const entry = readEdit({
+      ...message.entry, id: current?.id ?? crypto.randomUUID(), origin, updatedAt, deleted: false, tabTitle: source?.tabTitle,
+    });
+    if (entry.site !== source?.site) delete entry.tabTitle;
     if (entry.end > at) throw new Error("Choose an end time in the past.");
     if (editConflict(entry, edits)) throw new Error("This time overlaps another manual entry. Edit that entry or choose a different time.");
     await saveEdit(entry);
@@ -302,7 +308,13 @@ chrome.idle.onStateChanged.addListener(idleEvent => refresh({ idleEvent }));
 chrome.windows.onFocusChanged.addListener(windowId => refresh({ windowId }));
 chrome.tabs.onActivated.addListener(() => refresh());
 chrome.tabs.onUpdated.addListener((_id, change, tab) => {
-  if (change.url && tab.active) refresh();
+  if (!tab.active) return;
+  if (change.url) refresh();
+  else if ((!browserId || preferences.showTabTitles) && (change.title !== undefined || change.status === "complete")) {
+    withObservation(undefined, observation => {
+      if (preferences.showTabTitles) return checkpoint(observation);
+    });
+  }
 });
 chrome.tabs.onRemoved.addListener(() => refresh());
 chrome.tabs.onReplaced.addListener(() => refresh());

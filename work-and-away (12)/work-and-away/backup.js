@@ -1,4 +1,4 @@
-import { isDay } from "./tracking.js";
+import { isDay, readTabTitle } from "./tracking.js";
 import { hostFromInput, readCategoryRules } from "./preferences.js";
 import { readEdit, validId } from "./sessions.js";
 
@@ -22,7 +22,8 @@ export function readBackup(backup) {
       || end <= start || end - start > 48 * 3_600_000 || !["work", "pause", "idle"].includes(kind)) {
       throw new Error("The backup contains an invalid session. No history was imported.");
     }
-    return { id, day, site, start, end, kind };
+    const tabTitle = kind === "work" ? readTabTitle(session.tabTitle) : undefined;
+    return { id, day, site, start, end, kind, ...(tabTitle ? { tabTitle } : {}) };
   });
   if (backup.version === 1) return { sessions, edits: [], categories: [] };
   if (!Array.isArray(backup.edits) || !Array.isArray(backup.categories)) throw new Error("This backup is incomplete.");

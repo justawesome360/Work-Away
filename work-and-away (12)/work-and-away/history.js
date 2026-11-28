@@ -145,8 +145,9 @@ export async function mergeHistory(incoming, liveIds, edits, preferences) {
         added += 1;
       } else if (!liveIds.has(session.id) && saved.site === session.site
         && saved.start === session.start && canExtend(saved, session)) {
-        store.put(session);
-        existing.set(id, session);
+        const updated = saved.tabTitle ? { ...session, tabTitle: saved.tabTitle } : session;
+        store.put(updated);
+        existing.set(id, updated);
         extended += 1;
       }
     }

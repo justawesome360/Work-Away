@@ -5,6 +5,7 @@ import { backupIsDue, byId, calendarTime, dateLabel, download, duration, element
 import { bindReportingSettings } from "./dashboard-settings.js";
 import { bindEntryEditor } from "./entry-editor.js";
 import { afterAppearanceSaves } from "./appearance-settings.js";
+import { tabDetails } from "./timeline-tab-details.js";
 
 const PAGE_SIZE = 30;
 const headings = { overview: "Overview", timeline: "Timeline", settings: "Settings" };
@@ -13,6 +14,7 @@ const chartPhases = ["work", "pause", "idle"];
 const domainSearch = byId("search");
 const phaseFilter = byId("phase-filter");
 const categoryFilter = byId("category-filter");
+const showTabTitles = byId("show-tab-titles");
 const sort = byId("sort");
 const exportButton = byId("export");
 const toggle = byId("toggle");
@@ -56,7 +58,10 @@ function showPage() {
   const nextPage = settingsSection ? "settings" : route;
   if (Object.hasOwn(headings, nextPage)) page = nextPage;
   if (previousPage !== page || route === "settings") window.scrollTo(0, 0);
-  if (previousPage !== page) byId("report-notice").hidden = true;
+  if (previousPage !== page) {
+    byId("report-notice").hidden = true;
+    document.querySelector(".tab-details:popover-open")?.hidePopover();
+  }
   byId("heading").textContent = headings[page];
   for (const name of Object.keys(headings)) {
     byId(`${name}-panel`).hidden = name !== page;
@@ -87,6 +92,7 @@ function renderPreferences() {
   setTheme(preferences.theme);
   byId("cutoff").value = String(preferences.idleMinutes);
   byId("theme").value = preferences.theme;
+  showTabTitles.checked = preferences.showTabTitles;
   toggle.querySelector(".icon").textContent = preferences.paused ? "play_arrow" : "pause";
   byId("toggle-label").textContent = preferences.paused ? "Resume tracking" : "Pause tracking";
   toggle.disabled = false;
@@ -372,6 +378,9 @@ function sessionRow(row, editable = false) {
   details.append(element("strong", "session-name", name));
   const meta = element("div", "session-meta");
   const category = sessionCategory(row, preferences.categories);
+  if (editable && preferences.showTabTitles && row.tabTitle) {
+    details.append(tabDetails(row, PHASE_LABELS[phase], category));
+  }
   if (row.label && phase !== "work") meta.append(element("span", "", PHASE_LABELS[phase]));
   if (row.label && row.site) meta.append(element("span", "", row.site));
   if (category) meta.append(element("span", "category-tag", category));
@@ -540,6 +549,12 @@ for (const input of [phaseFilter, categoryFilter, sort]) {
     renderTimeline();
   });
 }
+showTabTitles.addEventListener("change", async () => {
+  showTabTitles.disabled = true;
+  await applyPreferences({ showTabTitles: showTabTitles.checked });
+  showTabTitles.checked = preferences.showTabTitles;
+  showTabTitles.disabled = false;
+});
 byId("clear-bucket").addEventListener("click", () => {
   bucketFilter = null;
   pageIndex = 0;

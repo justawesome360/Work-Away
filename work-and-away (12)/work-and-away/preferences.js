@@ -67,6 +67,7 @@ export function readPreferences(saved = {}) {
       : [],
     categories: readCategoryRules(saved.categories),
     combinedTotal: saved.combinedTotal === true,
+    showTabTitles: saved.showTabTitles === true,
     schedule: readSchedule(saved.schedule),
     overrideUntil: Number.isSafeInteger(saved.overrideUntil) && saved.overrideUntil > 0 ? saved.overrideUntil : 0,
     backupReminder: readReminder(saved.backupReminder),

@@ -1,5 +1,5 @@
 import { categoryName, hostFromInput } from "./preferences.js";
-import { isDay, localDay, offsetDay } from "./tracking.js";
+import { isDay, localDay, offsetDay, readTabTitle } from "./tracking.js";
 
 export const validId = value => typeof value === "string" && /^[a-z0-9_-]{1,128}$/i.test(value);
 const validTime = time => Number.isSafeInteger(time) && isDay(localDay(time));
@@ -28,12 +28,14 @@ export function readEdit(value) {
   if (value.site != null && (typeof value.site !== "string" || (value.site.trim() && !site))) {
     throw new Error("Enter a website such as example.com or leave it blank.");
   }
+  const tabTitle = kind === "work" && site && value.origin ? readTabTitle(value.tabTitle) : undefined;
   return {
     id, updatedAt, start, end, kind, site,
     label: textField(value.label, 100),
     note: textField(value.note, 1000),
     category: categoryName(value.category),
     ...(value.origin ? { origin: readOrigin(value.origin) } : {}),
+    ...(tabTitle ? { tabTitle } : {}),
   };
 }
 
