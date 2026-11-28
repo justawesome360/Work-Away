@@ -1,4 +1,4 @@
-* **DISCLAIMERS**
+**DISCLAIMERS**
 
 * **AI-Generated Project:** This entire extension was generated using AI. All credit goes to ChatGPT for generating the code. I am not a programmer and do not consider myself one. I built this strictly for my own personal use and decided to share it publicly in case anyone else finds it useful. I think it did an unbelievable job personally.
 
