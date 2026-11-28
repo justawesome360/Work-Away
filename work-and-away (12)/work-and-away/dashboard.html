@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Work &amp; Away</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/32.png">
   <link rel="stylesheet" href="styles.css">
   <script type="module" src="dashboard.js"></script>
 </head>
@@ -12,13 +13,15 @@
     <defs>
       <filter id="panel-glass-tint" color-interpolation-filters="sRGB"><feColorMatrix type="matrix"></feColorMatrix></filter>
       <filter id="sidebar-glass-tint" color-interpolation-filters="sRGB"><feColorMatrix type="matrix"></feColorMatrix></filter>
+      <filter id="background-glass-tint" color-interpolation-filters="sRGB"><feColorMatrix type="matrix"></feColorMatrix></filter>
     </defs>
   </svg>
   <div class="wallpaper" aria-hidden="true"></div>
+  <div class="background-glass" aria-hidden="true"></div>
   <a class="skip-link" href="#main">Skip to content</a>
   <aside class="rail">
     <a class="brand" href="#overview">
-      <span class="brand-mark icon" aria-hidden="true">schedule</span>
+      <img class="brand-mark" src="icons/128.png" width="36" height="36" alt="">
       <span>Work &amp; Away</span>
     </a>
     <nav class="navigation" aria-label="Dashboard">
@@ -33,7 +36,7 @@
   </aside>
 
   <main class="workspace" id="main" tabindex="-1">
-    <header class="page-header">
+    <header class="page-header" id="page-header">
       <div>
         <h1 id="heading">Overview</h1>
         <p class="page-description" id="period-label"></p>
@@ -46,8 +49,28 @@
           <span class="icon" aria-hidden="true">download</span>Export CSV
         </button>
       </div>
+      <nav class="settings-nav" id="settings-nav" aria-label="Jump to a setting" hidden>
+        <button class="button secondary small" type="button" data-settings-section="tracking-settings">Tracking</button>
+        <button class="button secondary small" type="button" data-settings-section="reporting-settings">Reporting</button>
+        <button class="button secondary small" type="button" data-settings-section="history-settings">History</button>
+        <button class="button secondary small" type="button" data-settings-section="appearance-settings">Appearance</button>
+        <button class="button secondary small" type="button" data-settings-section="popup-settings">Toolbar popup</button>
+        <button class="button secondary small" type="button" data-settings-section="about-settings">About</button>
+      </nav>
     </header>
     <p class="alert" id="report-error" role="alert" hidden></p>
+    <p class="notice" id="report-notice" role="status" hidden></p>
+    <div class="card timer-strip" id="live-status" hidden>
+      <span class="status-dot" id="live-dot" aria-hidden="true"></span>
+      <span class="timer-label" id="live-label"></span>
+      <span class="timer-detail" id="live-detail"></span>
+      <button class="button secondary small" id="schedule-override" type="button" hidden></button>
+    </div>
+    <div class="card timer-strip reminder-strip" id="backup-due" hidden>
+      <span class="icon" aria-hidden="true">schedule</span>
+      <strong>History backup due</strong>
+      <button class="text-link" id="open-backup" type="button">Open History <span class="icon" aria-hidden="true">arrow_forward</span></button>
+    </div>
 
     <div class="range-bar" id="range-bar" aria-label="Date range">
       <div class="segmented">
@@ -72,6 +95,10 @@
           <strong class="metric-number" id="pause-total">—</strong>
           <p id="pause-detail">Breaks below your idle cutoff</p>
         </section>
+      </div>
+
+      <div class="card compact-summary" id="combined-summary" hidden>
+        <span>Active work + short idle</span><strong id="combined-total">—</strong>
       </div>
 
       <div class="overview-grid">
@@ -99,6 +126,21 @@
         </section>
       </div>
 
+      <div class="overview-grid insight-grid" id="overview-insights" hidden>
+        <section class="card" id="categories-card" aria-labelledby="categories-title" hidden>
+          <header class="card-header">
+            <div><h2 id="categories-title">Work by category</h2><p>Active work in this date range</p></div>
+          </header>
+          <ul class="domains-list" id="category-totals"></ul>
+        </section>
+        <section class="card" id="goals-card" aria-labelledby="goals-title" hidden>
+          <header class="card-header">
+            <div><h2 id="goals-title">Work goals</h2><p>Active work against your targets</p></div>
+          </header>
+          <ul class="goal-list" id="goal-progress"></ul>
+        </section>
+      </div>
+
       <section class="card recent-card" aria-labelledby="recent-title">
         <header class="card-header">
           <h2 id="recent-title">Recent sessions</h2>
@@ -118,7 +160,7 @@
       <header class="card-header timeline-header">
         <label class="search-field">
           <span class="icon" aria-hidden="true">search</span>
-          <input type="search" id="search" aria-label="Search websites" placeholder="Search websites" autocomplete="off">
+          <input type="search" id="search" aria-label="Search websites, labels, and notes" placeholder="Search sessions" autocomplete="off">
         </label>
         <div class="timeline-controls">
           <label class="sr-only" for="phase-filter">Activity type</label>
@@ -128,8 +170,13 @@
             <option value="pause">Short idle</option>
             <option value="idle">Not working / Idle</option>
           </select>
+          <label class="sr-only" for="category-filter">Category</label>
+          <select id="category-filter"><option value="">All categories</option></select>
           <label class="sr-only" for="sort">Sort sessions</label>
           <select id="sort"><option value="oldest">Oldest first</option><option value="newest">Newest first</option></select>
+          <button class="button primary" id="add-entry" type="button" disabled>
+            <span class="icon" aria-hidden="true">add</span>Add entry
+          </button>
         </div>
       </header>
       <div class="results-label">
@@ -140,7 +187,7 @@
       </div>
       <div class="table-scroll">
         <table>
-          <thead><tr><th scope="col">Activity</th><th scope="col">Date</th><th scope="col">Time</th><th scope="col" class="right">Duration</th></tr></thead>
+          <thead><tr><th scope="col">Activity</th><th scope="col">Date</th><th scope="col">Time</th><th scope="col" class="right">Duration</th><th scope="col"><span class="sr-only">Edit</span></th></tr></thead>
           <tbody id="timeline-rows"></tbody>
         </table>
       </div>
@@ -153,8 +200,9 @@
     </section>
 
     <section class="settings-grid" id="settings-panel" hidden aria-label="Preferences">
+      <p class="notice" id="settings-notice" role="status" hidden></p>
       <p id="appearance-notice" class="appearance-notice" role="status" hidden></p>
-      <section class="card settings-card">
+      <section class="card settings-card" id="appearance-settings">
         <header class="card-header"><div class="settings-title"><span class="metric-icon icon" aria-hidden="true">dark_mode</span><h2>Appearance</h2></div></header>
         <div class="settings-row">
           <label for="theme">Theme</label>
@@ -216,7 +264,7 @@
             </label>
           </div>
           <div class="wallpaper-settings" id="wallpaper-controls" hidden>
-            <div class="wallpaper-preview" aria-hidden="true">
+            <div class="wallpaper-preview" id="wallpaper-preview" aria-hidden="true">
               <span class="icon" id="wallpaper-placeholder">upload</span>
             </div>
             <div class="wallpaper-fields">
@@ -238,9 +286,9 @@
                 <output for="wallpaper-overlay" id="wallpaper-overlay-value">35%</output>
                 <input id="wallpaper-overlay" type="range" min="0" max="90" value="35">
               </div>
-              <label class="appearance-toggle"><input id="wallpaper-popup" type="checkbox"> Show in toolbar popup</label>
             </div>
           </div>
+          <div id="background-glass-controls"></div>
         </fieldset>
       </section>
 
@@ -260,7 +308,7 @@
             <div class="range-control">
               <label for="panel-transparency">Panel transparency</label>
               <output for="panel-transparency" id="panel-transparency-value">0%</output>
-              <input id="panel-transparency" type="range" min="0" max="50" value="0" aria-describedby="panel-blur-help">
+              <input id="panel-transparency" type="range" min="0" max="100" value="0" aria-describedby="panel-blur-help">
             </div>
             <div class="range-control">
               <label for="panel-blur">Blur behind panels</label>
@@ -268,7 +316,7 @@
               <input id="panel-blur" type="range" min="0" max="28" value="0" aria-describedby="panel-blur-help">
             </div>
           </div>
-          <p class="field-help" id="panel-blur-help">0% makes panels fully opaque. Increase transparency to see the blur behind them.</p>
+          <p class="field-help" id="panel-blur-help">0% gives panels a solid fill. At 100%, the fill is clear. Blur and glass have their own controls.</p>
           <label class="appearance-toggle"><input id="glass-panels" type="checkbox" aria-controls="glass-settings"> Glass finish</label>
           <div class="glass-settings" id="glass-settings" hidden>
             <h3 id="glass-style-title">Glass style</h3>
@@ -307,6 +355,11 @@
                 <output for="glass-saturation" id="glass-saturation-value">100%</output>
                 <input id="glass-saturation" type="range" min="0" max="200" value="100">
               </div>
+              <div class="range-control">
+                <label for="glass-blur">Glass blur</label>
+                <output for="glass-blur" id="glass-blur-value">0 px</output>
+                <input id="glass-blur" type="range" min="0" max="28" value="0">
+              </div>
             </div>
             <p class="field-help" id="glass-transparency-help">100% hides the finish. Panel transparency controls how much wallpaper shows behind the cards.</p>
           </div>
@@ -331,7 +384,7 @@
               <div class="range-control">
                 <label for="sidebar-transparency">Sidebar transparency</label>
                 <output for="sidebar-transparency" id="sidebar-transparency-value">0%</output>
-                <input id="sidebar-transparency" type="range" min="0" max="50" value="0">
+                <input id="sidebar-transparency" type="range" min="0" max="100" value="0">
               </div>
               <div class="range-control">
                 <label for="sidebar-blur">Blur behind sidebar</label>
@@ -377,6 +430,11 @@
                   <output for="sidebar-glass-saturation" id="sidebar-glass-saturation-value">100%</output>
                   <input id="sidebar-glass-saturation" type="range" min="0" max="200" value="100">
                 </div>
+                <div class="range-control">
+                  <label for="sidebar-glass-blur">Sidebar glass blur</label>
+                  <output for="sidebar-glass-blur" id="sidebar-glass-blur-value">0 px</output>
+                  <input id="sidebar-glass-blur" type="range" min="0" max="28" value="0">
+                </div>
               </div>
               <p class="field-help" id="sidebar-glass-transparency-help">100% hides the finish. Sidebar transparency controls how much wallpaper shows behind it.</p>
             </div>
@@ -384,7 +442,169 @@
         </fieldset>
       </section>
 
-      <section class="card settings-card">
+      <section class="card settings-card" id="popup-settings">
+        <header class="card-header">
+          <div class="settings-title"><span class="metric-icon icon" aria-hidden="true">arrow_outward</span><h2 id="popup-settings-title">Toolbar popup</h2></div>
+        </header>
+        <fieldset class="appearance-fields panel-settings" data-appearance-controls aria-labelledby="popup-settings-title" disabled>
+          <label class="appearance-toggle">
+            <input type="checkbox" id="popup-sync" checked aria-controls="popup-controls" aria-describedby="popup-sync-help">
+            Sync with dashboard appearance
+          </label>
+          <p class="field-help" id="popup-sync-help">Follow the dashboard’s background, colors, and panels. Turn off sync to customize the popup.</p>
+          <div id="popup-controls" class="popup-controls" hidden>
+            <details class="popup-options" open>
+              <summary>Background</summary>
+              <div class="popup-option-fields">
+                <div class="background-mode">
+                  <label for="popup-background-mode">Popup background</label>
+                  <select id="popup-background-mode" aria-controls="popup-solid-background-settings popup-wallpaper-controls">
+                    <option value="solid">Solid color</option><option value="image">Image</option>
+                  </select>
+                </div>
+                <div id="popup-solid-background-settings">
+                  <div class="appearance-heading">
+                    <h3>Background presets</h3>
+                    <button class="button secondary small" id="reset-popup-canvas" type="button">Use theme color</button>
+                  </div>
+                  <div class="palette-rows" id="popup-background-presets"></div>
+                  <label class="color-field canvas-field">
+                    <input id="popup-canvas-color" type="color" value="#f7f8fb" aria-label="Popup background color">
+                    <span>Custom background <output for="popup-canvas-color" id="popup-canvas-color-value">Theme default</output></span>
+                  </label>
+                </div>
+                <div class="wallpaper-settings" id="popup-wallpaper-controls" hidden>
+                  <div class="wallpaper-preview" id="popup-wallpaper-preview" aria-hidden="true">
+                    <span class="icon" id="popup-wallpaper-placeholder">upload</span>
+                  </div>
+                  <div class="wallpaper-fields">
+                    <div class="wallpaper-file">
+                      <p id="popup-wallpaper-name">No image selected</p>
+                      <div class="input-actions">
+                        <button class="button secondary" type="button" id="choose-popup-wallpaper"><span class="icon" aria-hidden="true">upload</span>Choose image</button>
+                        <button class="button subtle" type="button" id="remove-popup-wallpaper" hidden>Remove</button>
+                        <input id="popup-wallpaper-file" type="file" accept="image/*" aria-label="Choose popup background image" hidden>
+                      </div>
+                    </div>
+                    <div class="range-control">
+                      <label for="popup-wallpaper-blur">Image blur</label>
+                      <output for="popup-wallpaper-blur" id="popup-wallpaper-blur-value">0 px</output>
+                      <input id="popup-wallpaper-blur" type="range" min="0" max="36" value="0">
+                    </div>
+                    <div class="range-control">
+                      <label for="popup-wallpaper-overlay">Image overlay</label>
+                      <output for="popup-wallpaper-overlay" id="popup-wallpaper-overlay-value">35%</output>
+                      <input id="popup-wallpaper-overlay" type="range" min="0" max="90" value="35">
+                    </div>
+                    <p id="popup-wallpaper-error" class="appearance-notice" role="status" hidden></p>
+                  </div>
+                </div>
+                <div id="popup-background-glass-controls"></div>
+              </div>
+            </details>
+            <details class="popup-options">
+              <summary>Colors</summary>
+              <div class="popup-option-fields">
+                <div class="appearance-heading">
+                  <h3>Accent presets</h3>
+                  <button class="button secondary small" id="reset-popup-colors" type="button">Reset colors</button>
+                </div>
+                <div class="palette-rows" id="popup-palettes"></div>
+                <div class="color-fields">
+                  <label class="color-field">
+                    <input id="popup-accent-color" type="color" value="#6655ed" aria-label="Popup Accent 1 color">
+                    <span>Accent 1 <output for="popup-accent-color" id="popup-accent-color-value">#6655ED</output></span>
+                  </label>
+                  <label class="color-field">
+                    <input id="popup-accent-2-color" type="color" value="#8196c4" aria-label="Popup Accent 2 color">
+                    <span>Accent 2 <output for="popup-accent-2-color" id="popup-accent-2-color-value">Default</output></span>
+                  </label>
+                  <label class="color-field">
+                    <input id="popup-pause-color" type="color" value="#27a38b" aria-label="Popup Short idle color">
+                    <span>Short idle <output for="popup-pause-color" id="popup-pause-color-value">#27A38B</output></span>
+                  </label>
+                  <label class="color-field">
+                    <input id="popup-idle-color" type="color" value="#7b86a3" aria-label="Popup Long idle color">
+                    <span>Long idle <output for="popup-idle-color" id="popup-idle-color-value">#7B86A3</output></span>
+                  </label>
+                </div>
+                <button class="button secondary small" id="reset-popup-accent-2" type="button">Reset Accent 2</button>
+              </div>
+            </details>
+            <details class="popup-options">
+              <summary>Panel effects</summary>
+              <div class="popup-option-fields">
+                <div class="surface-color-row">
+                  <label class="color-field">
+                    <input id="popup-panel-color" type="color" value="#ffffff" aria-label="Popup panel color">
+                    <span>Panel color <output for="popup-panel-color" id="popup-panel-color-value">Theme default</output></span>
+                  </label>
+                  <button class="button secondary small" id="reset-popup-panel-color" type="button">Use theme color</button>
+                </div>
+                <div class="panel-sliders">
+                  <div class="range-control">
+                    <label for="popup-panel-transparency">Panel transparency</label>
+                    <output for="popup-panel-transparency" id="popup-panel-transparency-value">0%</output>
+                    <input id="popup-panel-transparency" type="range" min="0" max="100" value="0">
+                  </div>
+                  <div class="range-control">
+                    <label for="popup-panel-blur">Blur behind panels</label>
+                    <output for="popup-panel-blur" id="popup-panel-blur-value">0 px</output>
+                    <input id="popup-panel-blur" type="range" min="0" max="28" value="0">
+                  </div>
+                </div>
+                <label class="appearance-toggle"><input id="popup-glass-panels" type="checkbox" aria-label="Popup glass finish" aria-controls="popup-glass-settings"> Glass finish</label>
+                <div class="glass-settings" id="popup-glass-settings" hidden>
+                  <h3 id="popup-glass-style-title">Glass style</h3>
+                  <div class="glass-choices" id="popup-glass-styles" role="group" aria-labelledby="popup-glass-style-title"></div>
+                  <div id="popup-glass-image-controls" hidden>
+                    <div class="wallpaper-file texture-file">
+                      <p id="popup-glass-name">No image selected</p>
+                      <div class="input-actions">
+                        <button class="button secondary" type="button" id="choose-popup-glass"><span class="icon" aria-hidden="true">upload</span>Choose texture</button>
+                        <button class="button subtle" type="button" id="remove-popup-glass" hidden>Remove</button>
+                        <input id="popup-glass-file" type="file" accept="image/*" aria-label="Choose popup glass image" hidden>
+                      </div>
+                    </div>
+                    <p id="popup-glass-error" class="appearance-notice" role="status" hidden></p>
+                  </div>
+                  <div class="surface-color-row">
+                    <label class="color-field">
+                      <input id="popup-glass-color" type="color" value="#dce6ff" aria-label="Popup glass color">
+                      <span>Glass color <output for="popup-glass-color" id="popup-glass-color-value">Original</output></span>
+                    </label>
+                    <button class="button secondary small" id="reset-popup-glass-color" type="button">Use original color</button>
+                  </div>
+                  <div class="panel-sliders">
+                    <div class="range-control">
+                      <label for="popup-glass-intensity">Glass intensity</label>
+                      <output for="popup-glass-intensity" id="popup-glass-intensity-value">50%</output>
+                      <input id="popup-glass-intensity" type="range" min="0" max="100" value="50">
+                    </div>
+                    <div class="range-control">
+                      <label for="popup-glass-transparency">Glass transparency</label>
+                      <output for="popup-glass-transparency" id="popup-glass-transparency-value">0%</output>
+                      <input id="popup-glass-transparency" type="range" min="0" max="100" value="0">
+                    </div>
+                    <div class="range-control">
+                      <label for="popup-glass-saturation">Glass saturation</label>
+                      <output for="popup-glass-saturation" id="popup-glass-saturation-value">100%</output>
+                      <input id="popup-glass-saturation" type="range" min="0" max="200" value="100">
+                    </div>
+                    <div class="range-control">
+                      <label for="popup-glass-blur">Glass blur</label>
+                      <output for="popup-glass-blur" id="popup-glass-blur-value">0 px</output>
+                      <input id="popup-glass-blur" type="range" min="0" max="28" value="0">
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </details>
+          </div>
+        </fieldset>
+      </section>
+
+      <section class="card settings-card" id="tracking-settings">
         <header class="card-header"><div class="settings-title"><span class="metric-icon icon" aria-hidden="true">schedule</span><h2>Tracking</h2></div></header>
         <form id="cutoff-form" class="settings-row">
           <div>
@@ -407,9 +627,68 @@
           </form>
           <ul class="excluded-list" id="excluded-domains"></ul>
         </div>
+        <form class="settings-block" id="schedule-form">
+          <div class="settings-block-heading">
+            <div><h3>Tracking schedule</h3><p>Use your device’s local time. An end time before the start continues into the next day.</p></div>
+            <label class="check-label"><input id="schedule-enabled" type="checkbox">Limit tracking hours</label>
+          </div>
+          <fieldset id="schedule-fields" class="schedule-fields" hidden disabled>
+            <fieldset class="weekday-fieldset">
+              <legend>Start days</legend>
+              <div class="weekday-picks">
+                <label><input type="checkbox" value="1" checked><span>Mon</span></label>
+                <label><input type="checkbox" value="2" checked><span>Tue</span></label>
+                <label><input type="checkbox" value="3" checked><span>Wed</span></label>
+                <label><input type="checkbox" value="4" checked><span>Thu</span></label>
+                <label><input type="checkbox" value="5" checked><span>Fri</span></label>
+                <label><input type="checkbox" value="6"><span>Sat</span></label>
+                <label><input type="checkbox" value="0"><span>Sun</span></label>
+              </div>
+            </fieldset>
+            <div class="form-fields">
+              <label>Start<input id="schedule-start" type="time" value="09:00" required></label>
+              <label>End<input id="schedule-end" type="time" value="17:00" required></label>
+            </div>
+          </fieldset>
+          <div class="input-actions">
+            <button class="button secondary" type="submit">Save schedule</button>
+            <span class="save-feedback" id="schedule-feedback" role="status"></span>
+          </div>
+        </form>
       </section>
 
-      <section class="card settings-card">
+      <section class="card settings-card" id="reporting-settings">
+        <header class="card-header"><div class="settings-title"><span class="metric-icon icon" aria-hidden="true">bar_chart</span><h2>Reporting</h2></div></header>
+        <div class="settings-row">
+          <label for="combined-toggle">Show active work + short idle</label>
+          <input id="combined-toggle" type="checkbox">
+        </div>
+        <form class="settings-block" id="goals-form">
+          <div><h3>Work goals</h3><p>In minutes of active work. Weeks start Monday. Enter 0 to turn a goal off.</p></div>
+          <div class="form-fields">
+            <label>Daily goal<input id="daily-goal" type="number" inputmode="numeric" min="0" max="1440" step="1" value="0" required></label>
+            <label>Weekly goal<input id="weekly-goal" type="number" inputmode="numeric" min="0" max="10080" step="1" value="0" required></label>
+          </div>
+          <div class="input-actions">
+            <button class="button secondary" type="submit">Save goals</button>
+            <span class="save-feedback" id="goals-feedback" role="status"></span>
+          </div>
+        </form>
+        <form class="settings-block" id="category-form">
+          <div><h3>Website categories</h3><p>Group past and future sessions by website. A rule for a subdomain takes priority over its parent domain.</p></div>
+          <div class="form-fields">
+            <label>Website<input id="category-site" type="text" placeholder="example.com" autocomplete="off" required></label>
+            <label>Category<input id="category-name" type="text" placeholder="Research" list="category-names" maxlength="64" autocomplete="off" required></label>
+          </div>
+          <div class="input-actions">
+            <button class="button secondary" type="submit">Save category</button>
+            <span class="save-feedback" id="category-feedback" role="status"></span>
+          </div>
+          <ul class="category-rules" id="category-rules"></ul>
+        </form>
+      </section>
+
+      <section class="card settings-card" id="history-settings">
         <header class="card-header"><div class="settings-title"><span class="metric-icon icon" aria-hidden="true">database</span><h2>History</h2></div></header>
         <div class="settings-row">
           <div><h3>Backup and restore</h3><p>Save a copy of your history or merge a previous backup into this browser.</p></div>
@@ -419,8 +698,55 @@
             <input type="file" id="backup-file" accept=".json,application/json" hidden>
           </div>
         </div>
+        <p class="save-feedback" id="backup-feedback" role="status"></p>
+        <form class="settings-block" id="reminder-form">
+          <div class="settings-block-heading">
+            <div><h3>Backup reminders</h3><p>A toolbar badge and dashboard reminder appear when a JSON backup is due.</p></div>
+            <label class="check-label"><input id="reminder-enabled" type="checkbox">Remind me</label>
+          </div>
+          <fieldset id="reminder-fields" class="form-fields" hidden disabled>
+            <label>Repeat every (days)<input id="reminder-days" type="number" inputmode="numeric" min="1" max="365" step="1" value="7" required></label>
+            <label>Local time<input id="reminder-time" type="time" value="09:00" required></label>
+          </fieldset>
+          <div class="input-actions">
+            <button class="button secondary" type="submit">Save reminder</button>
+            <span class="save-feedback" id="reminder-feedback" role="status"></span>
+          </div>
+          <p id="next-backup" class="field-help" hidden></p>
+        </form>
       </section>
-      <p class="notice" id="settings-notice" role="status" hidden></p>
+
+      <section class="card settings-card" id="about-settings" aria-labelledby="about-title">
+        <header class="card-header">
+          <div class="settings-title"><span class="metric-icon icon" aria-hidden="true">schedule</span><h2 id="about-title">About</h2></div>
+        </header>
+        <div class="settings-row about-row">
+          <div><h3>Work &amp; Away</h3><p>A browser timer for active work, short breaks, and longer idle periods.</p></div>
+          <div class="about-version"><span>Installed version</span><strong id="about-version">—</strong></div>
+        </div>
+        <div class="settings-row about-row">
+          <div><h3>Data on this device</h3><p>Work &amp; Away stores tracked sessions, preferences, and uploaded images in this browser profile. Use History to back up your sessions.</p></div>
+        </div>
+        <div class="settings-row about-row">
+          <div>
+            <h3>Credits</h3>
+            <p><a class="text-link" href="https://github.com/justawesome360" target="_blank" rel="noopener noreferrer">JustAwesome360</a> on GitHub · Made with ChatGPT</p>
+          </div>
+          <div class="input-actions">
+            <a class="button secondary" href="https://github.com/justawesome360/Work-Away" target="_blank" rel="noopener noreferrer">GitHub project <span class="icon" aria-hidden="true">arrow_outward</span></a>
+            <a class="button secondary" href="https://github.com/justawesome360/Work-Away/issues" target="_blank" rel="noopener noreferrer">Report an issue <span class="icon" aria-hidden="true">arrow_outward</span></a>
+          </div>
+        </div>
+        <div class="settings-row about-row">
+          <div><h3>Transfer settings</h3><p>Export your preferences and images to use in another browser. Importing applies the preferences from the file.</p></div>
+          <div class="input-actions">
+            <button class="button secondary" type="button" id="export-settings"><span class="icon" aria-hidden="true">download</span>Export settings</button>
+            <button class="button secondary" type="button" id="import-settings"><span class="icon" aria-hidden="true">upload</span>Import settings</button>
+            <input type="file" id="settings-file" accept=".json,application/json" hidden>
+          </div>
+        </div>
+        <p class="save-feedback" id="settings-file-feedback" role="status"></p>
+      </section>
     </section>
   </main>
 
@@ -437,5 +763,86 @@
       <button type="submit" class="button primary">Apply range</button>
     </form>
   </dialog>
+
+  <dialog id="entry-dialog" aria-labelledby="entry-heading">
+    <form id="entry-form">
+      <header class="card-header">
+        <div><h2 id="entry-heading">Add entry</h2><p id="entry-help">Log work or a break in your timeline.</p></div>
+        <button class="icon-button subtle" id="close-entry" type="button" aria-label="Close entry editor"><span class="icon" aria-hidden="true">close</span></button>
+      </header>
+      <div class="form-fields">
+        <label>Start<input type="datetime-local" id="entry-start" step="1" required></label>
+        <label>End<input type="datetime-local" id="entry-end" step="1" required></label>
+      </div>
+      <div class="form-fields">
+        <label>Activity<select id="entry-kind"><option value="work">Active work</option><option value="pause">Short idle</option><option value="idle">Not working / Idle</option></select></label>
+        <label>Website <small>Optional</small><input type="text" id="entry-site" placeholder="example.com" autocomplete="off"></label>
+      </div>
+      <div class="form-fields">
+        <label>Label <small>Optional</small><input type="text" id="entry-label" maxlength="100" placeholder="Prospect follow-up"></label>
+        <label>Category <small>Optional</small><input type="text" id="entry-category" list="category-names" maxlength="64" placeholder="Use website category" autocomplete="off"></label>
+      </div>
+      <label class="entry-notes">Notes <small>Optional</small><textarea id="entry-note" rows="3" maxlength="1000" placeholder="What were you working on?"></textarea></label>
+      <p class="field-help">Overlapping browser time is replaced while this entry exists.</p>
+      <p class="alert" id="entry-error" role="alert" hidden></p>
+      <footer class="entry-actions">
+        <button class="button secondary" type="button" id="remove-entry" hidden></button>
+        <button class="button primary" type="submit" id="save-entry">Save entry</button>
+      </footer>
+    </form>
+  </dialog>
+  <template id="background-glass-template">
+    <div class="background-glass-controls">
+      <label class="appearance-toggle">
+        <input id="background-glass-enabled" type="checkbox" aria-controls="background-glass-settings">
+        Glass finish on background
+      </label>
+      <div class="glass-settings" id="background-glass-settings" hidden>
+        <h3 id="background-glass-style-title">Background glass style</h3>
+        <div class="glass-choices" id="background-glass-styles" role="group" aria-labelledby="background-glass-style-title"></div>
+        <div id="background-glass-image-controls" hidden>
+          <div class="wallpaper-file texture-file">
+            <p id="background-glass-name">No image selected</p>
+            <div class="input-actions">
+              <button class="button secondary" type="button" id="choose-background-glass"><span class="icon" aria-hidden="true">upload</span>Choose texture</button>
+              <button class="button subtle" type="button" id="remove-background-glass" hidden>Remove</button>
+              <input id="background-glass-file" type="file" accept="image/*" aria-label="Choose background glass image" hidden>
+            </div>
+          </div>
+          <p id="background-glass-error" class="appearance-notice" role="status" hidden></p>
+        </div>
+        <div class="surface-color-row">
+          <label class="color-field">
+            <input id="background-glass-color" type="color" value="#dce6ff" aria-label="Background glass color">
+            <span>Glass color <output for="background-glass-color" id="background-glass-color-value">Original</output></span>
+          </label>
+          <button class="button secondary small" id="reset-background-glass-color" type="button">Use original color</button>
+        </div>
+        <div class="panel-sliders">
+          <div class="range-control">
+            <label for="background-glass-intensity">Glass intensity</label>
+            <output for="background-glass-intensity" id="background-glass-intensity-value">50%</output>
+            <input id="background-glass-intensity" type="range" min="0" max="100" value="50">
+          </div>
+          <div class="range-control">
+            <label for="background-glass-transparency">Glass transparency</label>
+            <output for="background-glass-transparency" id="background-glass-transparency-value">0%</output>
+            <input id="background-glass-transparency" type="range" min="0" max="100" value="0">
+          </div>
+          <div class="range-control">
+            <label for="background-glass-saturation">Glass saturation</label>
+            <output for="background-glass-saturation" id="background-glass-saturation-value">100%</output>
+            <input id="background-glass-saturation" type="range" min="0" max="200" value="100">
+          </div>
+          <div class="range-control">
+            <label for="background-glass-blur">Glass blur</label>
+            <output for="background-glass-blur" id="background-glass-blur-value">0 px</output>
+            <input id="background-glass-blur" type="range" min="0" max="28" value="0">
+          </div>
+        </div>
+      </div>
+    </div>
+  </template>
+  <datalist id="category-names"></datalist>
 </body>
 </html>

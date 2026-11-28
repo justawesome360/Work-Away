@@ -1,41 +1,41 @@
 import { summarize } from "./analytics.js";
 import { loadAppearance } from "./appearance.js";
 import { localDay, offsetDay } from "./tracking.js";
-import { byId, duration, element, send, setTheme, siteMark } from "./view.js";
+import { backupIsDue, byId, duration, element, overrideAction, send, setTheme, siteMark, timerStatus } from "./view.js";
 import { readPreferences } from "./preferences.js";
 
 const toggle = byId("toggle");
+const override = byId("schedule-override");
 const rangeButtons = document.querySelectorAll("[data-popup-range]");
 let preferences = readPreferences();
 let inFlight = false;
 let refreshAgain = false;
 let changing = false;
 let period = "today";
+let observedAt;
 
 function paint(data) {
-  preferences = data.preferences;
+  preferences = readPreferences(data.preferences);
+  observedAt = data.observedAt ?? Date.now();
   setTheme(preferences.theme);
   const { totals, sites } = summarize(data.sessions);
   byId("work-total").textContent = duration(totals.work, true);
   byId("pause-total").textContent = duration(totals.pause, true);
   byId("idle-total").textContent = duration(totals.idle, true);
+  byId("combined-summary").hidden = !preferences.combinedTotal;
+  byId("combined-total").textContent = duration(totals.work + totals.pause, true);
+  byId("backup-due").hidden = !backupIsDue(data);
 
-  const labels = {
-    tracking: `Tracking ${data.site}`,
-    break: "Break in progress · awaiting your return",
-    pause: "Short idle · break in progress",
-    idle: "Not working / Idle",
-    locked: "Device locked",
-    unfocused: "Browser out of focus",
-    manual: "Tracking paused",
-    excluded: "This website is excluded",
-    "browser-page": "Open a website to start tracking",
-    private: "Private window",
-  };
+  const { label, detail } = timerStatus(data);
   const status = byId("status");
-  status.textContent = labels[data.status];
-  status.title = labels[data.status];
+  status.textContent = label;
+  status.title = label;
+  byId("status-detail").textContent = detail;
+  byId("status-detail").hidden = !detail;
   byId("state-dot").dataset.status = data.status;
+  const overrideLabel = overrideAction(data);
+  override.textContent = overrideLabel;
+  override.hidden = !overrideLabel;
   const action = preferences.paused ? "Resume tracking" : "Pause tracking";
   toggle.querySelector(".icon").textContent = preferences.paused ? "play_arrow" : "pause";
   toggle.title = action;
@@ -84,24 +84,28 @@ async function update() {
   }
 }
 
-toggle.addEventListener("click", async () => {
+async function changeTracking(patch) {
   changing = true;
-  toggle.disabled = true;
+  toggle.disabled = override.disabled = true;
   try {
-    await send("preferences", { patch: { paused: !preferences.paused } });
+    await send("preferences", { patch });
   } catch (error) {
     byId("status").textContent = error.message;
   } finally {
     changing = false;
-    toggle.disabled = false;
+    toggle.disabled = override.disabled = false;
   }
   await update();
-});
+}
 
-async function openPage(page) {
+toggle.addEventListener("click", () => changeTracking({ paused: !preferences.paused }));
+override.addEventListener("click", () => changeTracking({ override: preferences.overrideUntil <= observedAt }));
+
+async function openPage(page, section) {
   try {
     const url = new URL(chrome.runtime.getURL("dashboard.html"));
     if (period === "week" && page !== "settings") url.searchParams.set("range", period);
+    if (section) url.searchParams.set("settings", section);
     url.hash = page;
     await chrome.tabs.create({ url: url.href });
     window.close();
@@ -112,7 +116,8 @@ async function openPage(page) {
 
 byId("open-dashboard").addEventListener("click", () => openPage("overview"));
 byId("open-timeline").addEventListener("click", () => openPage("timeline"));
-byId("settings-link").addEventListener("click", () => openPage("settings"));
+byId("settings-link").addEventListener("click", () => openPage("settings", "popup"));
+byId("open-backup").addEventListener("click", () => openPage("settings", "history"));
 for (const button of rangeButtons) {
   button.addEventListener("click", () => {
     if (period === button.dataset.popupRange) return;
@@ -120,7 +125,7 @@ for (const button of rangeButtons) {
     for (const choice of rangeButtons) {
       choice.setAttribute("aria-pressed", String(choice === button));
     }
-    for (const id of ["work-total", "pause-total", "idle-total"]) byId(id).textContent = "—";
+    for (const id of ["work-total", "pause-total", "idle-total", "combined-total"]) byId(id).textContent = "—";
     byId("sites").replaceChildren();
     byId("empty-sites").hidden = true;
     update();

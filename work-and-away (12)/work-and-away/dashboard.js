@@ -1,8 +1,10 @@
-import { activityBuckets, matchesBucket, PHASE_LABELS, summarize } from "./analytics.js";
+import { activityBuckets, categoryKey, matchesBucket, PHASE_LABELS, summarize, workByCategory } from "./analytics.js";
 import { daysInRange, isDay, localDay, offsetDay, phaseOf } from "./tracking.js";
-import { readPreferences } from "./preferences.js";
-import { byId, dateLabel, download, duration, element, exportCsv, hourLabel, rangeLabel, send, setTheme, siteMark, timeLabel } from "./view.js";
-import "./appearance-settings.js";
+import { readPreferences, sessionCategory } from "./preferences.js";
+import { backupIsDue, byId, calendarTime, dateLabel, download, duration, element, exportCsv, hourLabel, overrideAction, rangeLabel, send, setTheme, siteMark, symbol, timeLabel, timerStatus } from "./view.js";
+import { bindReportingSettings } from "./dashboard-settings.js";
+import { bindEntryEditor } from "./entry-editor.js";
+import { afterAppearanceSaves } from "./appearance-settings.js";
 
 const PAGE_SIZE = 30;
 const headings = { overview: "Overview", timeline: "Timeline", settings: "Settings" };
@@ -10,10 +12,16 @@ const presets = { today: 1, week: 7, month: 30 };
 const chartPhases = ["work", "pause", "idle"];
 const domainSearch = byId("search");
 const phaseFilter = byId("phase-filter");
+const categoryFilter = byId("category-filter");
 const sort = byId("sort");
 const exportButton = byId("export");
 const toggle = byId("toggle");
 const dateDialog = byId("date-dialog");
+const exportSettings = byId("export-settings");
+const importSettings = byId("import-settings");
+const settingsFile = byId("settings-file");
+
+byId("about-version").textContent = chrome.runtime?.getManifest?.().version ?? "Version unavailable";
 
 let page = "overview";
 let preset = "today";
@@ -28,10 +36,26 @@ let bucketFilter = null;
 let selectedSite = "";
 let pageIndex = 0;
 let request = 0;
+let progress;
+let liveStatus;
+let statusLoading = false;
+const renderReportingSettings = bindReportingSettings(applyPreferences);
+const openEntry = bindEntryEditor(async (entry, type, previousEntry) => {
+  if (type === "remove-entry") notice(previousEntry?.origin ? "Correction undone." : "Entry removed.");
+  else notice("Entry saved.");
+  const day = entry && localDay(entry.start);
+  if (day && (day < from || day > to)) await setRange(day, day, "custom");
+  else await load();
+});
 
 function showPage() {
+  const previousPage = page;
   const route = location.hash.slice(1);
   if (Object.hasOwn(headings, route)) page = route;
+  if (previousPage !== page) {
+    window.scrollTo(0, 0);
+    byId("report-notice").hidden = true;
+  }
   byId("heading").textContent = headings[page];
   for (const name of Object.keys(headings)) {
     byId(`${name}-panel`).hidden = name !== page;
@@ -40,6 +64,9 @@ function showPage() {
     else link.removeAttribute("aria-current");
   }
   const isSettings = page === "settings";
+  byId("main").dataset.page = page;
+  byId("page-header").classList.toggle("card", isSettings);
+  byId("settings-nav").hidden = !isSettings;
   exportButton.hidden = isSettings;
   byId("range-bar").hidden = isSettings;
   byId("period-label").textContent = isSettings ? "Tracking, appearance, and history" : rangeLabel(from, to);
@@ -48,6 +75,7 @@ function showPage() {
 
 function renderCurrentPage() {
   exportButton.disabled = !loaded || (page === "timeline" ? filtered.length : sessions.length) === 0;
+  byId("add-entry").disabled = !loaded;
   if (!loaded) return;
   if (page === "overview") renderOverview();
   if (page === "timeline") renderTimeline();
@@ -75,6 +103,29 @@ function renderPreferences() {
     return item;
   });
   byId("excluded-domains").replaceChildren(...chips);
+  renderReportingSettings(preferences);
+}
+
+function renderLiveStatus(data) {
+  liveStatus = data;
+  const { label, detail } = timerStatus(data);
+  const action = overrideAction(data);
+  byId("live-status").hidden = data.status === "browser-page" && !action;
+  byId("live-label").textContent = label;
+  byId("live-detail").textContent = detail;
+  byId("live-detail").hidden = !detail;
+  byId("live-dot").dataset.status = data.status;
+  byId("schedule-override").textContent = action;
+  byId("schedule-override").hidden = !action;
+
+  const due = backupIsDue(data);
+  byId("backup-due").hidden = !due;
+  const nextBackup = byId("next-backup");
+  nextBackup.hidden = !data.backupNextAt;
+  nextBackup.textContent = data.backupNextAt
+    ? (due ? "Backup due since " : "Next reminder ") + calendarTime(data.backupNextAt)
+      + " · " + dateLabel(localDay(data.backupNextAt))
+    : "";
 }
 
 async function load() {
@@ -84,11 +135,14 @@ async function load() {
     const data = await send("report", { from, to });
     if (token !== request) return;
     sessions = data.sessions;
-    preferences = data.preferences;
+    preferences = readPreferences(data.preferences);
+    progress = data.goals;
     loaded = true;
     loadedRange = key;
     byId("report-error").hidden = true;
     renderPreferences();
+    renderLiveStatus(data);
+    refreshCategoryOptions();
     renderCurrentPage();
   } catch (error) {
     if (token !== request) return;
@@ -96,6 +150,24 @@ async function load() {
     note.textContent = error.message;
     note.hidden = false;
     renderCurrentPage();
+  }
+}
+
+async function refreshStatus() {
+  if (document.hidden || statusLoading || !loaded) return;
+  statusLoading = true;
+  const token = request;
+  try {
+    const data = await send("status");
+    if (token === request) {
+      const breakEnded = liveStatus?.status === "break" && data.status !== "break";
+      renderLiveStatus(data);
+      if (breakEnded && page === "overview") await load();
+    }
+  } catch {
+    // Full report reloads surface connection errors in the dashboard.
+  } finally {
+    statusLoading = false;
   }
 }
 
@@ -113,6 +185,8 @@ function setRange(first, last, mode) {
     loaded = false;
     byId("work-total").textContent = "—";
     byId("pause-total").textContent = "—";
+    byId("combined-summary").hidden = true;
+    byId("overview-insights").hidden = true;
     for (const id of ["chart", "domains", "recent-rows", "timeline-rows"]) byId(id).replaceChildren();
     byId("results-count").textContent = "Loading sessions…";
   }
@@ -130,7 +204,9 @@ function renderOverview() {
   const breaks = new Set(sessions.filter(row => phaseOf(row) === "pause").map(row => row.id)).size;
   byId("work-total").textContent = duration(totals.work, true);
   byId("pause-total").textContent = duration(totals.pause, true);
-  byId("work-detail").textContent = sites.length === 1 ? "1 website" : `${sites.length} websites`;
+  const offline = sessions.some(row => phaseOf(row) === "work" && !row.site);
+  const websiteCount = sites.length === 1 ? "1 website" : `${sites.length} websites`;
+  byId("work-detail").textContent = offline ? (sites.length ? websiteCount + " + offline work" : "Offline work") : websiteCount;
   byId("pause-detail").textContent = breaks
     ? `${breaks} short ${breaks === 1 ? "break" : "breaks"}`
     : "Breaks below your idle cutoff";
@@ -158,9 +234,56 @@ function renderOverview() {
   }));
 
   const recent = sessions.slice(-5).reverse();
-  byId("recent-rows").replaceChildren(...recent.map(sessionRow));
+  byId("recent-rows").replaceChildren(...recent.map(row => sessionRow(row)));
   byId("recent-empty").hidden = recent.length > 0;
+  byId("combined-summary").hidden = !preferences.combinedTotal;
+  byId("combined-total").textContent = duration(totals.work + totals.pause, true);
+  renderInsights(totals.work);
   renderChart();
+}
+
+function renderInsights(workTime) {
+  const categories = workByCategory(sessions, preferences.categories);
+  const showCategories = categories.some(group => group.key !== "uncategorized");
+  byId("categories-card").hidden = !showCategories;
+  byId("category-totals").replaceChildren(...(showCategories ? categories.map(({ key, name, elapsed }) => {
+    const item = element("li");
+    const button = element("button", "domain-row category-total-row");
+    button.type = "button";
+    button.title = "Show active work in " + name;
+    const details = element("span", "domain-details");
+    const line = element("span", "domain-line");
+    line.append(element("strong", "domain-name", name), element("span", "duration", duration(elapsed, true)));
+    const meter = element("progress");
+    meter.max = workTime;
+    meter.value = elapsed;
+    meter.setAttribute("aria-label", "Share of active work in " + name);
+    details.append(line, meter);
+    button.append(details);
+    button.addEventListener("click", () => showTimeline({ category: key, phase: "work" }));
+    item.append(button);
+    return item;
+  }) : []));
+
+  const goals = [
+    ["Today", preferences.dailyGoal, progress?.daily ?? 0],
+    ["This week", preferences.weeklyGoal, progress?.weekly ?? 0],
+  ].filter(([, minutes]) => minutes > 0);
+  byId("goal-progress").replaceChildren(...goals.map(([name, minutes, elapsed]) => {
+    const item = element("li");
+    const line = element("span", "domain-line");
+    const target = minutes * 60_000;
+    line.append(element("strong", "", name),
+      element("span", "duration", duration(elapsed, true) + " / " + duration(target)));
+    const meter = element("progress");
+    meter.max = target;
+    meter.value = Math.min(elapsed, target);
+    meter.setAttribute("aria-label", "Goal progress for " + name.toLowerCase());
+    item.append(line, meter);
+    return item;
+  }));
+  byId("goals-card").hidden = !goals.length;
+  byId("overview-insights").hidden = !showCategories && !goals.length;
 }
 
 function bucketName(item) {
@@ -225,20 +348,38 @@ function renderChart() {
   byId("chart").replaceChildren(axis, grid);
 }
 
-function sessionRow(row) {
+function sessionRow(row, editable = false) {
   const phase = phaseOf(row);
   const tr = document.createElement("tr");
   const identity = element("td", "session-identity");
   const content = element("div", "session-content");
+  let name = row.label || PHASE_LABELS[phase];
   if (phase === "work") {
-    content.append(siteMark(row.site), element("strong", "session-name", row.site));
+    name = row.label || row.site || "Offline work";
+    if (row.site) content.append(siteMark(row.site));
+    else content.append(element("span", "phase-icon work icon", "edit_note"));
   } else {
     const badge = element("span", `phase-icon ${phase}`, phase === "pause" ? "pause" : "schedule");
     badge.classList.add("icon");
     badge.ariaHidden = "true";
-    content.append(badge, element("strong", "session-name", PHASE_LABELS[phase]));
-    identity.title = `After ${row.site}`;
+    content.append(badge);
+    if (row.site) identity.title = `After ${row.site}`;
   }
+  if (content.firstElementChild) content.firstElementChild.ariaHidden = "true";
+  const details = element("div", "session-text");
+  details.append(element("strong", "session-name", name));
+  const meta = element("div", "session-meta");
+  const category = sessionCategory(row, preferences.categories);
+  if (row.label && phase !== "work") meta.append(element("span", "", PHASE_LABELS[phase]));
+  if (row.label && row.site) meta.append(element("span", "", row.site));
+  if (category) meta.append(element("span", "category-tag", category));
+  if (meta.childNodes.length) details.append(meta);
+  if (row.note) {
+    const note = element("p", "session-note", row.note);
+    note.title = row.note;
+    details.append(note);
+  }
+  content.append(details);
   identity.append(content);
   tr.append(
     identity,
@@ -246,22 +387,50 @@ function sessionRow(row) {
     element("td", "session-time", `${timeLabel(row.start)} – ${timeLabel(row.end)}`),
     element("td", "right duration", duration(row.end - row.start, true)),
   );
+  if (editable) {
+    const cell = element("td", "session-edit");
+    const button = element("button", "icon-button subtle");
+    button.type = "button";
+    button.title = "Edit entry";
+    button.setAttribute("aria-label", "Edit " + name + " at " + timeLabel(row.start));
+    button.append(symbol("edit"));
+    button.addEventListener("click", () => openEntry(row, row.day));
+    cell.append(button);
+    tr.append(cell);
+  }
   return tr;
+}
+
+function refreshCategoryOptions() {
+  const selected = categoryFilter.value;
+  const names = new Map();
+  for (const { name } of preferences.categories) names.set(categoryKey(name), name);
+  for (const row of sessions) {
+    const name = sessionCategory(row, preferences.categories);
+    names.set(categoryKey(name), name || "Uncategorized");
+  }
+  const options = [...names.entries()].sort((a, b) => a[1].localeCompare(b[1]));
+  categoryFilter.replaceChildren(new Option("All categories", ""),
+    ...options.map(([key, name]) => new Option(name, key)));
+  categoryFilter.value = names.has(selected) ? selected : "";
 }
 
 function renderTimeline() {
   const search = domainSearch.value.trim().toLowerCase();
   const phase = phaseFilter.value;
+  const category = categoryFilter.value;
   filtered = sessions.filter(row =>
-    (selectedSite ? row.site === selectedSite : row.site.toLowerCase().includes(search))
+    (selectedSite ? row.site === selectedSite
+      : [row.site, row.label, row.note].some(value => (value ?? "").toLowerCase().includes(search)))
     && (phase === "all" || phaseOf(row) === phase)
+    && (!category || categoryKey(sessionCategory(row, preferences.categories)) === category)
     && matchesBucket(row, bucketFilter)
     && (!bucketFilter || bucketFilter.phases.includes(phaseOf(row))));
   if (sort.value === "newest") filtered.reverse();
   const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   pageIndex = Math.min(pageIndex, pages - 1);
   const rows = filtered.slice(pageIndex * PAGE_SIZE, (pageIndex + 1) * PAGE_SIZE);
-  byId("timeline-rows").replaceChildren(...rows.map(sessionRow));
+  byId("timeline-rows").replaceChildren(...rows.map(row => sessionRow(row, true)));
   byId("timeline-empty").hidden = filtered.length > 0;
   byId("results-count").textContent = `${filtered.length.toLocaleString()} ${filtered.length === 1 ? "session" : "sessions"}`;
   byId("clear-bucket").hidden = !bucketFilter;
@@ -273,35 +442,56 @@ function renderTimeline() {
   exportButton.disabled = filtered.length === 0;
 }
 
-function showTimeline({ site = "", bucket, phases } = {}) {
+function showTimeline({ site = "", bucket, phases, category = "", phase = "all" } = {}) {
   pageIndex = 0;
   selectedSite = site;
   domainSearch.value = site;
   bucketFilter = bucket ? { ...bucket, phases } : null;
-  phaseFilter.value = "all";
+  phaseFilter.value = phase;
+  categoryFilter.value = category;
   if (location.hash === "#timeline") showPage();
   else location.hash = "#timeline";
 }
 
 function notice(message, error = false) {
-  const box = byId(page === "settings" ? "settings-notice" : "report-error");
+  const box = byId(page === "settings" ? "settings-notice" : "report-notice");
   box.classList.toggle("is-error", error);
   box.textContent = message;
   box.hidden = false;
 }
 
-async function applyPreferences(patch, success) {
+async function applyPreferences(patch, success, feedback = notice) {
+  request += 1;
   try {
     const reply = await send("preferences", { patch });
-    preferences = reply.preferences;
+    preferences = readPreferences(reply.preferences);
     renderPreferences();
-    if (success) notice(success);
+    renderLiveStatus(reply);
     await load();
+    if (success) feedback(success);
     return true;
   } catch (error) {
-    notice(error.message, true);
+    feedback(error.message, true);
     return false;
   }
+}
+
+function jumpToSettings(id) {
+  if (page !== "settings") {
+    location.hash = "#settings";
+    showPage();
+  }
+  const section = byId(id);
+  section.scrollIntoView({ block: "start" });
+  const heading = section.querySelector("h2");
+  heading.tabIndex = -1;
+  heading.focus({ preventScroll: true });
+}
+
+function backupFeedback(message, error = false) {
+  const text = byId("backup-feedback");
+  text.textContent = message;
+  text.classList.toggle("is-error", error);
 }
 
 window.addEventListener("hashchange", showPage);
@@ -341,7 +531,7 @@ domainSearch.addEventListener("input", () => {
   pageIndex = 0;
   renderTimeline();
 });
-for (const input of [phaseFilter, sort]) {
+for (const input of [phaseFilter, categoryFilter, sort]) {
   input.addEventListener("change", () => {
     pageIndex = 0;
     renderTimeline();
@@ -354,7 +544,19 @@ byId("clear-bucket").addEventListener("click", () => {
 });
 byId("previous-page").addEventListener("click", () => { pageIndex -= 1; renderTimeline(); });
 byId("next-page").addEventListener("click", () => { pageIndex += 1; renderTimeline(); });
-exportButton.addEventListener("click", () => exportCsv(page === "timeline" ? filtered : sessions, from, to));
+exportButton.addEventListener("click", () => exportCsv(page === "timeline" ? filtered : sessions, from, to, preferences.categories));
+byId("add-entry").addEventListener("click", () => openEntry(null, to));
+byId("open-backup").addEventListener("click", () => jumpToSettings("history-settings"));
+for (const button of document.querySelectorAll("[data-settings-section]")) {
+  button.addEventListener("click", () => jumpToSettings(button.dataset.settingsSection));
+}
+byId("schedule-override").addEventListener("click", async event => {
+  const button = event.currentTarget;
+  button.disabled = true;
+  const active = liveStatus.preferences.overrideUntil > (liveStatus.observedAt ?? Date.now());
+  await applyPreferences({ override: !active });
+  button.disabled = false;
+});
 
 toggle.addEventListener("click", async () => {
   toggle.disabled = true;
@@ -373,12 +575,19 @@ byId("exclude-form").addEventListener("submit", async event => {
   }
 });
 byId("backup").addEventListener("click", async () => {
+  const button = byId("backup");
+  button.disabled = true;
+  let started = false;
   try {
     const { backup } = await send("backup");
     download(JSON.stringify(backup, null, 2), `work-and-away-backup-${localDay()}.json`, "application/json");
-    notice("History backup downloaded.");
+    started = true;
+    renderLiveStatus(await send("backup-started"));
+    backupFeedback("History backup download started.");
   } catch (error) {
-    notice(error.message, true);
+    backupFeedback(started ? "Backup download started. The reminder couldn’t be reset." : error.message, true);
+  } finally {
+    button.disabled = false;
   }
 });
 byId("restore").addEventListener("click", () => byId("backup-file").click());
@@ -386,23 +595,65 @@ byId("backup-file").addEventListener("change", async event => {
   const file = event.target.files[0];
   if (!file) return;
   try {
-    const { added, extended } = await send("restore", { backup: JSON.parse(await file.text()) });
-    notice(`Restored ${added} new ${added === 1 ? "session" : "sessions"} and updated ${extended}.`);
+    const { added, extended, entries = 0, skipped = 0 } = await send("restore", { backup: JSON.parse(await file.text()) });
+    const counts = `New sessions ${added} · Updated sessions ${extended} · Timeline changes ${entries}`;
+    backupFeedback(skipped ? counts + ` · Overlapping entries skipped ${skipped}` : counts);
     await load();
   } catch (error) {
-    notice(error instanceof SyntaxError ? "Choose a valid JSON backup file." : error.message, true);
+    backupFeedback(error instanceof SyntaxError ? "Choose a valid JSON backup file." : error.message, true);
   } finally {
     event.target.value = "";
   }
+});
+
+async function transferSettings(file) {
+  exportSettings.disabled = importSettings.disabled = true;
+  const feedback = byId("settings-file-feedback");
+  feedback.classList.remove("is-error");
+  feedback.textContent = file ? "Importing settings…" : "Preparing settings…";
+  try {
+    if (file) {
+      const settings = JSON.parse(await file.text());
+      await afterAppearanceSaves(() => send("import-settings", { settings }), true);
+      await load();
+      feedback.textContent = "Settings imported.";
+    } else {
+      const { settings } = await afterAppearanceSaves(() => send("export-settings"));
+      download(JSON.stringify(settings, null, 2), `work-and-away-settings-${localDay()}.json`, "application/json");
+      feedback.textContent = "Settings download started.";
+    }
+  } catch (error) {
+    feedback.textContent = error instanceof SyntaxError ? "Choose a valid JSON settings file." : error.message;
+    feedback.classList.add("is-error");
+  } finally {
+    exportSettings.disabled = importSettings.disabled = false;
+    settingsFile.value = "";
+  }
+}
+
+exportSettings.addEventListener("click", () => transferSettings());
+importSettings.addEventListener("click", () => settingsFile.click());
+settingsFile.addEventListener("change", () => {
+  const [file] = settingsFile.files;
+  if (file) transferSettings(file);
 });
 
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden && preset !== "custom" && to !== localDay()) choosePreset(preset);
   else if (!document.hidden) load();
 });
-if (new URLSearchParams(location.search).get("range") === "week") {
+const locationParameters = new URLSearchParams(location.search);
+if (locationParameters.get("range") === "week") {
   choosePreset("week");
 } else {
   showPage();
   load();
+  const shortcut = locationParameters.get("settings");
+  if (page === "settings" && ["history", "popup"].includes(shortcut)) {
+    requestAnimationFrame(() => jumpToSettings(`${shortcut}-settings`));
+  }
 }
+setInterval(refreshStatus, 2000);
+setInterval(() => {
+  if (!document.hidden && page === "overview" && !dateDialog.open && liveStatus?.status === "tracking") load();
+}, 30_000);

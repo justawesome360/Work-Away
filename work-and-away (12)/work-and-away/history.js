@@ -9,12 +9,15 @@ function requestResult(request) {
 
 function database() {
   if (!connection) {
-    const request = indexedDB.open("five-minute-web-timer", 1);
-    request.onupgradeneeded = () => {
+    const request = indexedDB.open("five-minute-web-timer", 2);
+    request.onupgradeneeded = event => {
       const db = request.result;
-      const sessions = db.createObjectStore("sessions", { keyPath: ["day", "id"] });
-      sessions.createIndex("byDay", "day");
-      db.createObjectStore("tracking");
+      if (event.oldVersion < 1) {
+        const sessions = db.createObjectStore("sessions", { keyPath: ["day", "id"] });
+        sessions.createIndex("byDay", "day");
+        db.createObjectStore("tracking");
+      }
+      db.createObjectStore("edits", { keyPath: "id" });
     };
     connection = requestResult(request).catch(error => {
       connection = null;
@@ -38,6 +41,22 @@ export async function readAppearance() {
   return requestResult(db.transaction("tracking").objectStore("tracking").get("appearance"));
 }
 
+export function popupOverrides(saved = {}) {
+  if (saved.popupAppearance) return saved.popupAppearance;
+  if (saved.popupBackground !== false) return {};
+  // The old popup wallpaper opt-out still used the dashboard palette.
+  const { accent, accent2, pause, idle } = saved;
+  return { accent, accent2, pause, idle };
+}
+
+export function mergeAppearance(current, patch) {
+  const next = { ...current, ...patch };
+  if (patch.popupAppearance || Object.hasOwn(patch, "popupSync")) {
+    next.popupAppearance = { ...popupOverrides(current), ...patch.popupAppearance };
+  }
+  return next;
+}
+
 export async function saveAppearance(patch) {
   const db = await database();
   const transaction = db.transaction("tracking", "readwrite");
@@ -46,7 +65,7 @@ export async function saveAppearance(patch) {
   const request = store.get("appearance");
   let appearance;
   request.onsuccess = () => {
-    appearance = { ...request.result, ...patch };
+    appearance = mergeAppearance(request.result, patch);
     store.put(appearance, "appearance");
   };
   await saved;
@@ -60,7 +79,7 @@ function transactionDone(transaction) {
   });
 }
 
-export async function saveTracking({ state, changes }, preferences) {
+export async function saveTracking({ state, changes }, preferences, appearance) {
   const db = await database();
   const transaction = db.transaction(["sessions", "tracking"], "readwrite");
   const saved = transactionDone(transaction);
@@ -72,6 +91,7 @@ export async function saveTracking({ state, changes }, preferences) {
   const tracker = transaction.objectStore("tracking");
   tracker.put(state, "state");
   if (preferences) tracker.put(preferences, "preferences");
+  if (appearance) tracker.put(appearance, "appearance");
   await saved;
 }
 
@@ -88,12 +108,28 @@ export async function allSessions() {
   return requestResult(db.transaction("sessions").objectStore("sessions").getAll());
 }
 
-export async function mergeSessions(incoming, liveIds) {
+export async function allEdits() {
   const db = await database();
-  const transaction = db.transaction("sessions", "readwrite");
+  return requestResult(db.transaction("edits").objectStore("edits").getAll());
+}
+
+export async function saveEdit(entry) {
+  const db = await database();
+  const transaction = db.transaction("edits", "readwrite");
+  const saved = transactionDone(transaction);
+  transaction.objectStore("edits").put(entry);
+  await saved;
+}
+
+export async function mergeHistory(incoming, liveIds, edits, preferences) {
+  const db = await database();
+  const transaction = db.transaction(["sessions", "edits", "tracking"], "readwrite");
   const done = transactionDone(transaction);
   const store = transaction.objectStore("sessions");
   const request = store.getAll();
+  const editStore = transaction.objectStore("edits");
+  for (const entry of edits) editStore.put(entry);
+  transaction.objectStore("tracking").put(preferences, "preferences");
   let added = 0;
   let extended = 0;
 

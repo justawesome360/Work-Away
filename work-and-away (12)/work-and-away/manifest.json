@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Work & Away",
-  "description": "Separate active work and short idle totals, with activity charts and local history.",
-  "version": "2.8.2",
+  "description": "Track browser work and breaks, edit your local timeline, organize websites, and set work goals.",
+  "version": "2.10.0",
   "minimum_chrome_version": "120",
   "permissions": ["alarms", "idle", "storage", "tabs"],
   "incognito": "not_allowed",

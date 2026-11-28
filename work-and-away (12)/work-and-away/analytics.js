@@ -1,4 +1,5 @@
 import { daysInRange, offsetDay, phaseOf } from "./tracking.js";
+import { sessionCategory } from "./preferences.js";
 
 export const PHASE_LABELS = {
   work: "Active work",
@@ -14,7 +15,7 @@ export function summarize(sessions) {
     const phase = phaseOf(session);
     const elapsed = session.end - session.start;
     totals[phase] += elapsed;
-    if (phase !== "work") continue;
+    if (phase !== "work" || !session.site) continue;
     const site = sites.get(session.site) ?? { site: session.site, elapsed: 0, sessions: 0 };
     site.elapsed += elapsed;
     site.sessions += 1;
@@ -22,6 +23,21 @@ export function summarize(sessions) {
   }
 
   return { totals, sites: [...sites.values()].sort((a, b) => b.elapsed - a.elapsed) };
+}
+
+export const categoryKey = name => name ? "category/" + name.toLowerCase() : "uncategorized";
+
+export function workByCategory(sessions, rules) {
+  const groups = new Map();
+  for (const row of sessions) {
+    if (phaseOf(row) !== "work") continue;
+    const name = sessionCategory(row, rules);
+    const key = categoryKey(name);
+    const group = groups.get(key) ?? { key, name: name || "Uncategorized", elapsed: 0 };
+    group.elapsed += row.end - row.start;
+    groups.set(key, group);
+  }
+  return [...groups.values()].sort((a, b) => b.elapsed - a.elapsed || a.name.localeCompare(b.name));
 }
 
 const emptyTotals = () => ({ work: 0, pause: 0, idle: 0 });
