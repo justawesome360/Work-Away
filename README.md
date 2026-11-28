@@ -9,8 +9,6 @@ Since this isn't on the Chrome Web Store **YET**, you can load it manually in ab
 
 <img width="3777" height="1696" alt="image" src="https://github.com/user-attachments/assets/14ded553-027e-44bd-83b0-b5bc303858c1" />
 
-<img width="1719" height="1531" alt="image" src="https://github.com/user-attachments/assets/ba92aab8-615f-4b75-a543-c59df7af0025" />
-
 **DISCLAIMERS**
 
 * **AI-Generated Project:** This extension was made using significant help from AI. All credit goes to ChatGPT for helping to make the code. I think it did an unbelievable job personally. I understand the controversy regarding vibe-coding however I had it help build this strictly for my own personal use, and decided to share it publicly just in case anyone else finds it useful. Use at your own discretion.
@@ -48,6 +46,8 @@ The extension also features a massive amount of customization options, allowing 
 <img width="3643" height="1665" alt="image" src="https://github.com/user-attachments/assets/74b2f3f0-c02f-40d3-95c4-7e8537fa3117" />
 
 <img width="3764" height="1654" alt="image" src="https://github.com/user-attachments/assets/c6514f90-7271-4b1e-a0cf-05f211f3afcd" />
+
+<img width="1719" height="1531" alt="image" src="https://github.com/user-attachments/assets/ba92aab8-615f-4b75-a543-c59df7af0025" />
 
 <img width="3772" height="1661" alt="image" src="https://github.com/user-attachments/assets/102b13b0-586e-4bcb-8c25-e8a330112700" />
 
