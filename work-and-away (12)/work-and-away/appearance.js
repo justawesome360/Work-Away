@@ -1,6 +1,4 @@
-import { readAppearance } from "./history.js";
-
-export const defaultColors = { accent: "#6655ed", pause: "#27a38b", idle: "#7b86a3" };
+import { popupOverrides, readAppearance } from "./history.js";
 
 export const colorPresets = {
   Vibrant: [
@@ -9,7 +7,7 @@ export const colorPresets = {
     { name: "Solar Flare", accent: "#f5bf22", canvasColor: "#f4c949" },
     { name: "Jade Rush", accent: "#18a265", canvasColor: "#259964" },
     { name: "High Tide", accent: "#1e74e7", canvasColor: "#2469ca" },
-    { name: "Grape Soda", accent: defaultColors.accent, canvasColor: "#7650c4" },
+    { name: "Grape Soda", accent: "#6655ed", canvasColor: "#7650c4" },
   ],
   Pastel: [
     { name: "Rose Milk", accent: "#f7b6c4", canvasColor: "#ffe0e4" },
@@ -21,8 +19,19 @@ export const colorPresets = {
   ],
 };
 
-export const colorKeys = Object.keys(defaultColors);
-const panelLimits = { transparency: 50, blur: 28 };
+export function presetColors(presets, index) {
+  const { accent } = presets[index];
+  return {
+    accent,
+    accent2: accent,
+    pause: presets[(index + 2) % presets.length].accent,
+    idle: presets[(index + 3) % presets.length].accent,
+  };
+}
+
+export const defaultColors = presetColors(colorPresets.Pastel, 4);
+export const colorKeys = ["accent", "pause", "idle"];
+const panelLimits = { transparency: 100, blur: 28 };
 
 export const glassStyles = {
   glossy: "Glossy",
@@ -62,10 +71,14 @@ function colorForSurface(color, surface, target) {
   }
 }
 
+function contrastInk(color) {
+  return luminance(color) < .179 ? "#fff" : "#000";
+}
+
 function applyButtonContrast(root, name, color) {
-  const whiteText = color && luminance(color) < .179;
-  root.style.setProperty(`--on-${name}`, color ? (whiteText ? "#fff" : "#000") : "");
-  root.style.setProperty(`--${name}-shade`, color ? (whiteText ? "#000" : "#fff") : "");
+  const ink = color ? contrastInk(color) : "";
+  root.style.setProperty(`--on-${name}`, ink);
+  root.style.setProperty(`--${name}-shade`, ink ? (ink === "#fff" ? "#000" : "#fff") : "");
 }
 
 function applyColors(root, appearance) {
@@ -77,6 +90,7 @@ function applyColors(root, appearance) {
     root.style.setProperty(`--${key}-light-text`, colorForSurface(color, [227, 231, 240], black));
     root.style.setProperty(`--${key}-dark-text`, colorForSurface(color, [49, 55, 67], white));
     if (key === "accent") applyButtonContrast(root, key, color);
+    else root.style.setProperty(`--on-${key}`, contrastInk(color));
   }
   root.style.setProperty("--accent-2-color", appearance.accent2 ?? "");
   applyButtonContrast(root, "accent-2", appearance.accent2 ? rgbChannels(appearance.accent2) : null);
@@ -100,14 +114,14 @@ export function setImageProperty(element, property, image) {
   }
 }
 
-function applyWallpaper(root, appearance) {
-  const background = appearance.background;
-  const show = appearance.backgroundMode === "image" && background
-    && (!root.classList.contains("popup-shell") || appearance.popupBackground);
+export function applyBackground(root, { background, backgroundMode, canvasColor, blur, overlay }) {
+  const show = backgroundMode === "image" && background;
   setImageProperty(root, "--wallpaper-image", show ? background : null);
   root.toggleAttribute("data-wallpaper", Boolean(show));
-  root.style.setProperty("--wallpaper-blur", `${appearance.blur}px`);
-  root.style.setProperty("--wallpaper-overlay", appearance.overlay / 100);
+  root.toggleAttribute("data-solid-background", Boolean(canvasColor));
+  root.style.setProperty("--solid-background", canvasColor ?? "");
+  root.style.setProperty("--wallpaper-blur", `${blur}px`);
+  root.style.setProperty("--wallpaper-overlay", overlay / 100);
 }
 
 function numberSetting(value, maximum, fallback) {
@@ -116,6 +130,10 @@ function numberSetting(value, maximum, fallback) {
 
 function hexColor(value, fallback) {
   return typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value) ? value.toLowerCase() : fallback;
+}
+
+function optionalColor(value, fallback) {
+  return value === null ? null : hexColor(value, fallback);
 }
 
 function glassStyle(value) {
@@ -155,25 +173,43 @@ function applyGlassTint(surface, filterId, color) {
   matrix.setAttribute("values", [...rows, "0 0 0 1 0"].join(" "));
 }
 
-function applySurface(surface, filterId, { transparency, blur, glass, style, intensity, glassTransparency, saturation, image, color, glassColor }, appearance) {
+function applyGlass(surface, filterId, { glass, style, intensity, glassTransparency, saturation, glassBlur, image, glassColor }) {
   const glassActive = glass && intensity > 0;
-  surface.toggleAttribute("data-translucent-panels", transparency > 0);
   surface.toggleAttribute("data-glass-panels", glassActive);
   surface.dataset.glassStyle = style === "custom" && !image ? "glossy" : style;
-  surface.style.setProperty("--panel-opacity", `${100 - transparency}%`);
-  surface.style.setProperty("--panel-blur", `${blur}px`);
   surface.style.setProperty("--glass-strength", intensity / 100);
   surface.style.setProperty("--glass-opacity", (100 - glassTransparency) / 100);
   surface.style.setProperty("--glass-chroma", saturation / 100);
+  surface.style.setProperty("--glass-blur-filter", glassBlur ? `blur(${glassBlur}px)` : "");
+  surface.style.setProperty("--glass-blur-clip", glassBlur ? "inset(0 round var(--glass-radius, var(--radius)))" : "");
   setImageProperty(surface, "--glass-image", glassActive && style === "custom" ? image : null);
-  applySurfaceColor(surface, color, appearance);
   applyGlassTint(surface, filterId, glassActive ? glassColor : null);
 }
 
-function applyDashboard(root, appearance) {
-  root.toggleAttribute("data-solid-background", Boolean(appearance.canvasColor));
-  root.style.setProperty("--solid-background", appearance.canvasColor ?? "");
-  const panels = {
+function applySurface(surface, filterId, settings, appearance) {
+  const { transparency, blur, color } = settings;
+  surface.toggleAttribute("data-translucent-panels", transparency > 0);
+  surface.style.setProperty("--panel-opacity", `${100 - transparency}%`);
+  surface.style.setProperty("--panel-blur", `${blur}px`);
+  applySurfaceColor(surface, color, appearance);
+  applyGlass(surface, filterId, settings);
+}
+
+function applyBackgroundGlass(appearance) {
+  applyGlass(document.querySelector(".background-glass"), "background-glass-tint", {
+    glass: appearance.backgroundGlass,
+    style: appearance.backgroundGlassStyle,
+    intensity: appearance.backgroundGlassIntensity,
+    glassTransparency: appearance.backgroundGlassTransparency,
+    saturation: appearance.backgroundGlassSaturation,
+    glassBlur: appearance.backgroundGlassBlur,
+    image: appearance.backgroundGlassImage,
+    glassColor: appearance.backgroundGlassColor,
+  });
+}
+
+function panelSettings(appearance) {
+  return {
     transparency: appearance.panelTransparency,
     blur: appearance.panelBlur,
     glass: appearance.glassPanels,
@@ -181,10 +217,15 @@ function applyDashboard(root, appearance) {
     intensity: appearance.glassIntensity,
     glassTransparency: appearance.glassTransparency,
     saturation: appearance.glassSaturation,
+    glassBlur: appearance.glassBlur,
     image: appearance.glassImage,
     color: appearance.panelColor,
     glassColor: appearance.glassColor,
   };
+}
+
+function applyDashboard(appearance) {
+  const panels = panelSettings(appearance);
   const sidebar = appearance.sidebarSync ? panels : {
     transparency: appearance.sidebarTransparency,
     blur: appearance.sidebarBlur,
@@ -193,6 +234,7 @@ function applyDashboard(root, appearance) {
     intensity: appearance.sidebarGlassIntensity,
     glassTransparency: appearance.sidebarGlassTransparency,
     saturation: appearance.sidebarGlassSaturation,
+    glassBlur: appearance.sidebarGlassBlur,
     image: appearance.sidebarGlassImage,
     color: appearance.sidebarColor,
     glassColor: appearance.sidebarGlassColor,
@@ -201,18 +243,25 @@ function applyDashboard(root, appearance) {
   applySurface(document.querySelector(".rail"), "sidebar-glass-tint", sidebar, appearance);
 }
 
-export function paintAppearance(saved = {}) {
+function readSurfaceAppearance(saved) {
   const background = imageRecord(saved.background);
   const appearance = {
     blur: numberSetting(saved.blur, 36, 0),
     overlay: numberSetting(saved.overlay, 90, 35),
-    popupBackground: saved.popupBackground === true,
     background,
     backgroundMode: ["solid", "image"].includes(saved.backgroundMode)
       ? saved.backgroundMode : background ? "image" : "solid",
-    canvasColor: hexColor(saved.canvasColor, null),
-    accent2: hexColor(saved.accent2, null),
-    panelTransparency: numberSetting(saved.panelTransparency, panelLimits.transparency, 0),
+    canvasColor: optionalColor(saved.canvasColor, "#bddcff"),
+    backgroundGlass: saved.backgroundGlass === true,
+    backgroundGlassStyle: glassStyle(saved.backgroundGlassStyle),
+    backgroundGlassIntensity: numberSetting(saved.backgroundGlassIntensity, 100, 50),
+    backgroundGlassTransparency: numberSetting(saved.backgroundGlassTransparency, 100, 0),
+    backgroundGlassSaturation: numberSetting(saved.backgroundGlassSaturation, 200, 100),
+    backgroundGlassBlur: numberSetting(saved.backgroundGlassBlur, panelLimits.blur, 0),
+    backgroundGlassImage: imageRecord(saved.backgroundGlassImage),
+    backgroundGlassColor: hexColor(saved.backgroundGlassColor, null),
+    accent2: optionalColor(saved.accent2, defaultColors.accent2),
+    panelTransparency: numberSetting(saved.panelTransparency, panelLimits.transparency, 50),
     panelBlur: numberSetting(saved.panelBlur, panelLimits.blur, 0),
     panelColor: hexColor(saved.panelColor, null),
     glassPanels: saved.glassPanels === true,
@@ -220,9 +269,21 @@ export function paintAppearance(saved = {}) {
     glassIntensity: numberSetting(saved.glassIntensity, 100, 50),
     glassTransparency: numberSetting(saved.glassTransparency, 100, 0),
     glassSaturation: numberSetting(saved.glassSaturation, 200, 100),
+    glassBlur: numberSetting(saved.glassBlur, panelLimits.blur, 0),
     glassImage: imageRecord(saved.glassImage),
     glassColor: hexColor(saved.glassColor, null),
-    sidebarSync: saved.sidebarSync === true,
+  };
+  for (const key of colorKeys) {
+    appearance[key] = hexColor(saved[key], defaultColors[key]);
+  }
+  return appearance;
+}
+
+export function readAppearanceSettings(saved = {}) {
+  return {
+    ...readSurfaceAppearance(saved),
+    sidebarSync: typeof saved.sidebarSync === "boolean" ? saved.sidebarSync
+      : !Object.keys(saved).some(key => key.startsWith("sidebar")),
     sidebarTransparency: numberSetting(saved.sidebarTransparency, panelLimits.transparency, 0),
     sidebarBlur: numberSetting(saved.sidebarBlur, panelLimits.blur, 0),
     sidebarColor: hexColor(saved.sidebarColor, null),
@@ -231,16 +292,27 @@ export function paintAppearance(saved = {}) {
     sidebarGlassIntensity: numberSetting(saved.sidebarGlassIntensity, 100, 50),
     sidebarGlassTransparency: numberSetting(saved.sidebarGlassTransparency, 100, 0),
     sidebarGlassSaturation: numberSetting(saved.sidebarGlassSaturation, 200, 100),
+    sidebarGlassBlur: numberSetting(saved.sidebarGlassBlur, panelLimits.blur, 0),
     sidebarGlassImage: imageRecord(saved.sidebarGlassImage),
     sidebarGlassColor: hexColor(saved.sidebarGlassColor, null),
+    popupSync: typeof saved.popupSync === "boolean" ? saved.popupSync : saved.popupBackground !== false,
+    popupAppearance: readSurfaceAppearance(popupOverrides(saved)),
   };
-  for (const key of colorKeys) {
-    appearance[key] = hexColor(saved[key], defaultColors[key]);
-  }
+}
+
+export function paintAppearance(saved = {}) {
+  const appearance = readAppearanceSettings(saved);
   const root = document.documentElement;
-  applyColors(root, appearance);
-  applyWallpaper(root, appearance);
-  if (!root.classList.contains("popup-shell")) applyDashboard(root, appearance);
+  const popup = root.classList.contains("popup-shell");
+  const visible = popup && !appearance.popupSync ? appearance.popupAppearance : appearance;
+  applyColors(root, visible);
+  applyBackground(root, visible);
+  applyBackgroundGlass(visible);
+  if (popup) {
+    applySurface(document.querySelector(".popup-panels"), "popup-glass-tint", panelSettings(visible), visible);
+  } else {
+    applyDashboard(appearance);
+  }
   return appearance;
 }
 

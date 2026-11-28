@@ -1,6 +1,21 @@
-import { colorKeys, colorPresets, defaultColors, glassStyles, loadAppearance, paintAppearance, setImageProperty } from "./appearance.js";
-import { readAppearance, saveAppearance } from "./history.js";
+import { applyBackground, colorKeys, colorPresets, defaultColors, glassStyles, loadAppearance, paintAppearance, presetColors, setImageProperty } from "./appearance.js";
+import { mergeAppearance, readAppearance, saveAppearance } from "./history.js";
 import { byId, element } from "./view.js";
+
+const popupScope = "popupAppearance";
+const inScope = (patch, scope) => scope ? { [scope]: patch } : patch;
+const settingsFor = scope => scope ? appearance[scope] : appearance;
+const backgroundScopes = [["", undefined], ["popup-", popupScope]];
+const backgroundGlassTemplate = byId("background-glass-template");
+for (const [prefix] of backgroundScopes) {
+  const controls = backgroundGlassTemplate.content.cloneNode(true);
+  for (const attribute of ["id", "for", "aria-controls", "aria-labelledby"]) {
+    for (const node of controls.querySelectorAll(`[${attribute}]`)) {
+      node.setAttribute(attribute, node.getAttribute(attribute).replaceAll("background-glass", `${prefix}background-glass`));
+    }
+  }
+  byId(`${prefix}background-glass-controls`).append(controls);
+}
 
 const optionalColors = [
   ["accent2", "accent-2-color", "reset-accent-2"],
@@ -9,12 +24,21 @@ const optionalColors = [
   ["sidebarColor", "sidebar-color", "reset-sidebar-color", "--rail-base"],
   ["glassColor", "glass-color", "reset-glass-color"],
   ["sidebarGlassColor", "sidebar-glass-color", "reset-sidebar-glass-color"],
-].map(([key, input, reset, color]) => ({ key, input: byId(input), reset: byId(reset), color }));
-const colorInputs = [...colorKeys.map(key => [key, `${key}-color`]), ...optionalColors.map(({ key, input }) => [key, input.id])]
-  .map(([key, id]) => {
+  ["accent2", "popup-accent-2-color", "reset-popup-accent-2", null, popupScope],
+  ["canvasColor", "popup-canvas-color", "reset-popup-canvas", "--canvas-base", popupScope],
+  ["panelColor", "popup-panel-color", "reset-popup-panel-color", "--surface-base", popupScope],
+  ["glassColor", "popup-glass-color", "reset-popup-glass-color", null, popupScope],
+  ...backgroundScopes.map(([prefix, scope]) =>
+    ["backgroundGlassColor", `${prefix}background-glass-color`, `reset-${prefix}background-glass-color`, null, scope]),
+].map(([key, input, reset, color, scope]) => ({ key, input: byId(input), reset: byId(reset), color, scope }));
+const colorInputs = [
+  ...colorKeys.map(key => [key, `${key}-color`]),
+  ...colorKeys.map(key => [key, `popup-${key}-color`, popupScope]),
+  ...optionalColors.map(({ key, input, scope }) => [key, input.id, scope]),
+].map(([key, id, scope]) => {
     const output = byId(`${id}-value`);
-    return [key, byId(id), output, output.textContent];
-  });
+    return [key, byId(id), output, output.textContent, scope];
+});
 const sliders = [
   ["blur", "wallpaper-blur", " px", true],
   ["overlay", "wallpaper-overlay", "%", true],
@@ -23,19 +47,45 @@ const sliders = [
   ["glassIntensity", "glass-intensity", "%"],
   ["glassTransparency", "glass-transparency", "%"],
   ["glassSaturation", "glass-saturation", "%"],
+  ["glassBlur", "glass-blur", " px"],
   ["sidebarTransparency", "sidebar-transparency", "%"],
   ["sidebarBlur", "sidebar-blur", " px"],
   ["sidebarGlassIntensity", "sidebar-glass-intensity", "%"],
   ["sidebarGlassTransparency", "sidebar-glass-transparency", "%"],
   ["sidebarGlassSaturation", "sidebar-glass-saturation", "%"],
-].map(([key, id, unit, requiresImage = false]) => [key, byId(id), byId(`${id}-value`), unit, requiresImage]);
-const mode = byId("background-mode");
-const popup = byId("wallpaper-popup");
+  ["sidebarGlassBlur", "sidebar-glass-blur", " px"],
+  ["blur", "popup-wallpaper-blur", " px", true, popupScope],
+  ["overlay", "popup-wallpaper-overlay", "%", true, popupScope],
+  ["panelTransparency", "popup-panel-transparency", "%", false, popupScope],
+  ["panelBlur", "popup-panel-blur", " px", false, popupScope],
+  ["glassIntensity", "popup-glass-intensity", "%", false, popupScope],
+  ["glassTransparency", "popup-glass-transparency", "%", false, popupScope],
+  ["glassSaturation", "popup-glass-saturation", "%", false, popupScope],
+  ["glassBlur", "popup-glass-blur", " px", false, popupScope],
+  ...backgroundScopes.flatMap(([prefix, scope]) => [
+    ["backgroundGlassIntensity", `${prefix}background-glass-intensity`, "%", false, scope],
+    ["backgroundGlassTransparency", `${prefix}background-glass-transparency`, "%", false, scope],
+    ["backgroundGlassSaturation", `${prefix}background-glass-saturation`, "%", false, scope],
+    ["backgroundGlassBlur", `${prefix}background-glass-blur`, " px", false, scope],
+  ]),
+].map(([key, id, unit, requiresImage = false, scope]) => [key, byId(id), byId(`${id}-value`), unit, requiresImage, scope]);
+const backgrounds = backgroundScopes.map(([prefix, scope]) => ({
+  scope,
+  mode: byId(`${prefix}background-mode`),
+  solid: byId(`${prefix}solid-background-settings`),
+  wallpaper: byId(`${prefix}wallpaper-controls`),
+  preview: byId(`${prefix}wallpaper-preview`),
+  placeholder: byId(`${prefix}wallpaper-placeholder`),
+  glass: byId(`${prefix}background-glass-settings`),
+  texture: byId(`${prefix}background-glass-image-controls`),
+}));
 const toggles = [
-  ["popupBackground", popup],
   ["glassPanels", byId("glass-panels")],
   ["sidebarSync", byId("sidebar-sync")],
   ["sidebarGlass", byId("sidebar-glass")],
+  ["popupSync", byId("popup-sync")],
+  ["glassPanels", byId("popup-glass-panels"), popupScope],
+  ...backgroundScopes.map(([prefix, scope]) => ["backgroundGlass", byId(`${prefix}background-glass-enabled`), scope]),
 ];
 const notice = byId("appearance-notice");
 let appearance;
@@ -50,23 +100,17 @@ const presetColorLabels = {
   canvasColor: "Background color",
 };
 
-function renderPresets(id, key) {
+function renderPresets(id, key, scope) {
   const container = byId(id);
   const choices = [];
   for (const [style, presets] of Object.entries(colorPresets)) {
     const row = element("div");
     const grid = element("div", "palette-grid");
     grid.setAttribute("role", "group");
-    grid.setAttribute("aria-label", `${style} ${key === "accent" ? "accents" : "backgrounds"}`);
+    grid.setAttribute("aria-label", `${style} ${scope ? "popup " : ""}${key === "accent" ? "accents" : "backgrounds"}`);
     row.append(element("p", "palette-label", style), grid);
     for (const [index, preset] of presets.entries()) {
-      const color = preset[key];
-      const colors = key === "accent" ? {
-        accent: color,
-        accent2: color,
-        pause: presets[(index + 2) % presets.length].accent,
-        idle: presets[(index + 3) % presets.length].accent,
-      } : { [key]: color };
+      const colors = key === "accent" ? presetColors(presets, index) : { [key]: preset[key] };
       const button = element("button", "palette-choice");
       button.type = "button";
       button.title = Object.entries(colors)
@@ -79,18 +123,23 @@ function renderPresets(id, key) {
         swatch.append(sample);
       }
       button.append(swatch, element("span", "", preset.name));
-      button.addEventListener("click", () => save(colors));
+      button.addEventListener("click", () => save(inScope(colors, scope)));
       grid.append(button);
-      choices.push({ button, colors });
+      choices.push({ button, colors, scope });
     }
     container.append(row);
   }
   return choices;
 }
 
-const presetButtons = [...renderPresets("palettes", "accent"), ...renderPresets("background-presets", "canvasColor")];
+const presetButtons = [
+  ...renderPresets("palettes", "accent"),
+  ...renderPresets("background-presets", "canvasColor"),
+  ...renderPresets("popup-palettes", "accent", popupScope),
+  ...renderPresets("popup-background-presets", "canvasColor", popupScope),
+];
 
-function renderGlassStyles(id, key, imageKey) {
+function renderGlassStyles(id, key, imageKey, scope) {
   const container = byId(id);
   return Object.entries(glassStyles).map(([style, label]) => {
     const button = element("button", "glass-choice");
@@ -100,65 +149,86 @@ function renderGlassStyles(id, key, imageKey) {
     sample.ariaHidden = "true";
     if (style === "custom") sample.append(element("span", "icon", "upload"));
     button.append(sample, element("span", "", label));
-    button.addEventListener("click", () => save({ [key]: style }));
+    button.addEventListener("click", () => save(inScope({ [key]: style }, scope)));
     container.append(button);
-    return { button, key, style, sample, imageKey };
+    return { button, key, style, sample, imageKey, scope };
   });
 }
 
 const glassButtons = [
   ...renderGlassStyles("glass-styles", "glassStyle", "glassImage"),
   ...renderGlassStyles("sidebar-glass-styles", "sidebarGlassStyle", "sidebarGlassImage"),
+  ...renderGlassStyles("popup-glass-styles", "glassStyle", "glassImage", popupScope),
+  ...backgroundScopes.flatMap(([prefix, scope]) =>
+    renderGlassStyles(`${prefix}background-glass-styles`, "backgroundGlassStyle", "backgroundGlassImage", scope)),
 ];
 const imageControls = [
-  bindImageInput("wallpaper", "background", { backgroundMode: "solid" }, mode),
+  bindImageInput("wallpaper", "background", { removePatch: { backgroundMode: "solid" }, focusAfterRemove: backgrounds[0].mode }),
   bindImageInput("glass", "glassImage"),
   bindImageInput("sidebar-glass", "sidebarGlassImage"),
+  bindImageInput("popup-wallpaper", "background", {
+    removePatch: { backgroundMode: "solid" }, focusAfterRemove: backgrounds[1].mode, scope: popupScope,
+  }),
+  bindImageInput("popup-glass", "glassImage", { scope: popupScope }),
+  ...backgroundScopes.map(([prefix, scope]) => bindImageInput(`${prefix}background-glass`, "backgroundGlassImage", { scope })),
 ];
 
 function paint(next) {
   appearance = paintAppearance(next);
-  for (const [key, input, output, fallback] of colorInputs) {
-    input.value = appearance[key] ?? input.defaultValue;
-    output.value = appearance[key]?.toUpperCase() ?? fallback;
+  for (const [key, input, output, fallback, scope] of colorInputs) {
+    const value = settingsFor(scope)[key];
+    input.value = value ?? input.defaultValue;
+    output.value = value?.toUpperCase() ?? fallback;
   }
-  for (const { button, colors } of presetButtons) {
-    const selected = Object.entries(colors).every(([key, value]) => appearance[key] === value);
+  for (const { button, colors, scope } of presetButtons) {
+    const settings = settingsFor(scope);
+    const selected = Object.entries(colors).every(([key, value]) => settings[key] === value);
     button.setAttribute("aria-pressed", String(selected));
   }
-  for (const { button, key, style, sample, imageKey } of glassButtons) {
-    button.setAttribute("aria-pressed", String(appearance[key] === style));
+  for (const { button, key, style, sample, imageKey, scope } of glassButtons) {
+    const settings = settingsFor(scope);
+    button.setAttribute("aria-pressed", String(settings[key] === style));
     if (style === "custom") {
-      setImageProperty(sample, "--glass-image", appearance[imageKey]);
-      sample.toggleAttribute("data-has-glass-image", Boolean(appearance[imageKey]));
+      setImageProperty(sample, "--glass-image", settings[imageKey]);
+      sample.toggleAttribute("data-has-glass-image", Boolean(settings[imageKey]));
     }
   }
-  for (const [key, input, output, unit, requiresImage] of sliders) {
-    input.value = appearance[key];
-    output.value = `${appearance[key]}${unit}`;
-    input.disabled = requiresImage && !appearance.background;
+  for (const [key, input, output, unit, requiresImage, scope] of sliders) {
+    const settings = settingsFor(scope);
+    input.value = settings[key];
+    output.value = `${settings[key]}${unit}`;
+    input.disabled = requiresImage && !settings.background;
   }
-  mode.value = appearance.backgroundMode;
-  byId("solid-background-settings").hidden = mode.value !== "solid";
-  byId("wallpaper-controls").hidden = mode.value !== "image";
-  for (const { key, input, reset, color } of optionalColors) {
-    input.toggleAttribute("data-theme-color", Boolean(color && !appearance[key]));
-    reset.disabled = !appearance[key];
+  for (const { scope, mode, solid, wallpaper, preview, placeholder, glass, texture } of backgrounds) {
+    const settings = settingsFor(scope);
+    mode.value = settings.backgroundMode;
+    solid.hidden = mode.value !== "solid";
+    wallpaper.hidden = mode.value !== "image";
+    placeholder.hidden = Boolean(settings.background);
+    applyBackground(preview, settings);
+    glass.hidden = !settings.backgroundGlass;
+    texture.hidden = settings.backgroundGlassStyle !== "custom";
   }
-  for (const [key, input] of toggles) input.checked = appearance[key];
-  popup.disabled = !appearance.background;
+  for (const { key, input, reset, color, scope } of optionalColors) {
+    const value = settingsFor(scope)[key];
+    input.toggleAttribute("data-theme-color", Boolean(color && !value));
+    reset.disabled = !value;
+  }
+  for (const [key, input, scope] of toggles) input.checked = settingsFor(scope)[key];
   byId("glass-settings").hidden = !appearance.glassPanels;
   byId("glass-image-controls").hidden = appearance.glassStyle !== "custom";
   byId("sidebar-controls").hidden = appearance.sidebarSync;
   byId("sidebar-glass-settings").hidden = !appearance.sidebarGlass;
   byId("sidebar-glass-image-controls").hidden = appearance.sidebarGlassStyle !== "custom";
-  byId("wallpaper-placeholder").hidden = Boolean(appearance.background);
-  for (const render of imageControls) render(appearance);
+  byId("popup-controls").hidden = appearance.popupSync;
+  byId("popup-glass-settings").hidden = !appearance.popupAppearance.glassPanels;
+  byId("popup-glass-image-controls").hidden = appearance.popupAppearance.glassStyle !== "custom";
+  for (const render of imageControls) render();
 }
 
 function preview(patch) {
   version += 1;
-  paint({ ...appearance, ...patch });
+  paint(mergeAppearance(appearance, patch));
 }
 
 function showError(message, target = notice) {
@@ -182,6 +252,20 @@ function save(patch, target = notice) {
   return saving;
 }
 
+export function afterAppearanceSaves(operation, refresh = false) {
+  const edit = version;
+  const result = saving.then(async () => {
+    const response = await operation();
+    if (refresh) {
+      const saved = await readAppearance();
+      if (edit === version) paint(saved);
+    }
+    return response;
+  });
+  saving = result.catch(() => {});
+  return result;
+}
+
 async function prepareImage(file) {
   if (file.type === "image/svg+xml" || /\.svgz?$/i.test(file.name)) {
     throw new Error("Choose a photo or a raster image such as a PNG, JPG, or WebP.");
@@ -203,7 +287,7 @@ async function prepareImage(file) {
   }
 }
 
-function bindImageInput(id, key, removePatch = {}, focusAfterRemove) {
+function bindImageInput(id, key, { removePatch = {}, focusAfterRemove, scope } = {}) {
   const input = byId(`${id}-file`);
   const choose = byId(`choose-${id}`);
   const remove = byId(`remove-${id}`);
@@ -213,7 +297,7 @@ function bindImageInput(id, key, removePatch = {}, focusAfterRemove) {
 
   choose.addEventListener("click", () => input.click());
   remove.addEventListener("click", () => {
-    save({ ...removePatch, [key]: null }, error);
+    save(inScope({ ...removePatch, [key]: null }, scope), error);
     (focusAfterRemove ?? choose).focus();
   });
   input.addEventListener("change", async () => {
@@ -224,7 +308,7 @@ function bindImageInput(id, key, removePatch = {}, focusAfterRemove) {
     paint(appearance);
     error.hidden = true;
     try {
-      await save({ [key]: await prepareImage(file) }, error);
+      await save(inScope({ [key]: await prepareImage(file) }, scope), error);
     } catch (failure) {
       showError(failure.message, error);
     } finally {
@@ -233,31 +317,35 @@ function bindImageInput(id, key, removePatch = {}, focusAfterRemove) {
     }
   });
 
-  return current => {
-    name.textContent = current[key]?.name ?? "No image selected";
-    remove.hidden = !current[key];
+  return () => {
+    const image = settingsFor(scope)[key];
+    name.textContent = image?.name ?? "No image selected";
+    remove.hidden = !image;
     remove.disabled = loading;
     choose.disabled = loading;
   };
 }
 
-for (const [key, input] of colorInputs) {
-  input.addEventListener("input", () => preview({ [key]: input.value }));
-  input.addEventListener("change", () => save({ [key]: input.value }));
+for (const [key, input, , , scope] of colorInputs) {
+  input.addEventListener("input", () => preview(inScope({ [key]: input.value }, scope)));
+  input.addEventListener("change", () => save(inScope({ [key]: input.value }, scope)));
 }
-for (const [key, input] of sliders) {
-  input.addEventListener("input", () => preview({ [key]: input.valueAsNumber }));
-  input.addEventListener("change", () => save({ [key]: input.valueAsNumber }));
+for (const [key, input, , , , scope] of sliders) {
+  input.addEventListener("input", () => preview(inScope({ [key]: input.valueAsNumber }, scope)));
+  input.addEventListener("change", () => save(inScope({ [key]: input.valueAsNumber }, scope)));
 }
-for (const [key, input] of toggles) {
-  input.addEventListener("change", () => save({ [key]: input.checked }));
+for (const [key, input, scope] of toggles) {
+  input.addEventListener("change", () => save(inScope({ [key]: input.checked }, scope)));
 }
-mode.addEventListener("change", () => save({ backgroundMode: mode.value }));
+for (const { mode, scope } of backgrounds) {
+  mode.addEventListener("change", () => save(inScope({ backgroundMode: mode.value }, scope)));
+}
 byId("reset-colors").addEventListener("click", () => save(defaultColors));
-for (const { key, input, reset, color } of optionalColors) {
-  reset.addEventListener("click", () => save({ [key]: null }));
+byId("reset-popup-colors").addEventListener("click", () => save(inScope(defaultColors, popupScope)));
+for (const { key, input, reset, color, scope } of optionalColors) {
+  reset.addEventListener("click", () => save(inScope({ [key]: null }, scope)));
   input.addEventListener("focus", () => {
-    if (color && !appearance[key]) {
+    if (color && !settingsFor(scope)[key]) {
       input.value = getComputedStyle(document.documentElement).getPropertyValue(color).trim();
     }
   });

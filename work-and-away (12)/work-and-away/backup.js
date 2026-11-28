@@ -1,20 +1,21 @@
 import { isDay } from "./tracking.js";
-import { hostFromInput } from "./preferences.js";
+import { hostFromInput, readCategoryRules } from "./preferences.js";
+import { readEdit, validId } from "./sessions.js";
 
 const format = "five-minute-web-timer";
 
-export function makeBackup(sessions) {
-  return { format, version: 1, createdAt: new Date().toISOString(), sessions };
+export function makeBackup(sessions, edits, categories) {
+  return { format, version: 2, createdAt: new Date().toISOString(), sessions, edits, categories };
 }
 
 export function readBackup(backup) {
-  if (backup?.format !== format || backup.version !== 1 || !Array.isArray(backup.sessions)) {
+  if (backup?.format !== format || ![1, 2].includes(backup.version) || !Array.isArray(backup.sessions)) {
     throw new Error("Choose a JSON backup from Work & Away.");
   }
 
-  return backup.sessions.map(session => {
+  const sessions = backup.sessions.map(session => {
     const { id, day, site, start, end, kind = "work" } = session ?? {};
-    if (typeof id !== "string" || !/^[a-z0-9_-]{1,128}$/i.test(id)
+    if (!validId(id)
       || !isDay(day) || typeof site !== "string" || !site || hostFromInput(site) !== site.replace(/\.$/, "")
       || !Number.isSafeInteger(start) || !Number.isSafeInteger(end)
       || !Number.isFinite(new Date(start).getTime()) || !Number.isFinite(new Date(end).getTime())
@@ -23,4 +24,14 @@ export function readBackup(backup) {
     }
     return { id, day, site, start, end, kind };
   });
+  if (backup.version === 1) return { sessions, edits: [], categories: [] };
+  if (!Array.isArray(backup.edits) || !Array.isArray(backup.categories)) throw new Error("This backup is incomplete.");
+  const edits = backup.edits.map(entry => {
+    try {
+      return readEdit(entry);
+    } catch {
+      throw new Error("The backup contains an invalid timeline entry. No history was imported.");
+    }
+  });
+  return { sessions, edits, categories: readCategoryRules(backup.categories) };
 }

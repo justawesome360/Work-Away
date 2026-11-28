@@ -1,5 +1,6 @@
 import { PHASE_LABELS } from "./analytics.js";
 import { phaseOf } from "./tracking.js";
+import { sessionCategory } from "./preferences.js";
 
 export const byId = id => document.getElementById(id);
 
@@ -44,6 +45,46 @@ export function rangeLabel(from, to) {
   return `${start} – ${dateLabel(to)}, ${endYear}`;
 }
 
+const shortClock = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
+const dayClock = new Intl.DateTimeFormat(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" });
+export const calendarTime = timestamp => dayClock.format(timestamp);
+
+export function timerStatus(data) {
+  const labels = {
+    tracking: data.site ? "Tracking " + data.site : "Tracking",
+    idle: "Not working / Idle",
+    locked: "Device locked",
+    unfocused: "Browser out of focus",
+    manual: "Tracking paused",
+    excluded: "This website is excluded",
+    "browser-page": "Open a website to start tracking",
+    private: "Private window",
+  };
+  if (data.status === "break") {
+    const at = data.observedAt ?? Date.now();
+    const elapsed = Number.isFinite(data.breakStarted) ? " · " + duration(Math.max(0, at - data.breakStarted), true) : "";
+    const phase = at < data.pauseUntil ? "Short idle" : "Long idle";
+    return { label: "Break in progress" + elapsed, detail: phase + " if you return now" };
+  }
+  if (data.status === "scheduled") {
+    return { label: "Outside tracking hours", detail: data.nextStart ? "Next window " + calendarTime(data.nextStart) : "" };
+  }
+  const override = data.preferences?.overrideUntil;
+  return {
+    label: labels[data.status] ?? "Tracking status unavailable",
+    detail: override > (data.observedAt ?? Date.now()) ? "Override until " + shortClock.format(override) : "",
+  };
+}
+
+export function overrideAction(data) {
+  if (data.preferences?.overrideUntil > (data.observedAt ?? Date.now())) return "End override";
+  return data.status === "scheduled" ? "Track for 1 hour" : "";
+}
+
+export function backupIsDue(data) {
+  return Number.isFinite(data.backupNextAt) && data.backupNextAt <= (data.observedAt ?? Date.now());
+}
+
 export function siteMark(site) {
   const label = site.replace(/^www\./, "").slice(0, 1).toUpperCase();
   const hue = Array.from(site).reduce((hash, letter) => (hash * 31 + letter.charCodeAt(0)) % 360, 0);
@@ -86,19 +127,22 @@ export function download(contents, filename, mimeType) {
 }
 
 function csv(value) {
-  const text = /^[=+\-@]/.test(value) ? "'" + value : value;
+  const text = /^[\t\r\n]/.test(value) || /^[=+\-@]/.test(value.trimStart()) ? "'" + value : value;
   return '"' + text.replaceAll('"', '""') + '"';
 }
 
-export function exportCsv(sessions, from, to) {
+export function exportCsv(sessions, from, to, categories) {
   const rows = sessions.map(row => [
     csv(row.site),
     csv(PHASE_LABELS[phaseOf(row)]),
     new Date(row.start).toISOString(),
     new Date(row.end).toISOString(),
     ((row.end - row.start) / 1000).toFixed(3),
+    csv(row.label ?? ""),
+    csv(sessionCategory(row, categories)),
+    csv(row.note ?? ""),
   ].join(","));
-  const content = ["website,phase,start_utc,end_utc,duration_seconds", ...rows].join("\r\n") + "\r\n";
+  const content = ["website,phase,start_utc,end_utc,duration_seconds,label,category,notes", ...rows].join("\r\n") + "\r\n";
   const range = from === to ? from : `${from}_to_${to}`;
   download(content, `work-and-away-${range}.csv`, "text/csv;charset=utf-8");
 }
