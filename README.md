@@ -1,3 +1,5 @@
+<img width="3643" height="1665" alt="image" src="https://github.com/user-attachments/assets/74b2f3f0-c02f-40d3-95c4-7e8537fa3117" />
+
 **DISCLAIMERS**
 
 * **AI-Generated Project:** This extension was generated using AI with small manual revisions done myself. All credit goes to ChatGPT for generating the code. I am not a programmer and do not consider myself one. I had it build this strictly for my own personal use and decided to share it publicly in case anyone else finds it useful. I think it did an unbelievable job personally.
