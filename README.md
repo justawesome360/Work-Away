@@ -33,3 +33,4 @@ Since this isn't on the Chrome Web Store **YET**, you can load it manually in ab
 3. Open your browser and go to `chrome://extensions/` (or `vivaldi://extensions/`).
 4. Turn on **Developer mode** (the toggle in the top-right corner).
 5. Click **Load unpacked** and select the unzipped extension folder.
+6. If there are any errors, make sure you are opening the sub folder, if there is one, not the main extracted-to folder.
