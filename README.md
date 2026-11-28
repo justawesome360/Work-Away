@@ -30,6 +30,8 @@ I made this for my **Vivaldi** browser, so it should work any Chromium-based bro
 
 If it does not work, please let me know and I will try to fix it.
 
+No support for Gecko based browsers like Firefox yet. Sorry. I love Firefox but I only really use Vivaldi. The only time I really use Firefox is for finances (banking websites, etc.) so I didn't have a need for this extension on it. If this somehow becomes super popular I will add Gecko support.
+
 ## How to Install
 Since this isn't on the Chrome Web Store **YET**, you can load it manually in about 30 seconds:
 1. Click the green **Code** button near the top of this page and select **Download ZIP**.
