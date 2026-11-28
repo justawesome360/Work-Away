@@ -1,3 +1,12 @@
+## How to Install
+Since this isn't on the Chrome Web Store **YET**, you can load it manually in about 30 seconds:
+1. Click the green **Code** button near the top of this page and select **Download ZIP**.
+2. Unzip the downloaded folder anywhere on your computer.
+3. Open your browser and go to `chrome://extensions/` (or `vivaldi://extensions/`).
+4. Turn on **Developer mode** (the toggle in the top-right corner).
+5. Click **Load unpacked** and select the unzipped extension folder.
+6. If there are any errors, make sure you are opening the sub folder, if there is one, not the main extracted-to folder.
+
 <img width="3643" height="1665" alt="image" src="https://github.com/user-attachments/assets/74b2f3f0-c02f-40d3-95c4-7e8537fa3117" />
 
 <img width="3773" height="1683" alt="image" src="https://github.com/user-attachments/assets/11da06ce-164f-473f-be19-0767aca4aa11" />
@@ -35,12 +44,3 @@ I made this for my **Vivaldi** browser, so it should work any Chromium-based bro
 If it does not work, please let me know and I will try to fix it.
 
 No support for Gecko based browsers like Firefox yet. Sorry. If this somehow becomes super popular I will add Gecko support.
-
-## How to Install
-Since this isn't on the Chrome Web Store **YET**, you can load it manually in about 30 seconds:
-1. Click the green **Code** button near the top of this page and select **Download ZIP**.
-2. Unzip the downloaded folder anywhere on your computer.
-3. Open your browser and go to `chrome://extensions/` (or `vivaldi://extensions/`).
-4. Turn on **Developer mode** (the toggle in the top-right corner).
-5. Click **Load unpacked** and select the unzipped extension folder.
-6. If there are any errors, make sure you are opening the sub folder, if there is one, not the main extracted-to folder.
