@@ -7,7 +7,7 @@ Since this isn't on the Chrome Web Store **YET**, you can load it manually in ab
 5. Click **Load unpacked** and select the unzipped extension folder.
 6. If there are any errors, make sure you are opening the sub folder, if there is one, not the main extracted-to folder.
 
-<img width="3777" height="1696" alt="image" src="https://github.com/user-attachments/assets/14ded553-027e-44bd-83b0-b5bc303858c1" />
+<img width="1883" height="963" alt="image" src="https://github.com/user-attachments/assets/60ddd605-ef1e-4853-8a38-11dc4e05cc17" />
 
 **DISCLAIMERS**
 
@@ -54,3 +54,6 @@ The extension also features a massive amount of customization options, allowing 
 <img width="3773" height="1683" alt="image" src="https://github.com/user-attachments/assets/11da06ce-164f-473f-be19-0767aca4aa11" />
 
 <img width="2016" height="1690" alt="image" src="https://github.com/user-attachments/assets/4186f6bb-1979-4fee-ba79-6bdc71b35d9a" />
+
+
+<img width="3777" height="1696" alt="image" src="https://github.com/user-attachments/assets/14ded553-027e-44bd-83b0-b5bc303858c1" />
