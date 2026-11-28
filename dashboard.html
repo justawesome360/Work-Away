@@ -1,0 +1,441 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Work &amp; Away</title>
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="dashboard.js"></script>
+</head>
+<body class="dashboard">
+  <svg class="glass-color-filters" width="0" height="0" aria-hidden="true" focusable="false">
+    <defs>
+      <filter id="panel-glass-tint" color-interpolation-filters="sRGB"><feColorMatrix type="matrix"></feColorMatrix></filter>
+      <filter id="sidebar-glass-tint" color-interpolation-filters="sRGB"><feColorMatrix type="matrix"></feColorMatrix></filter>
+    </defs>
+  </svg>
+  <div class="wallpaper" aria-hidden="true"></div>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <aside class="rail">
+    <a class="brand" href="#overview">
+      <span class="brand-mark icon" aria-hidden="true">schedule</span>
+      <span>Work &amp; Away</span>
+    </a>
+    <nav class="navigation" aria-label="Dashboard">
+      <a href="#overview" data-page="overview" aria-current="page"><span class="icon" aria-hidden="true">bar_chart</span>Overview</a>
+      <a href="#timeline" data-page="timeline"><span class="icon" aria-hidden="true">history</span>Timeline</a>
+      <a href="#settings" data-page="settings"><span class="icon" aria-hidden="true">settings</span>Settings</a>
+    </nav>
+    <div class="rail-footer">
+      <span class="local-label"><span class="icon" aria-hidden="true">lock</span>Stored on this device</span>
+      <span>Made with ChatGPT</span>
+    </div>
+  </aside>
+
+  <main class="workspace" id="main" tabindex="-1">
+    <header class="page-header">
+      <div>
+        <h1 id="heading">Overview</h1>
+        <p class="page-description" id="period-label"></p>
+      </div>
+      <div class="page-actions">
+        <button class="button secondary" type="button" id="toggle" disabled>
+          <span class="icon" aria-hidden="true">pause</span><span id="toggle-label">Pause tracking</span>
+        </button>
+        <button class="button primary" type="button" id="export" disabled>
+          <span class="icon" aria-hidden="true">download</span>Export CSV
+        </button>
+      </div>
+    </header>
+    <p class="alert" id="report-error" role="alert" hidden></p>
+
+    <div class="range-bar" id="range-bar" aria-label="Date range">
+      <div class="segmented">
+        <button type="button" data-range="today" aria-pressed="true">Today</button>
+        <button type="button" data-range="week" aria-pressed="false">7 days</button>
+        <button type="button" data-range="month" aria-pressed="false">30 days</button>
+      </div>
+      <button class="button secondary" type="button" id="custom-range">
+        <span class="icon" aria-hidden="true">calendar_today</span>Custom range
+      </button>
+    </div>
+
+    <section id="overview-panel">
+      <div class="totals">
+        <section class="metric metric-work" aria-labelledby="work-label">
+          <div class="metric-heading"><span class="metric-icon icon" aria-hidden="true">timelapse</span><h2 id="work-label">Active work</h2></div>
+          <strong class="metric-number" id="work-total">—</strong>
+          <p id="work-detail">Time on websites</p>
+        </section>
+        <section class="metric metric-short" aria-labelledby="short-label">
+          <div class="metric-heading"><span class="metric-icon icon" aria-hidden="true">pause</span><h2 id="short-label">Short idle</h2></div>
+          <strong class="metric-number" id="pause-total">—</strong>
+          <p id="pause-detail">Breaks below your idle cutoff</p>
+        </section>
+      </div>
+
+      <div class="overview-grid">
+        <section class="card activity-card" aria-labelledby="activity-title">
+          <header class="card-header">
+            <div><h2 id="activity-title">Activity</h2><p id="activity-scale">By hour</p></div>
+          </header>
+          <div class="legend" role="group" aria-label="Activity to show on the chart">
+            <label class="work"><input type="checkbox" id="show-work" checked>Active work</label>
+            <label class="pause"><input type="checkbox" id="show-pause" checked>Short idle</label>
+            <label class="idle"><input type="checkbox" id="show-idle" checked>Long idle</label>
+          </div>
+          <div class="chart" id="chart" aria-label="Activity chart"></div>
+        </section>
+
+        <section class="card domains-card" aria-labelledby="domains-title">
+          <header class="card-header">
+            <div><h2 id="domains-title">Top websites</h2><p id="domains-count"></p></div>
+            <button class="icon-button subtle" type="button" id="all-sites" title="Show timeline" aria-label="Show timeline">
+              <span class="icon" aria-hidden="true">arrow_outward</span>
+            </button>
+          </header>
+          <ul class="domains-list" id="domains"></ul>
+          <p class="empty" id="domains-empty" hidden>Visit a website to start building your history.</p>
+        </section>
+      </div>
+
+      <section class="card recent-card" aria-labelledby="recent-title">
+        <header class="card-header">
+          <h2 id="recent-title">Recent sessions</h2>
+          <a href="#timeline" class="text-link" id="view-timeline">Open timeline <span class="icon" aria-hidden="true">arrow_forward</span></a>
+        </header>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th scope="col">Activity</th><th scope="col">Date</th><th scope="col">Time</th><th scope="col" class="right">Duration</th></tr></thead>
+            <tbody id="recent-rows"></tbody>
+          </table>
+        </div>
+        <p class="empty" id="recent-empty" hidden>No sessions in this period.</p>
+      </section>
+    </section>
+
+    <section class="card timeline-card" id="timeline-panel" hidden aria-label="Session timeline">
+      <header class="card-header timeline-header">
+        <label class="search-field">
+          <span class="icon" aria-hidden="true">search</span>
+          <input type="search" id="search" aria-label="Search websites" placeholder="Search websites" autocomplete="off">
+        </label>
+        <div class="timeline-controls">
+          <label class="sr-only" for="phase-filter">Activity type</label>
+          <select id="phase-filter">
+            <option value="all">All activity</option>
+            <option value="work">Active work</option>
+            <option value="pause">Short idle</option>
+            <option value="idle">Not working / Idle</option>
+          </select>
+          <label class="sr-only" for="sort">Sort sessions</label>
+          <select id="sort"><option value="oldest">Oldest first</option><option value="newest">Newest first</option></select>
+        </div>
+      </header>
+      <div class="results-label">
+        <span id="results-count" aria-live="polite"></span>
+        <button class="filter-chip" id="clear-bucket" type="button" hidden>
+          <span id="bucket-label"></span><span class="icon" aria-hidden="true">close</span>
+        </button>
+      </div>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th scope="col">Activity</th><th scope="col">Date</th><th scope="col">Time</th><th scope="col" class="right">Duration</th></tr></thead>
+          <tbody id="timeline-rows"></tbody>
+        </table>
+      </div>
+      <p class="empty" id="timeline-empty" hidden>No sessions match these filters.</p>
+      <footer class="pagination" id="pages" hidden>
+        <button class="icon-button secondary" id="previous-page" type="button" aria-label="Previous page"><span class="icon" aria-hidden="true">chevron_left</span></button>
+        <span id="page-counter"></span>
+        <button class="icon-button secondary" id="next-page" type="button" aria-label="Next page"><span class="icon" aria-hidden="true">chevron_right</span></button>
+      </footer>
+    </section>
+
+    <section class="settings-grid" id="settings-panel" hidden aria-label="Preferences">
+      <p id="appearance-notice" class="appearance-notice" role="status" hidden></p>
+      <section class="card settings-card">
+        <header class="card-header"><div class="settings-title"><span class="metric-icon icon" aria-hidden="true">dark_mode</span><h2>Appearance</h2></div></header>
+        <div class="settings-row">
+          <label for="theme">Theme</label>
+          <select id="theme"><option value="system">Match device</option><option value="light">Light</option><option value="dark">Dark</option></select>
+        </div>
+        <fieldset class="appearance-fields" id="color-controls" data-appearance-controls aria-labelledby="accent-options" disabled>
+          <div class="appearance-heading">
+            <h3 id="accent-options">Accent presets</h3>
+            <button class="button secondary small" id="reset-colors" type="button">Reset colors</button>
+          </div>
+          <p class="field-help preset-help">Swatches show Accent 1, Accent 2, Short idle, and Long idle in order.</p>
+          <div class="palette-rows" id="palettes"></div>
+          <div class="color-fields">
+            <label class="color-field">
+              <input id="accent-color" type="color" value="#6655ed" aria-label="Accent 1 color">
+              <span>Accent 1 <output for="accent-color" id="accent-color-value">#6655ED</output></span>
+            </label>
+            <label class="color-field">
+              <input id="accent-2-color" type="color" value="#8196c4" aria-label="Accent 2 color" aria-describedby="accent-2-help">
+              <span>Accent 2 <output for="accent-2-color" id="accent-2-color-value">Default</output></span>
+            </label>
+            <label class="color-field">
+              <input id="pause-color" type="color" value="#27a38b" aria-label="Short idle color">
+              <span>Short idle <output for="pause-color" id="pause-color-value">#27A38B</output></span>
+            </label>
+            <label class="color-field">
+              <input id="idle-color" type="color" value="#7b86a3" aria-label="Long idle color">
+              <span>Long idle <output for="idle-color" id="idle-color-value">#7B86A3</output></span>
+            </label>
+          </div>
+          <div class="accent-2-actions">
+            <p class="field-help" id="accent-2-help">Colors secondary buttons, settings icons, borders, and controls.</p>
+            <button class="button secondary small" id="reset-accent-2" type="button">Reset Accent 2</button>
+          </div>
+        </fieldset>
+      </section>
+
+      <section class="card settings-card">
+        <header class="card-header">
+          <div class="settings-title"><span class="metric-icon icon" aria-hidden="true">upload</span><h2 id="background-title">Dashboard background</h2></div>
+        </header>
+        <fieldset class="appearance-fields" data-appearance-controls aria-labelledby="background-title" disabled>
+          <div class="background-mode">
+            <label for="background-mode">Background</label>
+            <select id="background-mode" aria-controls="solid-background-settings wallpaper-controls">
+              <option value="solid">Solid color</option>
+              <option value="image">Image</option>
+            </select>
+          </div>
+          <div id="solid-background-settings">
+            <div class="appearance-heading">
+              <h3>Background presets</h3>
+              <button class="button secondary small" id="reset-canvas" type="button">Use theme color</button>
+            </div>
+            <div class="palette-rows" id="background-presets"></div>
+            <label class="color-field canvas-field">
+              <input id="canvas-color" type="color" value="#f7f8fb" aria-label="Background color">
+              <span>Custom background <output for="canvas-color" id="canvas-color-value">Theme default</output></span>
+            </label>
+          </div>
+          <div class="wallpaper-settings" id="wallpaper-controls" hidden>
+            <div class="wallpaper-preview" aria-hidden="true">
+              <span class="icon" id="wallpaper-placeholder">upload</span>
+            </div>
+            <div class="wallpaper-fields">
+              <div class="wallpaper-file">
+                <p id="wallpaper-name">No image selected</p>
+                <div class="input-actions">
+                  <button class="button secondary" type="button" id="choose-wallpaper"><span class="icon" aria-hidden="true">upload</span>Choose image</button>
+                  <button class="button subtle" type="button" id="remove-wallpaper" hidden>Remove</button>
+                  <input id="wallpaper-file" type="file" accept="image/*" aria-label="Choose background image" hidden>
+                </div>
+              </div>
+              <div class="range-control">
+                <label for="wallpaper-blur">Image blur</label>
+                <output for="wallpaper-blur" id="wallpaper-blur-value">0 px</output>
+                <input id="wallpaper-blur" type="range" min="0" max="36" value="0">
+              </div>
+              <div class="range-control">
+                <label for="wallpaper-overlay">Image overlay</label>
+                <output for="wallpaper-overlay" id="wallpaper-overlay-value">35%</output>
+                <input id="wallpaper-overlay" type="range" min="0" max="90" value="35">
+              </div>
+              <label class="appearance-toggle"><input id="wallpaper-popup" type="checkbox"> Show in toolbar popup</label>
+            </div>
+          </div>
+        </fieldset>
+      </section>
+
+      <section class="card settings-card">
+        <header class="card-header">
+          <div class="settings-title"><span class="metric-icon icon" aria-hidden="true">settings</span><h2 id="panel-style-title">Dashboard panels</h2></div>
+        </header>
+        <fieldset class="appearance-fields panel-settings" data-appearance-controls aria-labelledby="panel-style-title" disabled>
+          <div class="surface-color-row">
+            <label class="color-field">
+              <input id="panel-color" type="color" value="#ffffff" aria-label="Panel color">
+              <span>Panel color <output for="panel-color" id="panel-color-value">Theme default</output></span>
+            </label>
+            <button class="button secondary small" id="reset-panel-color" type="button" aria-label="Use theme panel color">Use theme color</button>
+          </div>
+          <div class="panel-sliders">
+            <div class="range-control">
+              <label for="panel-transparency">Panel transparency</label>
+              <output for="panel-transparency" id="panel-transparency-value">0%</output>
+              <input id="panel-transparency" type="range" min="0" max="50" value="0" aria-describedby="panel-blur-help">
+            </div>
+            <div class="range-control">
+              <label for="panel-blur">Blur behind panels</label>
+              <output for="panel-blur" id="panel-blur-value">0 px</output>
+              <input id="panel-blur" type="range" min="0" max="28" value="0" aria-describedby="panel-blur-help">
+            </div>
+          </div>
+          <p class="field-help" id="panel-blur-help">0% makes panels fully opaque. Increase transparency to see the blur behind them.</p>
+          <label class="appearance-toggle"><input id="glass-panels" type="checkbox" aria-controls="glass-settings"> Glass finish</label>
+          <div class="glass-settings" id="glass-settings" hidden>
+            <h3 id="glass-style-title">Glass style</h3>
+            <div class="glass-choices" id="glass-styles" role="group" aria-labelledby="glass-style-title"></div>
+            <div id="glass-image-controls" hidden>
+              <div class="wallpaper-file texture-file">
+                <p id="glass-name">No image selected</p>
+                <div class="input-actions">
+                  <button class="button secondary" type="button" id="choose-glass"><span class="icon" aria-hidden="true">upload</span>Choose texture</button>
+                  <button class="button subtle" type="button" id="remove-glass" hidden>Remove</button>
+                  <input id="glass-file" type="file" accept="image/*" aria-label="Choose panel glass image" hidden>
+                </div>
+              </div>
+              <p id="glass-error" class="appearance-notice" role="status" hidden></p>
+            </div>
+            <div class="surface-color-row">
+              <label class="color-field">
+                <input id="glass-color" type="color" value="#dce6ff" aria-label="Glass color">
+                <span>Glass color <output for="glass-color" id="glass-color-value">Original</output></span>
+              </label>
+              <button class="button secondary small" id="reset-glass-color" type="button" aria-label="Use original panel glass color">Use original color</button>
+            </div>
+            <div class="panel-sliders">
+              <div class="range-control">
+                <label for="glass-intensity">Glass intensity</label>
+                <output for="glass-intensity" id="glass-intensity-value">50%</output>
+                <input id="glass-intensity" type="range" min="0" max="100" value="50">
+              </div>
+              <div class="range-control">
+                <label for="glass-transparency">Glass transparency</label>
+                <output for="glass-transparency" id="glass-transparency-value">0%</output>
+                <input id="glass-transparency" type="range" min="0" max="100" value="0" aria-describedby="glass-transparency-help">
+              </div>
+              <div class="range-control">
+                <label for="glass-saturation">Glass saturation</label>
+                <output for="glass-saturation" id="glass-saturation-value">100%</output>
+                <input id="glass-saturation" type="range" min="0" max="200" value="100">
+              </div>
+            </div>
+            <p class="field-help" id="glass-transparency-help">100% hides the finish. Panel transparency controls how much wallpaper shows behind the cards.</p>
+          </div>
+        </fieldset>
+      </section>
+
+      <section class="card settings-card">
+        <header class="card-header">
+          <div class="settings-title"><span class="metric-icon icon" aria-hidden="true">settings</span><h2 id="sidebar-appearance-title">Sidebar appearance</h2></div>
+        </header>
+        <fieldset class="appearance-fields panel-settings" data-appearance-controls aria-labelledby="sidebar-appearance-title" disabled>
+          <label class="appearance-toggle"><input id="sidebar-sync" type="checkbox" aria-controls="sidebar-controls"> Sync with dashboard panels</label>
+          <div class="panel-settings" id="sidebar-controls">
+            <div class="surface-color-row">
+              <label class="color-field">
+                <input id="sidebar-color" type="color" value="#f5f6fa" aria-label="Sidebar color">
+                <span>Sidebar color <output for="sidebar-color" id="sidebar-color-value">Theme default</output></span>
+              </label>
+              <button class="button secondary small" id="reset-sidebar-color" type="button" aria-label="Use theme sidebar color">Use theme color</button>
+            </div>
+            <div class="panel-sliders">
+              <div class="range-control">
+                <label for="sidebar-transparency">Sidebar transparency</label>
+                <output for="sidebar-transparency" id="sidebar-transparency-value">0%</output>
+                <input id="sidebar-transparency" type="range" min="0" max="50" value="0">
+              </div>
+              <div class="range-control">
+                <label for="sidebar-blur">Blur behind sidebar</label>
+                <output for="sidebar-blur" id="sidebar-blur-value">0 px</output>
+                <input id="sidebar-blur" type="range" min="0" max="28" value="0">
+              </div>
+            </div>
+            <label class="appearance-toggle"><input id="sidebar-glass" type="checkbox" aria-controls="sidebar-glass-settings"> Sidebar glass finish</label>
+            <div class="glass-settings" id="sidebar-glass-settings" hidden>
+              <h3 id="sidebar-style-title">Sidebar glass style</h3>
+              <div class="glass-choices" id="sidebar-glass-styles" role="group" aria-labelledby="sidebar-style-title"></div>
+              <div id="sidebar-glass-image-controls" hidden>
+                <div class="wallpaper-file texture-file">
+                  <p id="sidebar-glass-name">No image selected</p>
+                  <div class="input-actions">
+                    <button class="button secondary" type="button" id="choose-sidebar-glass"><span class="icon" aria-hidden="true">upload</span>Choose texture</button>
+                    <button class="button subtle" type="button" id="remove-sidebar-glass" hidden>Remove</button>
+                    <input id="sidebar-glass-file" type="file" accept="image/*" aria-label="Choose sidebar glass image" hidden>
+                  </div>
+                </div>
+                <p id="sidebar-glass-error" class="appearance-notice" role="status" hidden></p>
+              </div>
+              <div class="surface-color-row">
+                <label class="color-field">
+                  <input id="sidebar-glass-color" type="color" value="#dce6ff" aria-label="Sidebar glass color">
+                  <span>Glass color <output for="sidebar-glass-color" id="sidebar-glass-color-value">Original</output></span>
+                </label>
+                <button class="button secondary small" id="reset-sidebar-glass-color" type="button" aria-label="Use original sidebar glass color">Use original color</button>
+              </div>
+              <div class="panel-sliders">
+                <div class="range-control">
+                  <label for="sidebar-glass-intensity">Sidebar glass intensity</label>
+                  <output for="sidebar-glass-intensity" id="sidebar-glass-intensity-value">50%</output>
+                  <input id="sidebar-glass-intensity" type="range" min="0" max="100" value="50">
+                </div>
+                <div class="range-control">
+                  <label for="sidebar-glass-transparency">Sidebar glass transparency</label>
+                  <output for="sidebar-glass-transparency" id="sidebar-glass-transparency-value">0%</output>
+                  <input id="sidebar-glass-transparency" type="range" min="0" max="100" value="0" aria-describedby="sidebar-glass-transparency-help">
+                </div>
+                <div class="range-control">
+                  <label for="sidebar-glass-saturation">Sidebar glass saturation</label>
+                  <output for="sidebar-glass-saturation" id="sidebar-glass-saturation-value">100%</output>
+                  <input id="sidebar-glass-saturation" type="range" min="0" max="200" value="100">
+                </div>
+              </div>
+              <p class="field-help" id="sidebar-glass-transparency-help">100% hides the finish. Sidebar transparency controls how much wallpaper shows behind it.</p>
+            </div>
+          </div>
+        </fieldset>
+      </section>
+
+      <section class="card settings-card">
+        <header class="card-header"><div class="settings-title"><span class="metric-icon icon" aria-hidden="true">schedule</span><h2>Tracking</h2></div></header>
+        <form id="cutoff-form" class="settings-row">
+          <div>
+            <label for="cutoff">Idle cutoff</label>
+            <p>Breaks under this length go into Short idle. Breaks that reach it go entirely into Not working.</p>
+          </div>
+          <div class="input-actions">
+            <div class="amount-field"><input id="cutoff" type="number" inputmode="numeric" min="0" max="60" step="1" value="5" required><span>min</span></div>
+            <button class="button primary" type="submit">Save</button>
+          </div>
+        </form>
+        <div class="settings-row exclusions">
+          <div>
+            <h3>Excluded websites</h3>
+            <p>Skip these domains and their subdomains.</p>
+          </div>
+          <form id="exclude-form" class="input-actions" aria-label="Exclude a website">
+            <input type="text" id="excluded-host" placeholder="example.com" aria-label="Domain to exclude" autocomplete="off" required>
+            <button class="button secondary" type="submit"><span class="icon" aria-hidden="true">add</span>Add</button>
+          </form>
+          <ul class="excluded-list" id="excluded-domains"></ul>
+        </div>
+      </section>
+
+      <section class="card settings-card">
+        <header class="card-header"><div class="settings-title"><span class="metric-icon icon" aria-hidden="true">database</span><h2>History</h2></div></header>
+        <div class="settings-row">
+          <div><h3>Backup and restore</h3><p>Save a copy of your history or merge a previous backup into this browser.</p></div>
+          <div class="input-actions">
+            <button class="button secondary" type="button" id="backup"><span class="icon" aria-hidden="true">download</span>Back up JSON</button>
+            <button class="button secondary" type="button" id="restore"><span class="icon" aria-hidden="true">upload</span>Restore JSON</button>
+            <input type="file" id="backup-file" accept=".json,application/json" hidden>
+          </div>
+        </div>
+      </section>
+      <p class="notice" id="settings-notice" role="status" hidden></p>
+    </section>
+  </main>
+
+  <dialog id="date-dialog" aria-labelledby="date-title">
+    <form id="date-form">
+      <header class="card-header"><h2 id="date-title">Custom date range</h2>
+        <button class="icon-button subtle" id="close-date" type="button" aria-label="Close date picker"><span class="icon" aria-hidden="true">close</span></button>
+      </header>
+      <div class="date-inputs">
+        <label>From<input type="date" id="date-from" required></label>
+        <label>To<input type="date" id="date-to" required></label>
+      </div>
+      <p class="alert" id="date-error" hidden></p>
+      <button type="submit" class="button primary">Apply range</button>
+    </form>
+  </dialog>
+</body>
+</html>
