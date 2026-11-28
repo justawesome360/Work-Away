@@ -7,7 +7,7 @@ Since this isn't on the Chrome Web Store **YET**, you can load it manually in ab
 5. Click **Load unpacked** and select the unzipped extension folder.
 6. If there are any errors, make sure you are opening the sub folder, if there is one, not the main extracted-to folder.
 
-<img width="3643" height="1665" alt="image" src="https://github.com/user-attachments/assets/74b2f3f0-c02f-40d3-95c4-7e8537fa3117" />
+<img width="3777" height="1696" alt="image" src="https://github.com/user-attachments/assets/14ded553-027e-44bd-83b0-b5bc303858c1" />
 
 **DISCLAIMERS**
 
@@ -41,10 +41,12 @@ No support for Gecko based browsers like Firefox yet. Sorry. If this somehow bec
 
 # Gallery
 
+<img width="3643" height="1665" alt="image" src="https://github.com/user-attachments/assets/74b2f3f0-c02f-40d3-95c4-7e8537fa3117" />
+
 <img width="3764" height="1654" alt="image" src="https://github.com/user-attachments/assets/c6514f90-7271-4b1e-a0cf-05f211f3afcd" />
+
+<img width="3772" height="1661" alt="image" src="https://github.com/user-attachments/assets/102b13b0-586e-4bcb-8c25-e8a330112700" />
 
 <img width="3773" height="1683" alt="image" src="https://github.com/user-attachments/assets/11da06ce-164f-473f-be19-0767aca4aa11" />
 
 <img width="2016" height="1690" alt="image" src="https://github.com/user-attachments/assets/4186f6bb-1979-4fee-ba79-6bdc71b35d9a" />
-
-<img width="3772" height="1661" alt="image" src="https://github.com/user-attachments/assets/102b13b0-586e-4bcb-8c25-e8a330112700" />
