@@ -7,7 +7,7 @@
 * **Zero Data Harvesting:** I will never include any data-harvesting code or tracking in this ever. Everything is stored and processed directly on your PC, fully offline.
 
 # Work-Away
-A Chromium extension (Chrome, Vivaldi, Brave, Opera) that automatically tracks your work, break, away time, and personal browsing habits. Features customizable "soft idle" thresholds for paid short breaks and nostalgic Y2K Frutiger Aero themes. 100% free, open-source, and zero data tracking.
+A Chromium extension (Chrome, Vivaldi, Brave, Opera) that automatically tracks your work, break, and away time, and personal browsing habits. Features customizable "soft idle" thresholds for paid short breaks and nostalgic Y2K Frutiger Aero themes. 100% free, open-source, and zero data tracking.
 
 ## Why I Made This
 I work from home and got exhausted manually logging my working time. I tried other time-tracking extensions, but they lacked a **"soft idle"** feature. Where I live, the law says any breaks less than 20 minutes are paid, so I built this to automatically separate short paid breaks from actual non-working away time. 
