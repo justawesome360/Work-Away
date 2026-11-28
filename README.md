@@ -1,4 +1,4 @@
-AI-Generated Project Disclaimer: This entire extension was generated using AI (ChatGPT). I am not a programmer and do not consider myself one—I built this strictly for my own personal use and decided to share it publicly in case anyone else finds it useful. All code is 100% open-source under the GNU GPLv3 license so you are welcome to inspect every line yourself before installing.
+AI-Generated Project Disclaimer: This entire extension was generated using AI (ChatGPT). I am not a programmer and do not consider myself one—I built this strictly for my own personal use and decided to share it publicly in case anyone else finds it useful. All code is 100% open-source under the GNU GPLv3 license.
 
 # Work-Away
 A Chromium extension (Chrome, Vivaldi, Brave, Opera) that automatically tracks your work, break, away time, and personal browsing habits. Features customizable "soft idle" thresholds for paid short breaks and nostalgic Y2K Frutiger Aero themes. 100% free, open-source, and zero data tracking.
