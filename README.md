@@ -6,7 +6,7 @@
 
 * **100% Free & Open Source:** Look at the code all you want, copy it, change it, and use it for your own purposes, I don't mind one single bit.
 
-* **Zero Data Harvesting:** I will never include any data-harvesting code or tracking in this ever. Everything is stored and processed directly on your PC, fully offline.
+* **Zero Data Harvesting:** There is zero data-harvesting code or tracking in this extension. Everything is stored and processed directly on your PC, fully offline.
 
 # Work-Away
 A Chromium extension (Chrome, Vivaldi, Brave, Opera) that automatically tracks your work, break, and away time, and personal browsing habits. Features customizable "soft idle" thresholds for paid short breaks and nostalgic Y2K Frutiger Aero themes. 100% free, open-source, and zero data tracking.
