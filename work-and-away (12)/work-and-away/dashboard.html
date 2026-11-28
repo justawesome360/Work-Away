@@ -73,7 +73,11 @@
 
     <div class="range-bar" id="range-bar" aria-label="Date range">
       <div class="segmented">
-        <button type="button" data-range="today" aria-pressed="true">Today</button>
+        <div class="day-picker" role="group" aria-label="Browse days">
+          <button class="day-arrow" id="previous-day" type="button" aria-label="Previous day"><span class="icon" aria-hidden="true">chevron_left</span></button>
+          <button type="button" data-range="today" aria-pressed="true" title="Return to today"><span id="day-label" aria-live="polite">Today</span></button>
+          <button class="day-arrow" id="next-day" type="button" aria-label="Next day" disabled><span class="icon" aria-hidden="true">chevron_right</span></button>
+        </div>
         <button type="button" data-range="week" aria-pressed="false">7 days</button>
         <button type="button" data-range="month" aria-pressed="false">30 days</button>
       </div>
@@ -85,19 +89,25 @@
     <section id="overview-panel">
       <div class="totals">
         <section class="metric metric-work" aria-labelledby="work-label">
-          <div class="metric-heading"><span class="metric-icon icon" aria-hidden="true">timelapse</span><h2 id="work-label">Active work</h2></div>
+          <div class="metric-heading"><span class="metric-icon icon" aria-hidden="true">timelapse</span><h2 id="work-label">Active</h2></div>
           <strong class="metric-number" id="work-total">—</strong>
           <p id="work-detail">Time on websites</p>
         </section>
         <section class="metric metric-short" aria-labelledby="short-label">
-          <div class="metric-heading"><span class="metric-icon icon" aria-hidden="true">pause</span><h2 id="short-label">Short idle</h2></div>
+          <div class="metric-heading"><span class="metric-icon icon" aria-hidden="true">pause</span><h2 id="short-label">Short Idle</h2></div>
           <strong class="metric-number" id="pause-total">—</strong>
           <p id="pause-detail">Breaks below your idle cutoff</p>
         </section>
-      </div>
-
-      <div class="card compact-summary" id="combined-summary" hidden>
-        <span>Active work + short idle</span><strong id="combined-total">—</strong>
+        <section class="metric metric-long" aria-labelledby="long-label">
+          <div class="metric-heading"><span class="metric-icon icon" aria-hidden="true">schedule</span><h2 id="long-label">Long Idle</h2></div>
+          <strong class="metric-number" id="idle-total">—</strong>
+          <p>Breaks at or above your idle cutoff</p>
+        </section>
+        <section class="metric" aria-labelledby="total-label">
+          <div class="metric-heading"><span class="metric-icon icon" aria-hidden="true">add</span><h2 id="total-label">Total</h2></div>
+          <strong class="metric-number" id="combined-total">—</strong>
+          <p>Active + Short Idle</p>
+        </section>
       </div>
 
       <div class="overview-grid">
@@ -172,14 +182,14 @@
           <label class="sr-only" for="category-filter">Category</label>
           <select id="category-filter"><option value="">All categories</option></select>
           <label class="sr-only" for="sort">Sort sessions</label>
-          <select id="sort"><option value="oldest">Oldest first</option><option value="newest" selected>Newest first</option></select>
+          <select id="sort" autocomplete="off"><option value="newest" selected>Newest first</option><option value="oldest">Oldest first</option></select>
           <button class="button primary" id="add-entry" type="button" disabled>
             <span class="icon" aria-hidden="true">add</span>Add entry
           </button>
         </div>
       </header>
       <div class="timeline-tab-option">
-        <label class="check-label"><input id="show-tab-titles" type="checkbox" aria-describedby="tab-titles-help">Show tab titles</label>
+        <label class="check-label"><input id="show-tab-titles" type="checkbox" aria-describedby="tab-titles-help" checked>Show tab titles</label>
         <span id="tab-titles-help">Saves page titles for new work entries in this browser.</span>
       </div>
       <div class="results-label">
@@ -663,7 +673,7 @@
       <section class="card settings-card" id="reporting-settings">
         <header class="card-header"><div class="settings-title"><span class="metric-icon icon" aria-hidden="true">bar_chart</span><h2>Reporting</h2></div></header>
         <div class="settings-row">
-          <label for="combined-toggle">Show active work + short idle</label>
+          <label for="combined-toggle">Show active work + short idle in the toolbar popup</label>
           <input id="combined-toggle" type="checkbox">
         </div>
         <form class="settings-block" id="goals-form">

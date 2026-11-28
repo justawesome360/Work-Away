@@ -22,7 +22,7 @@ Entries from version 1 carry forward as Active work because they were saved as s
 
 ## Dashboard and data
 
-Choose Today, 7 days, 30 days, or a custom date range. Each checkbox in the activity chart controls one series. Click an activity bar or a website to filter the timeline. CSV export follows the date range and any timeline filters. CSV timestamps use UTC.
+Use the arrows beside the date to browse one day at a time. Select the date label to return to Today, or choose 7 days, 30 days, or a custom range. Overview shows Active, Short Idle, Long Idle, and Total. Total adds Active and Short Idle. Each checkbox in the activity chart controls one series. Click an activity bar or a website to filter the timeline. CSV export follows the date range and any timeline filters. CSV timestamps use UTC.
 
 Use **Show dashboard** at the top of the toolbar popup. The popup also shows activity and top sites for today or the past seven days and provides shortcuts to the timeline and settings.
 
@@ -30,9 +30,9 @@ Use **Show dashboard** at the top of the toolbar popup. The popup also shows act
 
 Use **Timeline → Add entry** to record a call, offline work, or a break. Open a session’s editor to correct its timestamps or activity type, or to add a label and notes. An entry replaces automatic time it overlaps, so the same minutes only count once. **Undo correction** restores the original tracked time. Entries, labels, notes, and website categories are included in history backups. The timeline can filter by category and search notes, and CSV exports include the visible labels, categories, and notes.
 
-Turn on **Show tab titles** in the timeline to save page titles for new active work entries. Long titles appear shortened beneath the website. Hover over a title or click it to see the full title and session details. Saved titles stay in your browser profile and are included in history backups.
+**Show tab titles** is on by default in the timeline. Use the checkbox to choose whether to save and display titles for active work entries. Long titles appear shortened beneath the website. Hover over a title or click it to see the full title and session details. Saved titles stay in your browser profile and are included in history backups.
 
-In **Settings → Reporting**, assign a category to a website and its subdomains. A specific website rule takes priority over a broader one. A category on an individual entry overrides its website rule. The dashboard shows active work by category. Reporting also includes optional daily and weekly goals for active work, and a combined active-work-and-short-idle total for the dashboard and popup. Weekly goals start on Monday.
+In **Settings → Reporting**, assign a category to a website and its subdomains. A specific website rule takes priority over a broader one. A category on an individual entry overrides its website rule. The dashboard shows active work by category. Reporting also includes optional daily and weekly goals for active work and an option to show the combined total in the toolbar popup. Weekly goals start on Monday.
 
 In **Settings → Tracking**, choose days and local tracking hours. An overnight window continues into the next day, and matching start and end times run until the same time the next day. The tracker closes any open session or break when scheduled tracking ends. Select **Track for 1 hour** in the dashboard or popup to temporarily track outside those hours. During a live break, the timer displays its elapsed time and how it would be classified if you returned now.
 

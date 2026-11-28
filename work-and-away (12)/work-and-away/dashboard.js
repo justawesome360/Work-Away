@@ -26,6 +26,7 @@ const settingsFile = byId("settings-file");
 byId("about-version").textContent = chrome.runtime?.getManifest?.().version ?? "Version unavailable";
 
 let page = "overview";
+let timelineSort = sort.querySelector("option[selected]").value;
 let preset = "today";
 let from = localDay();
 let to = from;
@@ -76,6 +77,7 @@ function showPage() {
   exportButton.hidden = isSettings;
   byId("range-bar").hidden = isSettings;
   byId("period-label").textContent = isSettings ? "Tracking, appearance, and history" : rangeLabel(from, to);
+  renderRangeControls();
   renderCurrentPage();
   if (settingsSection) focusSettingsSection(settingsSection);
 }
@@ -179,21 +181,30 @@ async function refreshStatus() {
   }
 }
 
+function renderRangeControls() {
+  const today = localDay();
+  const day = from === to ? to : today;
+  const label = day === today ? "Today"
+    : day === offsetDay(today, -1) ? "Yesterday"
+    : new Date(`${day}T12:00:00`).toLocaleDateString();
+  byId("day-label").textContent = label;
+  byId("next-day").disabled = day >= today;
+  const selected = preset === "day" ? "today" : preset;
+  for (const button of document.querySelectorAll("[data-range]")) {
+    button.setAttribute("aria-pressed", String(button.dataset.range === selected));
+  }
+  byId("custom-range").classList.toggle("selected", preset === "custom");
+}
+
 function setRange(first, last, mode) {
   from = first;
   to = last;
   preset = mode;
   bucketFilter = null;
   pageIndex = 0;
-  for (const button of document.querySelectorAll("[data-range]")) {
-    button.setAttribute("aria-pressed", String(button.dataset.range === mode));
-  }
-  byId("custom-range").classList.toggle("selected", mode === "custom");
   if (loadedRange !== `${from}/${to}`) {
     loaded = false;
-    byId("work-total").textContent = "—";
-    byId("pause-total").textContent = "—";
-    byId("combined-summary").hidden = true;
+    for (const id of ["work-total", "pause-total", "idle-total", "combined-total"]) byId(id).textContent = "—";
     byId("overview-insights").hidden = true;
     for (const id of ["chart", "domains", "recent-rows", "timeline-rows"]) byId(id).replaceChildren();
     byId("results-count").textContent = "Loading sessions…";
@@ -207,11 +218,19 @@ function choosePreset(mode) {
   return setRange(offsetDay(today, 1 - presets[mode]), today, mode);
 }
 
+function browseDay(offset) {
+  const today = localDay();
+  const day = offsetDay(from === to ? to : today, offset);
+  if (day <= today) return setRange(day, day, day === today ? "today" : "day");
+}
+
 function renderOverview() {
   const { totals, sites } = summarize(sessions);
   const breaks = new Set(sessions.filter(row => phaseOf(row) === "pause").map(row => row.id)).size;
   byId("work-total").textContent = duration(totals.work, true);
   byId("pause-total").textContent = duration(totals.pause, true);
+  byId("idle-total").textContent = duration(totals.idle, true);
+  byId("combined-total").textContent = duration(totals.work + totals.pause, true);
   const offline = sessions.some(row => phaseOf(row) === "work" && !row.site);
   const websiteCount = sites.length === 1 ? "1 website" : `${sites.length} websites`;
   byId("work-detail").textContent = offline ? (sites.length ? websiteCount + " + offline work" : "Offline work") : websiteCount;
@@ -244,8 +263,6 @@ function renderOverview() {
   const recent = sessions.slice(-5).reverse();
   byId("recent-rows").replaceChildren(...recent.map(row => sessionRow(row)));
   byId("recent-empty").hidden = recent.length > 0;
-  byId("combined-summary").hidden = !preferences.combinedTotal;
-  byId("combined-total").textContent = duration(totals.work + totals.pause, true);
   renderInsights(totals.work);
   renderChart();
 }
@@ -427,6 +444,7 @@ function refreshCategoryOptions() {
 }
 
 function renderTimeline() {
+  sort.value = timelineSort;
   const search = domainSearch.value.trim().toLowerCase();
   const phase = phaseFilter.value;
   const category = categoryFilter.value;
@@ -437,7 +455,7 @@ function renderTimeline() {
     && (!category || categoryKey(sessionCategory(row, preferences.categories)) === category)
     && matchesBucket(row, bucketFilter)
     && (!bucketFilter || bucketFilter.phases.includes(phaseOf(row))));
-  if (sort.value === "newest") filtered.reverse();
+  if (timelineSort === "newest") filtered.reverse();
   const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   pageIndex = Math.min(pageIndex, pages - 1);
   const rows = filtered.slice(pageIndex * PAGE_SIZE, (pageIndex + 1) * PAGE_SIZE);
@@ -510,6 +528,8 @@ window.addEventListener("hashchange", showPage);
 for (const button of document.querySelectorAll("[data-range]")) {
   button.addEventListener("click", () => choosePreset(button.dataset.range));
 }
+byId("previous-day").addEventListener("click", () => browseDay(-1));
+byId("next-day").addEventListener("click", () => browseDay(1));
 byId("custom-range").addEventListener("click", () => {
   const today = localDay();
   byId("date-from").max = today;
@@ -545,6 +565,7 @@ domainSearch.addEventListener("input", () => {
 });
 for (const input of [phaseFilter, categoryFilter, sort]) {
   input.addEventListener("change", () => {
+    if (input === sort) timelineSort = sort.value;
     pageIndex = 0;
     renderTimeline();
   });
@@ -657,8 +678,12 @@ settingsFile.addEventListener("change", () => {
 });
 
 document.addEventListener("visibilitychange", () => {
-  if (!document.hidden && preset !== "custom" && to !== localDay()) choosePreset(preset);
-  else if (!document.hidden) load();
+  if (document.hidden) return;
+  if (Object.hasOwn(presets, preset) && to !== localDay()) choosePreset(preset);
+  else {
+    renderRangeControls();
+    load();
+  }
 });
 const locationParameters = new URLSearchParams(location.search);
 if (locationParameters.get("range") === "week") {

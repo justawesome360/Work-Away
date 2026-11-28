@@ -257,7 +257,7 @@ function handleMessage(message) {
       });
     case "import-settings":
       return withObservation(undefined, async observation => {
-        const adopted = await readSettingsFile(message.settings, observation.at, preferences.paused);
+        const adopted = await readSettingsFile(message.settings, observation.at, preferences);
         return storePreferences(observation, adopted.preferences, adopted.appearance);
       });
     case "status":

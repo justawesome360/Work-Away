@@ -56,16 +56,17 @@ export async function makeSettingsFile(preferences, appearance) {
   };
 }
 
-export async function readSettingsFile(file, at, paused) {
+export async function readSettingsFile(file, at, current) {
   if (file?.format !== format || file.version !== 1 || !objectRecord(file.preferences)
     || !objectRecord(file.appearance) || !objectRecord(file.appearance.popupAppearance)) {
     throw new Error("Choose a settings JSON file exported from Work & Away.");
   }
-  const reminder = file.preferences.backupReminder;
+  const { backupReminder: reminder, showTabTitles } = file.preferences;
   return {
     preferences: readPreferences({
       ...file.preferences,
-      paused,
+      paused: current.paused,
+      showTabTitles: typeof showTabTitles === "boolean" ? showTabTitles : current.showTabTitles,
       overrideUntil: 0,
       backupReminder: reminder && { ...reminder, since: localDay(at) },
     }),
