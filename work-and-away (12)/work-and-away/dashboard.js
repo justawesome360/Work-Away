@@ -50,12 +50,13 @@ const openEntry = bindEntryEditor(async (entry, type, previousEntry) => {
 
 function showPage() {
   const previousPage = page;
-  const route = location.hash.slice(1);
-  if (Object.hasOwn(headings, route)) page = route;
-  if (previousPage !== page) {
-    window.scrollTo(0, 0);
-    byId("report-notice").hidden = true;
-  }
+  const route = location.hash.slice(1) || "overview";
+  const target = byId(route);
+  const settingsSection = target?.matches("#settings-panel > .settings-card") ? target : null;
+  const nextPage = settingsSection ? "settings" : route;
+  if (Object.hasOwn(headings, nextPage)) page = nextPage;
+  if (previousPage !== page || route === "settings") window.scrollTo(0, 0);
+  if (previousPage !== page) byId("report-notice").hidden = true;
   byId("heading").textContent = headings[page];
   for (const name of Object.keys(headings)) {
     byId(`${name}-panel`).hidden = name !== page;
@@ -71,6 +72,7 @@ function showPage() {
   byId("range-bar").hidden = isSettings;
   byId("period-label").textContent = isSettings ? "Tracking, appearance, and history" : rangeLabel(from, to);
   renderCurrentPage();
+  if (settingsSection) focusSettingsSection(settingsSection);
 }
 
 function renderCurrentPage() {
@@ -477,11 +479,12 @@ async function applyPreferences(patch, success, feedback = notice) {
 }
 
 function jumpToSettings(id) {
-  if (page !== "settings") {
-    location.hash = "#settings";
-    showPage();
-  }
-  const section = byId(id);
+  const hash = `#${id}`;
+  if (location.hash === hash) focusSettingsSection(byId(id));
+  else location.hash = hash;
+}
+
+function focusSettingsSection(section) {
   section.scrollIntoView({ block: "start" });
   const heading = section.querySelector("h2");
   heading.tabIndex = -1;
@@ -649,8 +652,8 @@ if (locationParameters.get("range") === "week") {
   showPage();
   load();
   const shortcut = locationParameters.get("settings");
-  if (page === "settings" && ["history", "popup"].includes(shortcut)) {
-    requestAnimationFrame(() => jumpToSettings(`${shortcut}-settings`));
+  if (location.hash === "#settings" && ["history", "popup"].includes(shortcut)) {
+    requestAnimationFrame(() => focusSettingsSection(byId(`${shortcut}-settings`)));
   }
 }
 setInterval(refreshStatus, 2000);
