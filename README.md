@@ -25,7 +25,7 @@ A Chromium extension (Chrome, Vivaldi, Brave, Opera) that automatically tracks y
 Also added a bunch of appearance customization options to make it look nice and make it yours, including the ability to make it look like **Y2K / Frutiger Aero**.
 
 ## Why I Made This
-I work from home and got exhausted manually logging my working time. I tried other time-tracking extensions, but they lacked a **"soft idle"** feature. Where I live, the law says any breaks less than 20 minutes are paid, so I built this to automatically separate short paid breaks from actual non-working away time. 
+I work from home and got exhausted manually logging my working time. I tried other time-tracking extensions, but they lacked a **"soft idle"** feature. Where I live, the law says any breaks less than 20 minutes are paid, so I built this to automatically separate short paid breaks from actual non-working away time. In addition, if I am doing work that isn't on my browser, then I don't want my time tracker to mark that as "not working." Such as making a phone call or using a desktop program.
 
 You can adjust the soft idle threshold to whatever works for you (1 minute, 5 minutes, 30 minutes, it doesn't matter).
 
