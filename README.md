@@ -24,7 +24,7 @@ I made this for my **Vivaldi** browser, and it works on any Chromium-based brows
 * Opera / Microsoft Edge
 
 ## How to Install
-Since this isn't on the Chrome Web Store, you can load it manually in about 30 seconds:
+Since this isn't on the Chrome Web Store **YET**, you can load it manually in about 30 seconds:
 1. Click the green **Code** button near the top of this page and select **Download ZIP**.
 2. Unzip the downloaded folder anywhere on your computer.
 3. Open your browser and go to `chrome://extensions/` (or `vivaldi://extensions/`).
