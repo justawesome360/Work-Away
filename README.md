@@ -21,7 +21,8 @@ I made this for my **Vivaldi** browser, so it should work any Chromium-based bro
 * Google Chrome
 * Vivaldi
 * Brave
-* Opera / Microsoft Edge
+* Opera
+* Microsoft Edge
 
 If it does not work, please let me know and I will try to fix it.
 
