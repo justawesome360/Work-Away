@@ -17,11 +17,13 @@ You can adjust the soft idle threshold to whatever works for you (1 minute, 5 mi
 I also added a bunch of fun customization options to make it pretty and make it yours, including the ability to make it look like proper **Y2K / Frutiger Aero**!
 
 ## Supported Browsers
-I made this for my **Vivaldi** browser, and it works on any Chromium-based browser:
+I made this for my **Vivaldi** browser, so it should work any Chromium-based browser:
 * Google Chrome
 * Vivaldi
 * Brave
 * Opera / Microsoft Edge
+
+* If it does not work, please let me know and I will try to fix it.
 
 ## How to Install
 Since this isn't on the Chrome Web Store **YET**, you can load it manually in about 30 seconds:
