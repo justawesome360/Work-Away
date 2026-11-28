@@ -28,7 +28,7 @@ Use **Show dashboard** at the top of the toolbar popup. The popup also shows act
 
 ## Edit and organize your history
 
-Use **Timeline → Add entry** to record a call, offline work, or a break. Open a session’s editor to correct its timestamps or activity type, or to add a label and notes. An entry replaces automatic time it overlaps, so the same minutes only count once. **Undo correction** restores the original tracked time. Entries, labels, notes, and website categories are included in history backups. The timeline can filter by category and search notes, and CSV exports include the visible labels, categories, and notes.
+Use **Timeline → Add entry** to record a call, offline work, or a break. Open a session’s editor to correct its timestamps or activity type, or to add a label and notes. An entry replaces automatic time it overlaps, so the same minutes only count once. **Undo correction** restores the original tracked time. Entries, labels, notes, and website categories are included in history backups. The timeline can filter by category and search notes. CSV exports include labels, categories, notes, and any recorded tab titles.
 
 **Show tab titles** is on by default in the timeline. Use the checkbox to choose whether to save and display titles for active work entries. Long titles appear shortened beneath the website. Hover over a title or click it to see the full title and session details. Saved titles stay in your browser profile and are included in history backups.
 

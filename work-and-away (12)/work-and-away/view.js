@@ -127,7 +127,7 @@ export function download(contents, filename, mimeType) {
 }
 
 function csv(value) {
-  const text = /^[\t\r\n]/.test(value) || /^[=+\-@]/.test(value.trimStart()) ? "'" + value : value;
+  const text = /^[\t\r\n]/.test(value) || /^[=+\-@＝＋－＠]/.test(value.trimStart()) ? "'" + value : value;
   return '"' + text.replaceAll('"', '""') + '"';
 }
 
@@ -141,8 +141,9 @@ export function exportCsv(sessions, from, to, categories) {
     csv(row.label ?? ""),
     csv(sessionCategory(row, categories)),
     csv(row.note ?? ""),
+    csv(row.tabTitle ?? ""),
   ].join(","));
-  const content = ["website,phase,start_utc,end_utc,duration_seconds,label,category,notes", ...rows].join("\r\n") + "\r\n";
+  const content = ["website,phase,start_utc,end_utc,duration_seconds,label,category,notes,tab_title", ...rows].join("\r\n") + "\r\n";
   const range = from === to ? from : `${from}_to_${to}`;
   download(content, `work-and-away-${range}.csv`, "text/csv;charset=utf-8");
 }
