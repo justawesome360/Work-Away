@@ -11,7 +11,7 @@ Since this isn't on the Chrome Web Store **YET**, you can load it manually in ab
 
 **DISCLAIMERS**
 
-* **AI-Generated Project:** This extension was generated using AI with small manual revisions done myself. All credit goes to ChatGPT for generating the code. I am not a programmer and do not consider myself one. I had it build this strictly for my own personal use and decided to share it publicly in case anyone else finds it useful. I think it did an unbelievable job personally. I used ChatGPT 6.2 Sol in Work Mode on Max Effort. It used about 90% of a single 5 hour usage window, no additional credits were needed to be purchased. I have the Plus Plan.
+* **AI-Generated Project:** This extension was made using significant help from AI. All credit goes to ChatGPT for helping to make the code. I think it did an unbelievable job personally. I understand the controversy regarding vibe-coding however I had it help build this strictly for my own personal use, and decided to share it publicly just in case anyone else finds it useful. Use at your own discretion.
 
 * **100% Free & Open Source:** Look at the code all you want, copy it, change it, and use it for your own purposes, I don't mind one single bit.
 
