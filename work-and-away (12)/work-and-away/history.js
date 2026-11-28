@@ -1,3 +1,5 @@
+import { readColors } from "./palette.js";
+
 let connection;
 
 function requestResult(request) {
@@ -45,14 +47,16 @@ export function popupOverrides(saved = {}) {
   if (saved.popupAppearance) return saved.popupAppearance;
   if (saved.popupBackground !== false) return {};
   // The old popup wallpaper opt-out still used the dashboard palette.
-  const { accent, accent2, pause, idle } = saved;
-  return { accent, accent2, pause, idle };
+  const { accent, accent2, active, pause, idle } = saved;
+  return { accent, accent2, active, pause, idle };
 }
 
-export function mergeAppearance(current, patch) {
-  const next = { ...current, ...patch };
+export function mergeAppearance(current = {}, patch) {
+  // Save the resolved Active color before changing any colors in a legacy palette.
+  const next = { ...current, active: readColors(current).active, ...patch };
   if (patch.popupAppearance || Object.hasOwn(patch, "popupSync")) {
-    next.popupAppearance = { ...popupOverrides(current), ...patch.popupAppearance };
+    const popup = popupOverrides(current);
+    next.popupAppearance = { ...popup, active: readColors(popup).active, ...patch.popupAppearance };
   }
   return next;
 }

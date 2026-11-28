@@ -26,7 +26,7 @@
   border-radius: 3px;
   forced-color-adjust: none;
 }
-:is(.graph-swatch, .graph-block).work { background: var(--accent-color); }
+:is(.graph-swatch, .graph-block).work { background: var(--active-color); }
 :is(.graph-swatch, .graph-block).pause { background: var(--pause-color); }
 :is(.graph-swatch, .graph-block).idle { background: var(--idle-color); }
 
@@ -62,6 +62,7 @@
   align-items: center;
   gap: 12px;
 }
+#graph-categories .graph-ring-layout { grid-template-columns: minmax(0, 1fr); justify-content: stretch; }
 .graph-ring {
   position: relative;
   width: min(100%, 164px);
@@ -102,10 +103,16 @@
   align-items: baseline;
 }
 .graph-legend-name { display: flex; align-items: center; gap: 5px; min-width: 0; font-weight: 600; }
-.graph-legend-name span:last-child, .graph-rank-name {
+.graph-legend-label, .graph-rank-name {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+.graph-legend-label small, .graph-rank-name small {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 450;
 }
 .graph-legend-value, .graph-share { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .graph-legend-value { font-weight: 620; }
@@ -191,7 +198,7 @@
 .graph-heatmap th:not(.graph-heatmap-day) { text-align: center; }
 .graph-heatmap thead th > span:not(.sr-only) { display: inline-block; transform: translateX(calc(8px - 50%)); }
 .graph-heatmap-day { width: 33px; }
-#graph-heatmap { --heat-peak: color-mix(in srgb, var(--accent-color) 68%, var(--work)); }
+#graph-heatmap { --heat-peak: color-mix(in srgb, var(--active-color) 68%, var(--work)); }
 .graph-heat-tile {
   display: block;
   width: 100%;
@@ -224,7 +231,7 @@
   width: 78%;
   height: var(--height);
   border-radius: 5px 5px 0 0;
-  background: var(--accent-color);
+  background: var(--active-color);
 }
 .graph-histogram-count {
   position: absolute;
@@ -250,9 +257,8 @@
 }
 .graph-rank-line { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: baseline; gap: 9px; font-size: 12px; }
 .graph-rank-name { font-weight: 620; }
-.graph-rank-name small { display: block; color: var(--muted); font-size: 11px; font-weight: 450; }
 .graph-rank-track { height: 7px; overflow: hidden; border-radius: 9px; background: color-mix(in srgb, var(--muted) 18%, transparent); }
-.graph-rank-fill { display: block; height: 100%; min-width: 1px; border-radius: 9px; background: var(--accent-color); }
+.graph-rank-fill { display: block; height: 100%; min-width: 1px; border-radius: 9px; background: var(--active-color); }
 
 @media (max-width: 1080px) {
   .graphs-grid { grid-template-columns: minmax(0, 1fr); }

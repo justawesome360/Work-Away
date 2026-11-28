@@ -1,4 +1,5 @@
-import { applyBackground, colorKeys, colorPresets, defaultColors, glassStyles, loadAppearance, paintAppearance, presetColors, setImageProperty } from "./appearance.js";
+import { applyBackground, glassStyles, loadAppearance, paintAppearance, setImageProperty } from "./appearance.js";
+import { colorKeys, colorPresets, defaultColors, presetColors } from "./palette.js";
 import { mergeAppearance, readAppearance, saveAppearance } from "./history.js";
 import { byId, element } from "./view.js";
 
@@ -95,6 +96,7 @@ let saving = Promise.resolve();
 const presetColorLabels = {
   accent: "Accent 1",
   accent2: "Accent 2",
+  active: "Active",
   pause: "Short idle",
   idle: "Long idle",
   canvasColor: "Background color",

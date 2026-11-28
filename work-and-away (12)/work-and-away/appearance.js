@@ -1,36 +1,6 @@
 import { popupOverrides, readAppearance } from "./history.js";
+import { colorKeys, hexColor, readColors } from "./palette.js";
 
-export const colorPresets = {
-  Vibrant: [
-    { name: "Cherry Pop", accent: "#d32d49", canvasColor: "#d53549" },
-    { name: "Ember Zest", accent: "#ed6721", canvasColor: "#ef7a42" },
-    { name: "Solar Flare", accent: "#f5bf22", canvasColor: "#f4c949" },
-    { name: "Jade Rush", accent: "#18a265", canvasColor: "#259964" },
-    { name: "High Tide", accent: "#1e74e7", canvasColor: "#2469ca" },
-    { name: "Grape Soda", accent: "#6655ed", canvasColor: "#7650c4" },
-  ],
-  Pastel: [
-    { name: "Rose Milk", accent: "#f7b6c4", canvasColor: "#ffe0e4" },
-    { name: "Peach Fuzz", accent: "#ffc59f", canvasColor: "#ffe6d1" },
-    { name: "Lemon Chiffon", accent: "#ffe996", canvasColor: "#fff1b3" },
-    { name: "Mint Cloud", accent: "#a7e2bb", canvasColor: "#d5f4dc" },
-    { name: "Morning Mist", accent: "#b6d9ff", canvasColor: "#dbecff" },
-    { name: "Lilac Haze", accent: "#bfaaf1", canvasColor: "#ddd0f8" },
-  ],
-};
-
-export function presetColors(presets, index) {
-  const { accent } = presets[index];
-  return {
-    accent,
-    accent2: accent,
-    pause: presets[(index + 2) % presets.length].accent,
-    idle: presets[(index + 3) % presets.length].accent,
-  };
-}
-
-export const defaultColors = presetColors(colorPresets.Pastel, 4);
-export const colorKeys = ["accent", "pause", "idle"];
 const panelLimits = { transparency: 100, blur: 28 };
 
 export const glassStyles = {
@@ -126,10 +96,6 @@ export function applyBackground(root, { background, backgroundMode, canvasColor,
 
 function numberSetting(value, maximum, fallback) {
   return Number.isInteger(value) && value >= 0 && value <= maximum ? value : fallback;
-}
-
-function hexColor(value, fallback) {
-  return typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value) ? value.toLowerCase() : fallback;
 }
 
 function optionalColor(value, fallback) {
@@ -245,7 +211,8 @@ function applyDashboard(appearance) {
 
 function readSurfaceAppearance(saved) {
   const background = imageRecord(saved.background);
-  const appearance = {
+  return {
+    ...readColors(saved),
     blur: numberSetting(saved.blur, 36, 0),
     overlay: numberSetting(saved.overlay, 90, 35),
     background,
@@ -260,7 +227,6 @@ function readSurfaceAppearance(saved) {
     backgroundGlassBlur: numberSetting(saved.backgroundGlassBlur, panelLimits.blur, 0),
     backgroundGlassImage: imageRecord(saved.backgroundGlassImage),
     backgroundGlassColor: hexColor(saved.backgroundGlassColor, null),
-    accent2: optionalColor(saved.accent2, defaultColors.accent2),
     panelTransparency: numberSetting(saved.panelTransparency, panelLimits.transparency, 50),
     panelBlur: numberSetting(saved.panelBlur, panelLimits.blur, 0),
     panelColor: hexColor(saved.panelColor, null),
@@ -273,10 +239,6 @@ function readSurfaceAppearance(saved) {
     glassImage: imageRecord(saved.glassImage),
     glassColor: hexColor(saved.glassColor, null),
   };
-  for (const key of colorKeys) {
-    appearance[key] = hexColor(saved[key], defaultColors[key]);
-  }
-  return appearance;
 }
 
 export function readAppearanceSettings(saved = {}) {

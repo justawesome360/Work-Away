@@ -7,8 +7,13 @@ import { byId, dateLabel, duration, element, hourLabel, symbol, timeLabel } from
 
 const phases = ["work", "pause", "idle"];
 const phaseLabels = { work: "Active", pause: "Short idle", idle: "Long idle" };
-const phaseColors = { work: "var(--accent-color)", pause: "var(--pause-color)", idle: "var(--idle-color)" };
-const categoryColors = ["var(--accent-color)", "#479f8b", "#a77cdf", "#dea052", "#d47c9e", "#8592ad"];
+const phaseColors = { work: "var(--active-color)", pause: "var(--pause-color)", idle: "var(--idle-color)" };
+const groupColors = [phaseColors.work, "#479f8b", "#a77cdf", "#dea052", "#d47c9e", "#8592ad"];
+const breakdownDescriptions = {
+  sites: "Share of active time by website",
+  categories: "Categories inside · Websites outside",
+  titles: "Share of active time by tab title",
+};
 const percent = new Intl.NumberFormat(undefined, { style: "percent", maximumFractionDigits: 1 });
 const shortWeekday = new Intl.DateTimeFormat(undefined, { weekday: "short", timeZone: "UTC" });
 const fullWeekday = new Intl.DateTimeFormat(undefined, { weekday: "long", timeZone: "UTC" });
@@ -81,10 +86,12 @@ function swatch(color) {
   return mark;
 }
 
-function legendRow({ name, elapsed, color }, total) {
+function legendRow({ name, elapsed, color }, total, subtitle) {
   const line = element("span", "graph-legend-line");
   const label = element("span", "graph-legend-name");
-  label.append(swatch(color), element("span", "", name));
+  const text = element("span", "graph-legend-label", name);
+  if (subtitle) text.append(element("small", "", subtitle));
+  label.append(swatch(color), text);
   line.append(label, element("span", "graph-legend-value", duration(elapsed, true)),
     element("span", "graph-share", percent.format(elapsed / total)));
   return line;
@@ -283,36 +290,50 @@ function renderLengths(active, select) {
   container.replaceChildren(plot);
 }
 
-function renderRankings(mode, { sites, categories, active, totals, preferences }, select) {
+function activityGroups(mode, report) {
+  const { sites, categories, active, preferences } = report;
+  if (mode === "titles" && !preferences.showTabTitles) {
+    return { message: "Turn on Show tab titles in Timeline to see this report." };
+  }
+  if (!active.length) return { message: "No active work in this period." };
+  const groups = mode === "sites" ? sites.map(site => ({ ...site, name: site.site }))
+    : mode === "categories" ? categories : (report.titles ??= rankTabTitles(active));
+  if (groups.length) return { groups };
+  const message = mode === "titles" ? "No tab titles recorded in this period." : "No website activity in this period.";
+  return { message };
+}
+
+function activitySelection(mode, { site, key, name }) {
+  const selection = mode === "titles"
+    ? { label: name, needsTabTitles: true, matches: row => row.tabTitle === name }
+    : undefined;
+  return { site, category: key, phase: "work", selection };
+}
+
+function describeActivity({ name, site, elapsed }, mode, total) {
+  const label = mode === "titles" && site ? `${name} on ${site}` : name;
+  return `Show sessions for ${label}, ${duration(elapsed, true)}, ${percent.format(elapsed / total)} of active time`;
+}
+
+function renderRankings(mode, report, select) {
   const container = byId("graph-rankings");
   const description = byId("graph-rank-description");
   description.textContent = "Share of active time";
-  if (mode === "titles" && !preferences.showTabTitles) {
-    container.replaceChildren(element("p", "empty", "Turn on Show tab titles in Timeline to see this report."));
-    return;
-  }
-  if (!active.length) return noWork(container);
-  const groups = mode === "sites" ? sites.map(site => ({ ...site, name: site.site }))
-    : mode === "categories" ? categories : rankTabTitles(active);
-  if (!groups.length) {
-    container.replaceChildren(element("p", "empty", mode === "titles"
-      ? "No tab titles recorded in this period." : "No website activity in this period."));
+  const { groups, message } = activityGroups(mode, report);
+  if (message) {
+    container.replaceChildren(element("p", "empty", message));
     return;
   }
 
+  const total = report.totals.work;
   const limit = 6;
   if (groups.length > limit) description.textContent = `Top ${limit} of ${groups.length.toLocaleString()} · Share of active time`;
   const list = element("ul", "graph-rank-list");
-  for (const { name, site, key, elapsed } of groups.slice(0, limit)) {
-    const share = percent.format(elapsed / totals.work);
-    const button = chartButton("graph-rank-button",
-      `Show sessions for ${name}${mode === "titles" ? " on " + site : ""}, ${duration(elapsed, true)}, ${share} of active time`,
-      () => {
-        const selection = mode === "titles"
-          ? { label: name, needsTabTitles: true, matches: row => row.tabTitle === name }
-          : undefined;
-        select({ site, category: key, phase: "work", selection });
-      });
+  for (const group of groups.slice(0, limit)) {
+    const { name, site, elapsed } = group;
+    const share = percent.format(elapsed / total);
+    const button = chartButton("graph-rank-button", describeActivity(group, mode, total),
+      () => select(activitySelection(mode, group)));
     const title = element("span", "graph-rank-name", name);
     if (mode === "titles") title.append(element("small", "", site));
     const text = element("span", "graph-rank-line");
@@ -320,7 +341,7 @@ function renderRankings(mode, { sites, categories, active, totals, preferences }
       element("span", "graph-share", share));
     const track = element("span", "graph-rank-track");
     const fill = element("span", "graph-rank-fill");
-    fill.style.width = `${elapsed / totals.work * 100}%`;
+    fill.style.width = `${elapsed / total * 100}%`;
     track.append(fill);
     button.append(text, track);
     const item = element("li");
@@ -332,7 +353,7 @@ function renderRankings(mode, { sites, categories, active, totals, preferences }
 
 function categoryBreakdown(groups) {
   return leadingGroups(groups, 5, "Other categories").map((group, index) => {
-    const color = categoryColors[index];
+    const color = groupColors[index];
     const sites = group.sites ? [...group.sites].map(([site, elapsed]) => ({
       site, name: site || "Offline work", elapsed,
     })).sort((a, b) => b.elapsed - a.elapsed || a.name.localeCompare(b.name)) : [];
@@ -347,9 +368,7 @@ function categoryBreakdown(groups) {
   });
 }
 
-function renderCategories(categories, total, select) {
-  const container = byId("graph-categories");
-  if (!total) return noWork(container);
+function renderCategories(container, categories, total, select) {
   const groups = categoryBreakdown(categories);
   const ring = element("div", "graph-ring category-ring");
   ring.append(ringSegments(groups, total, "graph-ring-inner"),
@@ -405,6 +424,56 @@ function renderCategories(categories, total, select) {
   container.replaceChildren(layout);
 }
 
+function renderBreakdown(mode, report, select) {
+  const container = byId("graph-categories");
+  byId("graph-breakdown-description").textContent = breakdownDescriptions[mode];
+  const { groups, message } = activityGroups(mode, report);
+  if (message) {
+    container.replaceChildren(element("p", "empty", message));
+    return;
+  }
+
+  const total = report.totals.work;
+  if (mode === "categories") {
+    renderCategories(container, groups, total, select);
+    return;
+  }
+
+  const byTitle = mode === "titles";
+  const slices = leadingGroups(groups, 5, byTitle ? "Other tab titles" : "Other websites").map((group, index) => ({
+    ...group,
+    color: groupColors[index],
+    timeline: group.site ? activitySelection(mode, group) : null,
+  }));
+  const missing = total - groups.reduce((sum, group) => sum + group.elapsed, 0);
+  if (missing > 0) {
+    const name = byTitle ? "No recorded tab title" : "Offline work";
+    slices.push({
+      name, elapsed: missing, color: "var(--muted)",
+      timeline: {
+        phase: "work",
+        selection: { label: name, needsTabTitles: byTitle, matches: byTitle ? row => !row.tabTitle : row => !row.site },
+      },
+    });
+  }
+
+  const ring = element("div", "graph-ring");
+  ring.append(ringSegments(slices, total, "graph-ring-outer"), ringLabel(total, "Active time"));
+  const legend = element("ul", "graph-legend-list");
+  for (const slice of slices) {
+    const item = element("li");
+    const row = slice.timeline
+      ? chartButton("graph-legend-button", describeActivity(slice, mode, total), () => select(slice.timeline))
+      : element("div", "graph-legend-static");
+    row.append(legendRow(slice, total, byTitle ? slice.site : undefined));
+    item.append(row);
+    legend.append(item);
+  }
+  const layout = element("div", "graph-ring-layout");
+  layout.append(ring, legend);
+  container.replaceChildren(layout);
+}
+
 function bindModes(id, update) {
   const buttons = [...byId(id).querySelectorAll("button")];
   for (const button of buttons) {
@@ -423,6 +492,7 @@ export function bindGraphs(select) {
   let range;
   let trendMode = "bars";
   let rankMode = "sites";
+  let breakdownMode = "categories";
 
   function renderTrend() {
     const { buckets, from, to } = report;
@@ -445,6 +515,10 @@ export function bindGraphs(select) {
   bindModes("graph-rank-modes", mode => {
     rankMode = mode;
     renderRankings(rankMode, report, select);
+  });
+  bindModes("graph-breakdown-modes", mode => {
+    breakdownMode = mode;
+    renderBreakdown(breakdownMode, report, select);
   });
   date.addEventListener("change", () => {
     if (isDay(date.value) && date.value >= report.from && date.value <= report.to) day = date.value;
@@ -482,6 +556,6 @@ export function bindGraphs(select) {
     renderHeatmap(active, select);
     renderLengths(active, select);
     renderRankings(rankMode, report, select);
-    renderCategories(categories, totals.work, select);
+    renderBreakdown(breakdownMode, report, select);
   };
 }

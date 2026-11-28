@@ -30,7 +30,7 @@ Use **Show dashboard** at the top of the toolbar popup. The popup also shows act
 
 Open **Graphs** and choose a date range. Switch between stacked bars and line trends, review the activity mix, and pick a day on the session map to see its recorded time blocks. The heatmap groups active time by weekday and local hour. The session-length histogram counts active entries in each duration range.
 
-In **Top activity**, group active time by website, category, or recorded tab title. Expand a row in **Category breakdown** to see its leading websites. Select a chart bar, time block, or legend entry to open the matching sessions in Timeline. Graphs uses history from this browser profile.
+In **Top activity** and **Active time breakdown**, choose websites, categories, or recorded tab titles. In the ring chart's Categories view, expand a category to see its leading websites. Select a chart bar, time block, or legend entry to open the matching sessions in Timeline. Graphs uses history from this browser profile.
 
 ## Edit and organize your history
 
@@ -48,7 +48,7 @@ In **Settings → History**, use **Back up JSON** to download your sessions, cor
 
 The default appearance follows the device theme and uses Morning Mist accents, a solid `#BDDCFF` background, 50% panel transparency, and theme-colored panels. Blur and glass start off. The sidebar and toolbar popup follow the dashboard.
 
-In **Settings → Appearance**, each vibrant or pastel preset sets both accents to the selected color. Short idle uses the color two positions to the right, and Long idle uses the color three positions to the right, wrapping from purple to red. You can also set those colors individually. Activity bars and their legend checkboxes use the exact saved colors in every theme. Progress bars use Accent 1. **Accent 2** controls secondary buttons, settings icons, borders, and appearance controls. Choose Light, Dark, or Match device to set the sidebar and other interface surfaces.
+In **Settings → Appearance**, each vibrant or pastel preset sets both accents to the selected color. **Active**, **Short idle**, and **Long idle** use the next three colors in the same row, wrapping back to the start. For example, High Tide uses Grape Soda purple for Active. Choose any of the five colors individually to customize the palette. Active controls the active-time series and progress bars. **Accent 2** controls secondary buttons, settings icons, borders, and appearance controls. Choose Light, Dark, or Match device to set the sidebar and other interface surfaces.
 
 Under **Dashboard background**, choose **Solid color** to pick a preset, use a custom color, or follow the theme color. The background and accent preset lists use the same names. Switch to **Image** to upload a photo and adjust its blur and overlay. Switching between solid color and image keeps both choices in your browser profile.
 

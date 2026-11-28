@@ -273,7 +273,12 @@
 
         <section class="card graph-card" id="categories-graph-card" aria-labelledby="categories-graph-heading">
           <header class="card-header">
-            <div><h2 id="categories-graph-heading">Category breakdown</h2><p>Categories inside · Websites outside</p></div>
+            <div><h2 id="categories-graph-heading">Active time breakdown</h2><p id="graph-breakdown-description">Categories inside · Websites outside</p></div>
+            <div class="segmented graph-switch" id="graph-breakdown-modes" role="group" aria-label="Group the ring chart by">
+              <button type="button" data-mode="sites" aria-pressed="false">Websites</button>
+              <button type="button" data-mode="categories" aria-pressed="true">Categories</button>
+              <button type="button" data-mode="titles" aria-pressed="false">Tab titles</button>
+            </div>
           </header>
           <div id="graph-categories"></div>
         </section>
@@ -294,7 +299,7 @@
             <h3 id="accent-options">Accent presets</h3>
             <button class="button secondary small" id="reset-colors" type="button">Reset colors</button>
           </div>
-          <p class="field-help preset-help">Swatches show Accent 1, Accent 2, Short idle, and Long idle in order.</p>
+          <p class="field-help preset-help">Swatches show Accent 1, Accent 2, Active, Short idle, and Long idle in order.</p>
           <div class="palette-rows" id="palettes"></div>
           <div class="color-fields">
             <label class="color-field">
@@ -304,6 +309,10 @@
             <label class="color-field">
               <input id="accent-2-color" type="color" value="#8196c4" aria-label="Accent 2 color" aria-describedby="accent-2-help">
               <span>Accent 2 <output for="accent-2-color" id="accent-2-color-value">Default</output></span>
+            </label>
+            <label class="color-field">
+              <input id="active-color" type="color" value="#bfaaf1" aria-label="Active time color">
+              <span>Active <output for="active-color" id="active-color-value">#BFAAF1</output></span>
             </label>
             <label class="color-field">
               <input id="pause-color" type="color" value="#27a38b" aria-label="Short idle color">
@@ -599,6 +608,10 @@
                   <label class="color-field">
                     <input id="popup-accent-2-color" type="color" value="#8196c4" aria-label="Popup Accent 2 color">
                     <span>Accent 2 <output for="popup-accent-2-color" id="popup-accent-2-color-value">Default</output></span>
+                  </label>
+                  <label class="color-field">
+                    <input id="popup-active-color" type="color" value="#bfaaf1" aria-label="Popup active time color">
+                    <span>Active <output for="popup-active-color" id="popup-active-color-value">#BFAAF1</output></span>
                   </label>
                   <label class="color-field">
                     <input id="popup-pause-color" type="color" value="#27a38b" aria-label="Popup Short idle color">
