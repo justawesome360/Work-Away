@@ -23,7 +23,7 @@ I made this for my **Vivaldi** browser, so it should work any Chromium-based bro
 * Brave
 * Opera / Microsoft Edge
 
-* If it does not work, please let me know and I will try to fix it.
+If it does not work, please let me know and I will try to fix it.
 
 ## How to Install
 Since this isn't on the Chrome Web Store **YET**, you can load it manually in about 30 seconds:
