@@ -1,6 +1,6 @@
 **DISCLAIMERS**
 
-* **AI-Generated Project:** This entire extension was generated using AI. All credit goes to ChatGPT for generating the code. I am not a programmer and do not consider myself one. I built this strictly for my own personal use and decided to share it publicly in case anyone else finds it useful. I think it did an unbelievable job personally.
+* **AI-Generated Project:** This entire extension was generated using AI. All credit goes to ChatGPT for generating the code. I am not a programmer and do not consider myself one. I had it build this strictly for my own personal use and decided to share it publicly in case anyone else finds it useful. I think it did an unbelievable job personally.
 
 * **100% Free & Open Source:** Look at the code all you want, copy it, change it, and use it for your own purposes, I don't mind one single bit. (However if you charge money, that's a different discussion.)
 
