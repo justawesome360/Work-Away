@@ -1,4 +1,5 @@
 import { PHASE_LABELS } from "./analytics.js";
+import { paintSiteIcon } from "./site-icons.js";
 import { phaseOf } from "./tracking.js";
 import { sessionCategory } from "./preferences.js";
 
@@ -51,7 +52,7 @@ export const calendarTime = timestamp => dayClock.format(timestamp);
 
 export function timerStatus(data) {
   const labels = {
-    tracking: data.site ? "Tracking " + data.site : "Tracking",
+    tracking: data.app || data.site ? "Tracking " + (data.app || data.site) : "Tracking",
     idle: "Not working / Idle",
     locked: "Device locked",
     unfocused: "Browser out of focus",
@@ -63,7 +64,7 @@ export function timerStatus(data) {
   if (data.status === "break") {
     const at = data.observedAt ?? Date.now();
     const elapsed = Number.isFinite(data.breakStarted) ? " · " + duration(Math.max(0, at - data.breakStarted), true) : "";
-    const phase = at < data.pauseUntil ? "Short idle" : "Long idle";
+    const phase = data.breakType || (at < data.pauseUntil ? "Short idle" : "Long idle");
     return { label: "Break in progress" + elapsed, detail: phase + " if you return now" };
   }
   if (data.status === "scheduled") {
@@ -86,9 +87,10 @@ export function backupIsDue(data) {
 }
 
 export function siteMark(site) {
-  const label = site.replace(/^www\./, "").slice(0, 1).toUpperCase();
   const hue = Array.from(site).reduce((hash, letter) => (hash * 31 + letter.charCodeAt(0)) % 360, 0);
-  const mark = element("span", "site-mark", label);
+  const mark = element("span", "site-mark");
+  mark.dataset.site = site;
+  paintSiteIcon(mark, site);
   mark.style.setProperty("--site-hue", hue);
   mark.setAttribute("aria-hidden", "true");
   return mark;
@@ -145,8 +147,12 @@ export function exportCsv(sessions, from, to, categories) {
     csv(sessionCategory(row, categories)),
     csv(row.note ?? ""),
     csv(row.tabTitle ?? ""),
+    csv(row.app ?? ""),
+    csv(row.project ?? ""),
+    csv((row.tags ?? []).join(", ")),
+    csv(row.breakType ?? ""),
   ].join(","));
-  const content = ["website,phase,start_utc,end_utc,duration_seconds,label,category,notes,tab_title", ...rows].join("\r\n") + "\r\n";
+  const content = ["website,phase,start_utc,end_utc,duration_seconds,label,category,notes,tab_title,application,project,tags,break_type", ...rows].join("\r\n") + "\r\n";
   const range = from === to ? from : `${from}_to_${to}`;
   download(content, `work-and-away-${range}.csv`, "text/csv;charset=utf-8");
 }

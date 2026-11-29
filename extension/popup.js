@@ -1,3 +1,4 @@
+import { paintPopupFocus } from "./focus-ui.js";
 import { summarize } from "./analytics.js";
 import { paintAppearance } from "./appearance.js";
 import { watchAppearance } from "./appearance-runtime.js";
@@ -16,6 +17,7 @@ let period = "today";
 let observedAt;
 
 function paint(data) {
+  paintPopupFocus(data.focus);
   preferences = readPreferences(data.preferences);
   observedAt = data.observedAt ?? Date.now();
   const { totals, sites } = summarize(data.sessions);

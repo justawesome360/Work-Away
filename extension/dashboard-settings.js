@@ -1,6 +1,30 @@
 import { byId, element, symbol } from "./view.js";
+import { scheduleSlots } from "./schedule.js";
 
-const weekdays = [...byId("schedule-fields").querySelectorAll('input[type="checkbox"]')];
+const days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const scheduleWindows = byId("schedule-windows");
+function slotRow({ day, start, end }) {
+  const slot = element("div", "schedule-slot");
+  const weekday = element("select");
+  weekday.setAttribute("aria-label", "Start day");
+  [1, 2, 3, 4, 5, 6, 0].forEach(index => weekday.add(new Option(days[index], index)));
+  weekday.value = day;
+  const time = (label, value) => {
+    const input = element("input");
+    input.type = "time";
+    input.required = true;
+    input.value = value;
+    const field = element("label", "", label);
+    field.append(input);
+    return field;
+  };
+  const remove = element("button", "button subtle small", "Remove");
+  remove.type = "button";
+  remove.setAttribute("aria-label", "Remove this tracking window");
+  remove.addEventListener("click", () => slot.remove());
+  slot.append(weekday, time("Start", start), time("End", end), remove);
+  return slot;
+}
 const defaultDays = [1, 2, 3, 4, 5];
 
 function revealFields(name) {
@@ -20,13 +44,19 @@ export function bindReportingSettings(apply) {
   for (const name of ["schedule", "reminder"]) {
     byId(name + "-enabled").addEventListener("change", () => revealFields(name));
   }
+  byId("add-schedule-window").addEventListener("click", () => {
+    if (scheduleWindows.children.length >= 70) return savingFeedback("schedule")("Keep up to 70 time windows.", true);
+    const row = slotRow({ day: 1, start: "09:00", end: "17:00" });
+    scheduleWindows.append(row);
+    row.querySelector("select").focus();
+  });
   byId("schedule-form").addEventListener("submit", event => {
     event.preventDefault();
-    const schedule = {
-      days: weekdays.filter(input => input.checked).map(input => Number(input.value)),
-      start: byId("schedule-start").value,
-      end: byId("schedule-end").value,
-    };
+    const windows = [...scheduleWindows.children].map(row => {
+      const [start, end] = row.querySelectorAll("input");
+      return { day: Number(row.querySelector("select").value), start: start.value, end: end.value };
+    });
+    const schedule = { windows };
     apply({ schedule: byId("schedule-enabled").checked ? schedule : null }, "Schedule saved.", savingFeedback("schedule"));
   });
   byId("reminder-form").addEventListener("submit", event => {
@@ -58,9 +88,8 @@ export function bindReportingSettings(apply) {
     const { categories, combinedTotal, schedule, dailyGoal, weeklyGoal, backupReminder } = settings;
     if (!lastSettings || JSON.stringify(lastSettings.schedule) !== JSON.stringify(schedule)) {
       byId("schedule-enabled").checked = Boolean(schedule);
-      byId("schedule-start").value = schedule?.start ?? "09:00";
-      byId("schedule-end").value = schedule?.end ?? "17:00";
-      for (const day of weekdays) day.checked = (schedule?.days ?? defaultDays).includes(Number(day.value));
+      const slots = schedule ? scheduleSlots(schedule) : defaultDays.map(day => ({ day, start: "09:00", end: "17:00" }));
+      scheduleWindows.replaceChildren(...slots.map(slotRow));
       revealFields("schedule");
     }
     if (!lastSettings || lastSettings.backupReminder?.days !== backupReminder?.days

@@ -1,0 +1,17 @@
+services:
+  work-away-sync:
+    image: python:3.12-slim
+    command: ["python3", "/app/sync_server.py", "--listen", "0.0.0.0", "--database", "/data/sync.sqlite3"]
+    environment:
+      WORK_AND_AWAY_SYNC_TOKEN: "${WORK_AND_AWAY_SYNC_TOKEN:?Set a unique sync token in .env}"
+    ports:
+      - "127.0.0.1:8765:8765"
+    volumes:
+      - ./sync_server.py:/app/sync_server.py:ro
+      - work-away-sync-data:/data
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    read_only: true
+    restart: unless-stopped
+volumes:
+  work-away-sync-data:

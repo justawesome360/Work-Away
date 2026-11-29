@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Work &amp; Away</title>
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="customization.css">
   <script type="module" src="popup.js"></script>
 </head>
 <body class="popup">
@@ -17,15 +18,15 @@
   <div class="wallpaper" aria-hidden="true"></div>
   <div class="background-glass" aria-hidden="true"></div>
   <main class="popup-panels" aria-label="Work &amp; Away">
-    <button class="card popup-launch" id="open-dashboard" type="button" aria-label="Show dashboard">
+    <button class="card popup-launch" data-style-panel="popup-header" id="open-dashboard" type="button" aria-label="Show dashboard">
       <img class="brand-mark" src="icons/128.png" width="36" height="36" alt="">
       <span class="popup-launch-text">
         <strong>Show dashboard</strong>
-        <span>Work &amp; Away</span>
+        <span id="popup-app-name">Work &amp; Away</span><span id="popup-focus" hidden></span>
       </span>
       <span class="icon" aria-hidden="true">arrow_outward</span>
     </button>
-    <div class="card popup-status">
+    <div class="card popup-status" data-style-panel="popup-status">
       <span class="status-dot" id="state-dot"></span>
       <div class="popup-status-copy">
         <span id="status" title="">Reading timer…</span>
@@ -40,7 +41,7 @@
       <strong>History backup due</strong>
       <button class="text-link" id="open-backup" type="button">Open History <span class="icon" aria-hidden="true">arrow_forward</span></button>
     </div>
-    <section class="card popup-summary" aria-labelledby="popup-activity">
+    <section class="card popup-summary" data-style-panel="popup-summary" aria-labelledby="popup-activity">
       <div class="popup-section-heading">
         <h2 id="popup-activity">Activity</h2>
         <div class="segmented" role="group" aria-label="Activity period">
@@ -57,7 +58,7 @@
         <span>Active work + short idle</span><strong id="combined-total">—</strong>
       </div>
     </section>
-    <section class="card popup-sites" aria-labelledby="sites-heading">
+    <section class="card popup-sites" data-style-panel="popup-websites" aria-labelledby="sites-heading">
       <div class="popup-section-heading">
         <h2 id="sites-heading">Top websites</h2>
         <button class="text-link" id="open-timeline" type="button">Timeline <span class="icon" aria-hidden="true">arrow_forward</span></button>

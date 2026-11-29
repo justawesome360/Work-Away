@@ -74,6 +74,30 @@ Under **Sidebar appearance**, give the sidebar its own color, transparency, blur
 
 Under **Toolbar popup**, turn on **Sync with dashboard appearance** to use the dashboard’s background, palette, and panel effects in the toolbar menu. With sync off, choose a separate background or image, accents, panel color, outline, transparency, blur, and glass finish. Saving with sync on keeps your custom popup settings for later. The gear in the popup opens these controls directly.
 
+### Layout, charts, and custom colors
+
+In **Appearance**, change the bundled font, text size, and spacing. Under **Layout and charts**, reorder or hide Overview widgets, show an activity mix or active-time trend, style individual cards, customize graph gridlines, line width, bar shape, and legend placement, or assign an emoji or image to a website. Each preset keeps its own choices.
+
+Choose **Slideshow** in the background settings to rotate through up to 24 local images. Adjust how long each photo is shown and how it fades. With an image or slideshow selected, **Suggest colors from image** samples the image locally. Apply the suggested colors, then adjust the swatches before saving. The extra glass finishes include brushed metal, glossy plastic, and retro pixel. Panel outlines have separate controls for width, glow strength, spread, and pulse. Pulse and slideshow fades respect your device’s reduced-motion setting.
+
+Use **Export preset** to share a single saved appearance, including its images and custom icons. **Import preset** adds it to your gallery as a new preset.
+
+## Calendar, focus, and reports
+
+Use **Calendar** to switch between a week of activity blocks and a year of daily active-time squares. Click a block to edit it or a day to open its Timeline. Use **Day note** to add context to a date. **Print timesheet** uses the selected range and Timeline filters, with options to include individual entries and notes. The browser print dialog can save a PDF.
+
+Use **Review idle** in Timeline to label one or more idle periods together. Select Active work to count time you spent on calls or in other apps. Timeline entries can have a project and multiple tags. **Graphs** shows totals by project or tag and compares the selected range with the preceding range of the same length.
+
+**Focus timer** on Overview runs alongside automatic tracking. Set the focus and break lengths, choose whether a break starts automatically, and optionally enable notifications. The popup shows the running countdown.
+
+In **Settings → Tracking**, add separate tracking windows for individual days, including split and overnight shifts. Named break thresholds add labels based on elapsed time. The original idle cutoff still controls which core idle total gets the time. **Website title privacy** omits titles for future sessions on chosen domains and subdomains.
+
+In **Settings → Rules and goals**, combine a website, URL path text, and tab title text to assign categories, projects, and tags to new sessions. Rules run in the order shown. The first matching category or project wins and matching tags are combined. The URL path is used for matching in memory. Title matching follows your recording and per-site privacy settings. Add daily or weekly targets or limits for websites and categories, with optional notifications.
+
+## Connections
+
+Optional desktop tracking records app names from a Linux X11 or KDE Plasma Wayland companion. Optional history sync exchanges data through a server you control. Setup for both is in the [companion guide](../companion/README.md).
+
 ## Transfer settings
 
 Open **Settings → About → Export settings** to download preferences, appearance presets, switch rules, and uploaded images as JSON. On the other browser, use **Import settings** to apply the file. Older settings files import as a single appearance preset. The backup reminder starts a new interval on import. Use **Settings → History** to move tracked sessions separately. About also shows your installed version and the [GitHub project](https://github.com/justawesome360/Work-Away).

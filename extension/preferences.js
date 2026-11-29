@@ -1,4 +1,5 @@
 import { isClockTime } from "./schedule.js";
+import { matchesHost, readBreakTiers, readLabels, shortText } from "./organize.js";
 import { isDay, localDay } from "./tracking.js";
 
 export const MAX_PAUSE_MINUTES = 60;
@@ -38,10 +39,20 @@ export function readCategoryRules(saved) {
 
 export function sessionCategory(session, rules = []) {
   return session.category || rules.find(rule =>
-    session.site === rule.site || session.site?.endsWith(`.${rule.site}`))?.name || "";
+    matchesHost(session.site, rule.site))?.name || "";
 }
 
 function readSchedule(value) {
+  if (Array.isArray(value?.windows)) {
+    const windows = new Map();
+    for (const slot of value.windows.slice(0, 70)) {
+      const { day, start, end } = slot ?? {};
+      if (Number.isInteger(day) && day >= 0 && day <= 6 && isClockTime(start) && isClockTime(end)) {
+        windows.set([day, start, end].join("/"), { day, start, end });
+      }
+    }
+    return windows.size ? { windows: [...windows.values()] } : null;
+  }
   if (!value || !Array.isArray(value.days) || !isClockTime(value.start) || !isClockTime(value.end)) return null;
   const days = [...new Set(value.days.filter(day => Number.isInteger(day) && day >= 0 && day <= 6))].sort();
   return days.length ? { days, start: value.start, end: value.end } : null;
@@ -54,6 +65,38 @@ function lengthInMinutes(value, max) {
 function readReminder(value) {
   if (!value || !isDay(value.since) || !isClockTime(value.time) || !lengthInMinutes(value.days, 365)) return null;
   return { days: value.days, time: value.time, since: value.since };
+}
+
+function readRules(value) {
+  if (!Array.isArray(value)) return [];
+  const rules = [];
+  for (const rule of value.slice(0, 100)) {
+    const site = hostFromInput(rule?.site);
+    const path = shortText(rule?.path, 256).toLowerCase();
+    const title = shortText(rule?.title, 256).toLowerCase();
+    const { category, project, tags } = readLabels(rule ?? {});
+    if ((site || path || title) && (category || project || tags?.length)) {
+      rules.push({ site, path, title, category: category ?? "", project: project ?? "", tags: tags ?? [] });
+    }
+  }
+  return rules;
+}
+
+function readScopedGoals(value) {
+  if (!Array.isArray(value)) return [];
+  const goals = new Map();
+  for (const goal of value.slice(0, 50)) {
+    const scope = goal?.scope;
+    const name = scope === "site" ? hostFromInput(goal?.name) : shortText(goal?.name);
+    const period = goal?.period === "week" ? "week" : "day";
+    const target = lengthInMinutes(goal?.minutes, period === "week" ? 10080 : 1440);
+    if ((scope !== "site" && scope !== "category") || !name || !target) continue;
+    goals.set([scope, name.toLowerCase(), period].join("/"), {
+      scope, name, period, minutes: target, remind: goal.remind === true,
+      limit: goal.limit === true,
+    });
+  }
+  return [...goals.values()];
 }
 
 export function readPreferences(saved = {}) {
@@ -71,12 +114,25 @@ export function readPreferences(saved = {}) {
     schedule: readSchedule(saved.schedule),
     overrideUntil: Number.isSafeInteger(saved.overrideUntil) && saved.overrideUntil > 0 ? saved.overrideUntil : 0,
     backupReminder: readReminder(saved.backupReminder),
+    titlePrivacy: Array.isArray(saved.titlePrivacy)
+      ? [...new Set(saved.titlePrivacy.map(hostFromInput).filter(Boolean))] : [],
+    breakTiers: readBreakTiers(saved.breakTiers),
+    rules: readRules(saved.rules),
+    scopedGoals: readScopedGoals(saved.scopedGoals),
+    desktopEnabled: saved.desktopEnabled === true,
     dailyGoal: lengthInMinutes(saved.dailyGoal, 1440),
     weeklyGoal: lengthInMinutes(saved.weeklyGoal, 10080),
   };
 }
 
 export function changePreferences(current, patch, at = Date.now()) {
+  if (patch.expected) {
+    const { key, value } = patch.expected;
+    if (!["rules", "breakTiers", "titlePrivacy", "scopedGoals"].includes(key) ||
+        JSON.stringify(current[key]) !== JSON.stringify(value)) {
+      throw new Error("These settings changed in another window. Refresh and try again.");
+    }
+  }
   const next = readPreferences({
     ...current, ...patch, excluded: current.excluded, categories: current.categories,
     overrideUntil: current.overrideUntil,
@@ -119,6 +175,6 @@ export function changePreferences(current, patch, at = Date.now()) {
 }
 
 export function isExcluded(host, excluded) {
-  return excluded.some(site => host === site || host.endsWith(`.${site}`));
+  return excluded.some(site => matchesHost(host, site));
 }
 

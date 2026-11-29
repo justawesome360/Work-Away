@@ -4,7 +4,10 @@ import { bindAppearancePresetControls } from "./appearance-preset-controls.js";
 import { watchAppearance } from "./appearance-runtime.js";
 import { colorKeys, colorPresets, defaultColors, presetColors } from "./palette.js";
 import { changeAppearance } from "./history.js";
-import { byId, element, setTheme } from "./view.js";
+import { bindAppearanceOptions } from "./appearance-options.js";
+import { prepareImage } from "./image-assets.js";
+import { makePresetFile, readPresetFile } from "./settings-file.js";
+import { byId, download, element, setTheme } from "./view.js";
 
 const popupScope = "popupAppearance";
 const inScope = (patch, scope) => scope ? { [scope]: patch } : patch;
@@ -256,6 +259,7 @@ function paint(next) {
   byId("popup-glass-settings").hidden = !appearance.popupAppearance.glassPanels;
   byId("popup-glass-image-controls").hidden = appearance.popupAppearance.glassStyle !== "custom";
   for (const render of imageControls) render();
+  renderAppearanceOptions(appearance);
 }
 
 function editedPreset() {
@@ -301,7 +305,7 @@ export function showAppearancePage(open) {
 function updateDraft(current, saved, edits) {
   const draft = { ...current };
   for (const [key, value] of Object.entries(edits)) {
-    if (value === saved[key]) delete draft[key];
+    if (value === saved[key] || (value && typeof value === "object" && JSON.stringify(value) === JSON.stringify(saved[key]))) delete draft[key];
     else draft[key] = value;
   }
   return draft;
@@ -403,24 +407,21 @@ export function afterAppearanceSaves(operation, refresh = false) {
   });
 }
 
-async function prepareImage(file) {
-  if (file.type === "image/svg+xml" || /\.svgz?$/i.test(file.name)) {
-    throw new Error("Choose a photo or a raster image such as a PNG, JPG, or WebP.");
-  }
-  const bitmap = await createImageBitmap(file).catch(() => {
-    throw new Error("Couldn’t open this image. Choose a different file.");
-  });
+async function prepareForPreset(key, operation) {
+  if (imageLoads.has(key)) return;
+  const presetId = editedPreset().id;
+  const job = { presetId };
+  editingId = presetId;
+  imageLoads.set(key, job);
+  render();
   try {
-    const scale = Math.min(1, 2560 / Math.max(bitmap.width, bitmap.height));
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-    canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    const image = await new Promise(resolve => canvas.toBlob(resolve, "image/webp", 0.9));
-    if (!image) throw new Error("Couldn’t prepare this image. Choose a different file.");
-    return { id: crypto.randomUUID(), name: file.name, image };
+    const patch = await operation();
+    if (imageLoads.get(key) === job) preview(patch, presetId);
   } finally {
-    bitmap.close();
+    if (imageLoads.get(key) === job) {
+      imageLoads.delete(key);
+      render();
+    }
   }
 }
 
@@ -501,6 +502,43 @@ for (const { key, input, reset, color, scope } of optionalColors) {
   });
 }
 
+const presetFile = byId("preset-file");
+const transferFeedback = byId("preset-transfer-feedback");
+byId("export-preset").addEventListener("click", async () => {
+  const button = byId("export-preset");
+  button.disabled = true;
+  try {
+    const preset = editedPreset();
+    const file = await makePresetFile(preset);
+    const name = preset.name.trim().replace(/[^a-z0-9_-]+/gi, "-").slice(0, 64) || "appearance";
+    download(JSON.stringify(file), `work-and-away-${name}.json`, "application/json");
+    transferFeedback.textContent = drafts.has(preset.id) ? "Exported the saved preset. Unsaved changes stay in this tab." : "Preset exported.";
+  } catch (error) {
+    transferFeedback.textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+});
+byId("import-preset").addEventListener("click", () => presetFile.click());
+presetFile.addEventListener("change", async () => {
+  const [file] = presetFile.files;
+  presetFile.value = "";
+  if (!file) return;
+  const button = byId("import-preset");
+  button.disabled = true;
+  try {
+    if (file.size > 96 * 1024 * 1024) throw new Error("The preset file exceeds 96 MB.");
+    const imported = await readPresetFile(JSON.parse(await file.text()));
+    const id = crypto.randomUUID();
+    if (await commit({ type: "import", id, ...imported }, notice, id)) transferFeedback.textContent = "Preset imported.";
+  } catch (error) {
+    transferFeedback.textContent = error instanceof SyntaxError ? "Choose a valid JSON preset." : error.message;
+  } finally {
+    button.disabled = false;
+  }
+});
+
+const renderAppearanceOptions = bindAppearanceOptions(preview, prepareForPreset);
 const renderPresetControls = bindAppearancePresetControls(selectPreset, commit);
 const refreshAppearance = watchAppearance(next => {
   state = next;

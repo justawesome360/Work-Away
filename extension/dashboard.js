@@ -8,16 +8,22 @@ import { bindEntryEditor } from "./entry-editor.js";
 import { afterAppearanceSaves, showAppearancePage } from "./appearance-settings.js";
 import { tabDetails } from "./timeline-tab-details.js";
 import { bindGraphs } from "./report-graphs.js";
+import { bindWorkflowSettings, feedback } from "./workflow-settings.js";
+import { bindCalendar } from "./calendar-view.js";
+import { bindWorkflows, bindExtraReports } from "./workflow-reports.js";
+import { bindFocusTimer } from "./focus-ui.js";
 import { bindChartGrouping, createChartGroups } from "./chart-grouping.js";
 
 const PAGE_SIZE = 30;
-const headings = { overview: "Overview", timeline: "Timeline", graphs: "Graphs", appearance: "Appearance", settings: "Settings" };
+const headings = { overview: "Overview", timeline: "Timeline", graphs: "Graphs", calendar: "Calendar", appearance: "Appearance", settings: "Settings" };
 const preferencesDescriptions = { appearance: "Theme, colors, and display options", settings: "Tracking, reporting, and history" };
 const presets = { today: 1, week: 7, month: 30 };
 const chartPhases = ["work", "pause", "idle"];
 const domainSearch = byId("search");
 const phaseFilter = byId("phase-filter");
 const categoryFilter = byId("category-filter");
+const projectFilter = byId("project-filter");
+const tagFilter = byId("tag-filter");
 const showTabTitles = byId("show-tab-titles");
 const sort = byId("sort");
 const exportButton = byId("export");
@@ -38,6 +44,7 @@ let loaded = false;
 let loadedRange = "";
 let preferences = readPreferences();
 let sessions = [];
+let notes = [];
 let filtered = [];
 let chartFilter = null;
 let selectedSite = "";
@@ -47,14 +54,32 @@ let progress;
 let liveStatus;
 let statusLoading = false;
 const renderReportingSettings = bindReportingSettings(applyPreferences);
+const renderWorkflowSettings = bindWorkflowSettings(applyPreferences, load);
+const renderExtraReports = bindExtraReports(showTimeline);
+const renderFocus = bindFocusTimer(refreshStatus);
 const renderGraphs = bindGraphs(showTimeline);
 const overviewChart = bindChartGrouping("overview-activity", renderChart, showTimeline);
 const openEntry = bindEntryEditor(async (entry, type, previousEntry) => {
   if (type === "remove-entry") notice(previousEntry?.origin ? "Correction undone." : "Entry removed.");
   else notice("Entry saved.");
   const day = entry && localDay(entry.start);
+  if (page === "calendar") return calendar.load();
   if (day && (day < from || day > to)) await setRange(day, day, "custom");
   else await load();
+});
+document.addEventListener("widget-layout", () => {
+  if (page === "overview" && loaded) renderOverview();
+});
+const openNote = bindWorkflows({
+  reload: () => page === "calendar" ? calendar.load() : load(),
+  current: () => ({ rows: page === "timeline" ? filtered : sessions, notes, from, to, preferences }),
+});
+const calendar = bindCalendar({
+  openNote, openEntry,
+  openDay: day => {
+    showTimeline();
+    setRange(day, day, day === localDay() ? "today" : "day");
+  },
 });
 
 function showPage() {
@@ -81,9 +106,10 @@ function showPage() {
   byId("page-header").classList.toggle("card", isPreferences);
   byId("settings-nav").hidden = page !== "settings";
   byId("appearance-nav").hidden = page !== "appearance";
-  exportButton.hidden = isPreferences;
-  byId("range-bar").hidden = isPreferences;
-  byId("period-label").textContent = preferencesDescriptions[page] ?? rangeLabel(from, to);
+  const showRange = !isPreferences && page !== "calendar";
+  for (const control of [exportButton, byId("range-bar"), byId("open-day-note"), byId("open-timesheet")]) control.hidden = !showRange;
+  byId("period-label").textContent = preferencesDescriptions[page] ?? (page === "calendar" ? "" : rangeLabel(from, to));
+  calendar.show(page === "calendar");
   showAppearancePage(page === "appearance");
   renderRangeControls();
   renderCurrentPage();
@@ -98,7 +124,15 @@ function showPage() {
 function renderCurrentPage() {
   exportButton.disabled = !loaded || (page === "timeline" ? filtered.length : sessions.length) === 0;
   byId("add-entry").disabled = !loaded;
-  if (page === "graphs") renderGraphs(loaded ? { sessions, from, to, preferences } : undefined, !byId("report-error").hidden);
+  byId("open-timesheet").disabled = !loaded;
+  const dayNote = byId("range-note");
+  const text = loaded && from === to ? notes.find(note => note.day === from)?.text : "";
+  dayNote.hidden = !text || !["overview", "timeline"].includes(page);
+  dayNote.textContent = text || "";
+  if (page === "graphs") {
+    renderGraphs(loaded ? { sessions, from, to, preferences } : undefined, !byId("report-error").hidden);
+    renderExtraReports(loaded ? { sessions, from, to } : undefined);
+  }
   if (!loaded) return;
   if (page === "overview") renderOverview();
   if (page === "timeline") renderTimeline();
@@ -129,10 +163,13 @@ function renderPreferences() {
   });
   byId("excluded-domains").replaceChildren(...chips);
   renderReportingSettings(preferences);
+  renderWorkflowSettings(preferences);
 }
 
 function renderLiveStatus(data) {
   liveStatus = data;
+  renderFocus(data.focus);
+  if (preferences.desktopEnabled && data.desktop) feedback("desktop-feedback", data.desktop.detail);
   const { label, detail } = timerStatus(data);
   const action = overrideAction(data);
   byId("live-status").hidden = data.status === "browser-page" && !action;
@@ -161,6 +198,7 @@ async function load() {
     const data = await send("report", { from, to });
     if (token !== request) return;
     sessions = data.sessions;
+    notes = data.notes ?? [];
     preferences = readPreferences(data.preferences);
     progress = data.goals;
     loaded = true;
@@ -169,6 +207,7 @@ async function load() {
     renderPreferences();
     renderLiveStatus(data);
     refreshCategoryOptions();
+    refreshLabelsOptions();
     renderCurrentPage();
   } catch (error) {
     if (token !== request) return;
@@ -222,7 +261,7 @@ function setRange(first, last, mode) {
     loaded = false;
     overviewChart.update();
     for (const id of ["work-total", "pause-total", "idle-total", "combined-total"]) byId(id).textContent = "—";
-    byId("overview-insights").hidden = true;
+    byId("categories-card").hidden = byId("goals-card").hidden = true;
     for (const id of ["chart", "domains", "recent-rows", "timeline-rows"]) byId(id).replaceChildren();
     byId("results-count").textContent = "Loading sessions…";
   }
@@ -278,6 +317,21 @@ function renderOverview() {
   byId("recent-empty").hidden = recent.length > 0;
   renderInsights(totals.work);
   overviewChart.update(createChartGroups(sessions, preferences));
+  const mix = byId("overview-mix");
+  if (!mix.closest("[data-widget-hidden]")) {
+    mix.replaceChildren(...chartPhases.map(phase => {
+      const button = element("button", "domain-row", PHASE_LABELS[phase] + " · " + duration(totals[phase], true));
+      button.type = "button";
+      button.addEventListener("click", () => showTimeline({ phase }));
+      return button;
+    }));
+  }
+  const trend = byId("overview-trend");
+  if (!trend.closest("[data-widget-hidden]")) {
+    renderActivityChart(trend, activityBuckets(sessions, from, to), {
+      mode: "line", phases: ["work"], onSelect: bucket => showTimeline({ bucket, phases: ["work"] }),
+    });
+  }
 }
 
 function renderInsights(workTime) {
@@ -307,6 +361,10 @@ function renderInsights(workTime) {
     ["Today", preferences.dailyGoal, progress?.daily ?? 0],
     ["This week", preferences.weeklyGoal, progress?.weekly ?? 0],
   ].filter(([, minutes]) => minutes > 0);
+  goals.push(...(progress?.scoped ?? []).map(goal => [
+    `${goal.name} · ${goal.period === "week" ? "weekly" : "daily"} ${goal.limit ? "limit" : "target"}`,
+    goal.minutes, goal.elapsed,
+  ]));
   byId("goal-progress").replaceChildren(...goals.map(([name, minutes, elapsed]) => {
     const item = element("li");
     const line = element("span", "domain-line");
@@ -321,7 +379,6 @@ function renderInsights(workTime) {
     return item;
   }));
   byId("goals-card").hidden = !goals.length;
-  byId("overview-insights").hidden = !showCategories && !goals.length;
 }
 
 function renderChart(rows, select) {
@@ -337,9 +394,9 @@ function sessionRow(row, editable = false) {
   const tr = document.createElement("tr");
   const identity = element("td", "session-identity");
   const content = element("div", "session-content");
-  let name = row.label || PHASE_LABELS[phase];
+  let name = row.label || row.breakType || PHASE_LABELS[phase];
   if (phase === "work") {
-    name = row.label || row.site || "Offline work";
+    name = row.label || row.site || row.app || "Offline work";
     if (row.site) content.append(siteMark(row.site));
     else content.append(element("span", "phase-icon work icon", "edit_note"));
   } else {
@@ -359,13 +416,15 @@ function sessionRow(row, editable = false) {
   if (editable && preferences.showTabTitles && row.tabTitle) {
     details.append(tabDetails(row, PHASE_LABELS[phase], category));
   }
-  if (row.label && phase !== "work") meta.append(element("span", "", PHASE_LABELS[phase]));
+  if ((row.label || row.breakType) && phase !== "work") meta.append(element("span", "", PHASE_LABELS[phase]));
   if (row.label && row.site) {
     const site = element("span", "", row.site);
     site.title = row.site;
     meta.append(site);
   }
   if (category) meta.append(element("span", "category-tag", category));
+  if (row.project) meta.append(element("span", "category-tag", row.project));
+  for (const tag of row.tags ?? []) meta.append(element("span", "session-tag", tag));
   if (meta.childNodes.length) details.append(meta);
   if (row.note) {
     const note = element("p", "session-note", row.note);
@@ -408,6 +467,22 @@ function refreshCategoryOptions() {
   categoryFilter.value = names.has(selected) ? selected : "";
 }
 
+function refreshLabelsOptions() {
+  const projects = new Map();
+  const tags = new Map();
+  for (const row of [...preferences.rules, ...sessions]) {
+    if (row.project) projects.set(row.project.toLowerCase(), row.project);
+    for (const tag of row.tags ?? []) tags.set(tag.toLowerCase(), tag);
+  }
+  for (const [control, options, label] of [[projectFilter, projects, "All projects"], [tagFilter, tags, "All tags"]]) {
+    const before = control.value;
+    control.replaceChildren(new Option(label, ""), ...[...options]
+      .sort((a, b) => a[1].localeCompare(b[1])).map(([key, name]) => new Option(name, key)));
+    control.value = options.has(before) ? before : "";
+  }
+  byId("project-names").replaceChildren(...[...projects.values()].sort().map(name => new Option(name, name)));
+}
+
 function renderTimeline() {
   sort.value = timelineSort;
   const search = domainSearch.value.trim().toLowerCase();
@@ -415,9 +490,11 @@ function renderTimeline() {
   const category = categoryFilter.value;
   filtered = sessions.filter(row =>
     (selectedSite ? row.site === selectedSite
-      : [row.site, row.label, row.note].some(value => (value ?? "").toLowerCase().includes(search)))
+      : [row.site, row.app, row.label, row.note, row.project, row.breakType, ...(row.tags ?? [])].some(value => (value ?? "").toLowerCase().includes(search)))
     && (phase === "all" || phaseOf(row) === phase)
     && (!category || categoryKey(sessionCategory(row, preferences.categories)) === category)
+    && (!projectFilter.value || row.project?.toLowerCase() === projectFilter.value)
+    && (!tagFilter.value || row.tags?.some(tag => tag.toLowerCase() === tagFilter.value))
     && (!chartFilter || chartFilter.matches(row, preferences.categories)));
   if (timelineSort === "newest") filtered.reverse();
   const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
@@ -438,6 +515,7 @@ function renderTimeline() {
   byId("next-page").disabled = pageIndex === pages - 1;
   byId("page-counter").textContent = `Page ${pageIndex + 1} of ${pages}`;
   exportButton.disabled = filtered.length === 0;
+  byId("review-idle").disabled = !filtered.some(row => phaseOf(row) !== "work");
 }
 
 function showTimeline({ site = "", bucket, phases = chartPhases, category = "", phase = "all", selection, scope } = {}) {
@@ -455,6 +533,7 @@ function showTimeline({ site = "", bucket, phases = chartPhases, category = "", 
     matches: (row, rules) => filters.every(filter => filter.matches(row, rules)),
   } : null;
   phaseFilter.value = phase;
+  projectFilter.value = tagFilter.value = "";
   categoryFilter.value = category;
   if (location.hash === "#timeline") showPage();
   else location.hash = "#timeline";
@@ -541,7 +620,7 @@ domainSearch.addEventListener("input", () => {
   pageIndex = 0;
   renderTimeline();
 });
-for (const input of [phaseFilter, categoryFilter, sort]) {
+for (const input of [phaseFilter, categoryFilter, projectFilter, tagFilter, sort]) {
   input.addEventListener("change", () => {
     if (input === sort) timelineSort = sort.value;
     pageIndex = 0;
@@ -656,6 +735,7 @@ settingsFile.addEventListener("change", () => {
 
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) return;
+  if (page === "calendar") calendar.load();
   if (Object.hasOwn(presets, preset) && to !== localDay()) choosePreset(preset);
   else {
     renderRangeControls();

@@ -1,3 +1,4 @@
+import { readLabels } from "./organize.js";
 import { categoryName, hostFromInput } from "./preferences.js";
 import { isDay, localDay, offsetDay, readTabTitle } from "./tracking.js";
 
@@ -5,7 +6,7 @@ export const validId = value => typeof value === "string" && /^[a-z0-9_-]{1,128}
 const validTime = time => Number.isSafeInteger(time) && isDay(localDay(time));
 const validPeriod = ({ start, end }) => validTime(start) && validTime(end) && end > start;
 export const overlaps = (a, b) => a.start < b.end && b.start < a.end;
-const sessionKey = ({ day, id }) => day + "/" + id;
+const sessionKey = ({ id }) => id;
 const textField = (value, max) => typeof value === "string" ? value.trim().slice(0, max) : "";
 
 export function readOrigin(value) {
@@ -31,6 +32,7 @@ export function readEdit(value) {
   const tabTitle = kind === "work" && site && value.origin ? readTabTitle(value.tabTitle) : undefined;
   return {
     id, updatedAt, start, end, kind, site,
+    ...readLabels(value),
     label: textField(value.label, 100),
     note: textField(value.note, 1000),
     category: categoryName(value.category),
@@ -93,7 +95,7 @@ export function mergeEdits(saved, incoming) {
 
 export function visibleSessions(raw, edits, from, to) {
   const entries = edits.filter(entry => !entry.deleted);
-  if (!entries.length) return raw;
+  if (!entries.length) return collapseOverlaps(raw);
   const replacements = new Map();
   const byDay = new Map();
   const rows = [];
@@ -120,5 +122,37 @@ export function visibleSessions(raw, edits, from, to) {
     const ranges = replaced ? [...entriesOnDay, ...replaced].sort((a, b) => a.start - b.start) : entriesOnDay;
     rows.push(...removeRanges(row, ranges));
   }
-  return rows.sort((a, b) => a.start - b.start);
+  return collapseOverlaps(rows);
+}
+
+// Prefer explicit entries, then work over idle, when devices report the same time.
+export function collapseOverlaps(rows) {
+  const sorted = [...rows].sort((a, b) => a.start - b.start || a.end - b.end || a.id.localeCompare(b.id));
+  if (!sorted.some((row, index) => index > 0 && sorted[index - 1].end > row.start)) return sorted;
+  const rank = row => row.entryStart !== undefined ? 5 : row.kind === "idle" ? 0
+    : row.kind === "pause" ? 1 : row.site ? 3 : 2;
+  const result = [];
+  let active = [];
+  let index = 0;
+  let at = sorted[0].start;
+  let previousSource;
+  while (index < sorted.length || active.length) {
+    active = active.filter(row => row.end > at);
+    while (index < sorted.length && sorted[index].start <= at) active.push(sorted[index++]);
+    const nextStart = sorted[index]?.start ?? Infinity;
+    if (!active.length) {
+      at = nextStart;
+      continue;
+    }
+    const next = active.reduce((until, row) => Math.min(until, row.end), nextStart);
+    const winner = active.reduce((best, row) => {
+      if (rank(row) !== rank(best)) return rank(row) > rank(best) ? row : best;
+      return row.id < best.id ? row : best;
+    });
+    if (previousSource === winner && result.at(-1).end === at) result.at(-1).end = next;
+    else result.push({ ...winner, start: at, end: next });
+    previousSource = winner;
+    at = next;
+  }
+  return result;
 }

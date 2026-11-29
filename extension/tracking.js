@@ -1,8 +1,10 @@
+import { breakTypeAt } from "./organize.js";
+
 const MAX_UNOBSERVED_MS = 6 * 60 * 1000;
 export const INPUT_IDLE_SECONDS = 15;
 
 export function readTabTitle(value) {
-  return typeof value === "string" ? value.trim() || undefined : undefined;
+  return typeof value === "string" ? value.trim().slice(0, 512) || undefined : undefined;
 }
 
 export function localDay(timestamp = Date.now()) {
@@ -45,7 +47,8 @@ function updateSegment(changes, segment, previousEnd, end) {
   for (let day = localDay(Math.min(previousEnd, end)); day <= lastDay; day = offsetDay(day, 1)) {
     const start = Math.max(segment.start, new Date(`${day}T00:00:00`).getTime());
     const stop = Math.min(end, new Date(`${offsetDay(day, 1)}T00:00:00`).getTime());
-    changes.push({ ...segment, day, start, end: stop });
+    const { labels, ...row } = segment;
+    changes.push({ ...row, day, start, end: stop });
   }
 }
 
@@ -59,11 +62,13 @@ function clearProvisional(changes, quiet, checkedAt) {
 
 function finishQuiet(changes, quiet, end) {
   const kind = end < quiet.until ? "pause" : "idle";
-  updateSegment(changes, { site: quiet.site, start: quiet.start, id: quiet.id, kind }, quiet.start, end);
+  const breakType = breakTypeAt(quiet.tiers, end - quiet.start);
+  const { site, start, id } = quiet;
+  updateSegment(changes, { site, start, id, kind, ...(breakType ? { breakType } : {}) }, start, end);
 }
 
 export function advance(previous, sample, browserId) {
-  const { at, site, tabTitle, status, quietSince, pauseMinutes } = sample;
+  const { at, site, tabTitle, status, quietSince, pauseMinutes, labels, breakTiers } = sample;
   const sameSession = previous?.browserId === browserId && at >= previous.checkedAt;
   const prior = sameSession && (previous.quiet || canContinue(previous, browserId, at))
     ? previous : null;
@@ -88,7 +93,7 @@ export function advance(previous, sample, browserId) {
     const start = Math.max(earlierVisits[0]?.start ?? working.start, Math.min(quietSince ?? at, at));
     quiet = {
       start, until: start + pauseMinutes * 60_000, site: working.site,
-      id: crypto.randomUUID(), pending: true,
+      id: crypto.randomUUID(), pending: true, ...(breakTiers?.length ? { tiers: breakTiers } : {}),
     };
     for (const visit of earlierVisits) {
       if (visit.end > start) updateSegment(changes, visit, visit.end, Math.max(visit.start, start));
@@ -108,15 +113,16 @@ export function advance(previous, sample, browserId) {
   if (status === "tracking") {
     const sameSite = working && working.site === site;
     const sameTitle = working?.tabTitle === tabTitle;
-    if (sameSite) {
+    const sameLabels = JSON.stringify(working?.labels) === JSON.stringify(labels);
+    if (working) {
       // Keep recent title transitions available for the idle timer's backdating.
       const cutoff = at - (INPUT_IDLE_SECONDS + 1) * 1000;
       recentVisits = earlierVisits.filter(row => row.end > cutoff);
-      if (!sameTitle && working.start < at) recentVisits.push({ ...working, end: at });
+      if ((!sameSite || !sameTitle || !sameLabels) && working.start < at) recentVisits.push({ ...working, end: at });
     }
-    visit = sameSite && sameTitle
+    visit = sameSite && sameTitle && sameLabels
       ? { ...working, end: at }
-      : { id: crypto.randomUUID(), site, start: at, end: at, kind: "work", ...(tabTitle ? { tabTitle } : {}) };
+      : { id: crypto.randomUUID(), site, start: at, end: at, kind: "work", ...labels, ...(labels ? { labels } : {}), ...(tabTitle ? { tabTitle } : {}) };
   }
   const phase = quiet ? "break" : status;
   const state = { browserId, checkedAt: at, status: phase, visit, quiet };

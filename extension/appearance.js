@@ -1,4 +1,7 @@
 import { colorKeys, hexColor, readColors } from "./palette.js";
+import { imageRecord } from "./image-assets.js";
+import { paintTypography, readCustomization, readSurfaceCustomization } from "./customization.js";
+import { applySiteIcons } from "./site-icons.js";
 import { THEMES } from "./preferences.js";
 
 const panelLimits = { transparency: 100, blur: 28 };
@@ -13,6 +16,9 @@ export const glassStyles = {
   crystal: "Crystal",
   space: "Space",
   aurora: "Aurora",
+  metal: "Brushed metal",
+  plastic: "Glossy plastic",
+  pixel: "Retro pixel",
   custom: "Custom image",
 };
 
@@ -86,10 +92,6 @@ function applyColors(root, appearance) {
   applyButtonContrast(root, "accent-2", appearance.accent2 ? rgbChannels(appearance.accent2) : null);
 }
 
-function imageRecord(value) {
-  return typeof value?.id === "string" && typeof value.name === "string" && value.image instanceof Blob ? value : null;
-}
-
 export function setImageProperty(element, property, image) {
   const current = imageUrls.get(element);
   if (current?.id === image?.id) return;
@@ -104,8 +106,8 @@ export function setImageProperty(element, property, image) {
   }
 }
 
-export function applyBackground(root, { background, backgroundMode, canvasColor, blur, overlay }) {
-  const show = backgroundMode === "image" && background;
+export function applyBackground(root, { background, backgroundMode, canvasColor, blur, overlay, slides }) {
+  const show = backgroundMode === "slideshow" ? slides?.[0] : backgroundMode === "image" && background;
   setImageProperty(root, "--wallpaper-image", show ? background : null);
   root.toggleAttribute("data-wallpaper", Boolean(show));
   root.toggleAttribute("data-solid-background", Boolean(canvasColor));
@@ -178,6 +180,10 @@ function applySurface(surface, filterId, settings, appearance) {
   surface.style.setProperty("--panel-opacity", `${100 - transparency}%`);
   surface.style.setProperty("--panel-blur", `${blur}px`);
   surface.style.setProperty("--panel-outline-color", outlineColor ?? "");
+  surface.style.setProperty("--outline-width", `${settings.outlineWidth ?? 1}px`);
+  surface.style.setProperty("--glow-spread", `${settings.glowSpread ?? 16}px`);
+  surface.style.setProperty("--glow-strength", settings.glowStrength ?? 86);
+  surface.toggleAttribute("data-glow-pulse", settings.glowPulse === true);
   if (outlineStyle) surface.dataset.panelOutline = outlineStyle;
   else surface.removeAttribute("data-panel-outline");
   applySurfaceColor(surface, color, appearance);
@@ -211,6 +217,10 @@ function panelSettings(appearance) {
     color: appearance.panelColor,
     outlineStyle: appearance.panelOutlineStyle,
     outlineColor: appearance.panelOutlineColor ?? appearance.accent,
+    outlineWidth: appearance.outlineWidth,
+    glowStrength: appearance.glowStrength,
+    glowSpread: appearance.glowSpread,
+    glowPulse: appearance.glowPulse,
     glassColor: appearance.glassColor,
   };
 }
@@ -235,10 +245,11 @@ function readSurfaceAppearance(saved) {
   const background = imageRecord(saved.background);
   return {
     ...readColors(saved),
+    ...readSurfaceCustomization(saved),
     blur: numberSetting(saved.blur, 36, 0),
     overlay: numberSetting(saved.overlay, 90, 35),
     background,
-    backgroundMode: ["solid", "image"].includes(saved.backgroundMode)
+    backgroundMode: ["solid", "image", "slideshow"].includes(saved.backgroundMode)
       ? saved.backgroundMode : background ? "image" : "solid",
     canvasColor: optionalColor(saved.canvasColor, null),
     backgroundGlass: saved.backgroundGlass === true,
@@ -268,6 +279,7 @@ function readSurfaceAppearance(saved) {
 export function readAppearanceSettings(saved = {}) {
   return {
     ...readSurfaceAppearance(saved),
+    ...readCustomization(saved),
     theme: THEMES.includes(saved.theme) ? saved.theme : "system",
     cornerRadius: numberSetting(saved.cornerRadius, maxCornerRadius, defaultCornerRadius),
     sidebarSync: typeof saved.sidebarSync === "boolean" ? saved.sidebarSync
@@ -294,12 +306,17 @@ export function paintAppearance(saved = {}) {
   const popup = root.classList.contains("popup-shell");
   const visible = popup && !appearance.popupSync ? appearance.popupAppearance : appearance;
   applyAppearanceRoot(root, visible, appearance.cornerRadius);
+  paintTypography(root, visible);
+  applySlideshow(document.querySelector("body > .wallpaper"), visible);
+  applySiteIcons(appearance.siteIcons);
+  applyPanelOverrides(appearance);
   applyBackgroundGlass(visible, document.querySelector(".background-glass"), "background-glass-tint");
   if (popup) {
     applySurface(document.querySelector(".popup-panels"), "popup-glass-tint", panelSettings(visible), visible);
   } else {
     applySurface(document.querySelector(".workspace"), "panel-glass-tint", panelSettings(appearance), appearance);
     applySurface(document.querySelector(".rail"), "sidebar-glass-tint", sidebarSettings(appearance), appearance);
+    applyDashboardLayout(root, appearance);
   }
   return appearance;
 }
@@ -324,5 +341,81 @@ export function releasePresetThumbnail(root) {
   setImageProperty(root, "--wallpaper-image", null);
   for (const surface of root.querySelectorAll(".preset-mini-surface, .background-glass")) {
     setImageProperty(surface, "--glass-image", null);
+  }
+}
+
+let slideshow;
+function applySlideshow(wallpaper, settings) {
+  if (!wallpaper) return;
+  const slides = settings.backgroundMode === "slideshow" ? settings.slides : [];
+  const key = slides.length > 1 ? JSON.stringify([settings.slideSeconds, settings.fadeMs, slides.map(image => image.id)]) : "";
+  if ((slideshow?.key ?? "") === key) return;
+  if (slideshow) {
+    clearInterval(slideshow.timer);
+    for (const layer of slideshow.layers) {
+      setImageProperty(layer, "--wallpaper-image", null);
+      layer.remove();
+    }
+    slideshow = undefined;
+  }
+  wallpaper.toggleAttribute("data-slideshow", Boolean(key));
+  if (!key) return;
+  const layers = ["front", "back"].map(name => {
+    const layer = document.createElement("span");
+    layer.className = "wallpaper-slide";
+    layer.dataset.layer = name;
+    wallpaper.append(layer);
+    return layer;
+  });
+  wallpaper.style.setProperty("--slide-fade", `${settings.fadeMs}ms`);
+  setImageProperty(layers[0], "--wallpaper-image", slides[0]);
+  setImageProperty(layers[1], "--wallpaper-image", slides[1]);
+  layers[0].toggleAttribute("data-current", true);
+  let position = 0;
+  const timer = setInterval(() => {
+    if (document.hidden) return;
+    const current = position % 2;
+    const target = layers[1 - current];
+    position += 1;
+    setImageProperty(target, "--wallpaper-image", slides[position % slides.length]);
+    target.toggleAttribute("data-current", true);
+    target.style.zIndex = "1";
+    layers[current].toggleAttribute("data-current", false);
+    layers[current].style.zIndex = "0";
+  }, settings.slideSeconds * 1000);
+  slideshow = { key, timer, layers };
+}
+
+function applyDashboardLayout(root, appearance) {
+  root.dataset.chartGridlines = appearance.chartGridlines ? "on" : "off";
+  root.dataset.chartBars = appearance.chartBars;
+  root.dataset.chartLegend = appearance.chartLegend;
+  root.style.setProperty("--chart-half-stroke", `${appearance.chartStroke / 2}px`);
+  const overview = document.getElementById("overview-panel");
+  if (!overview) return;
+  const panels = new Map([...overview.querySelectorAll("[data-widget]")].map(panel => [panel.dataset.widget, panel]));
+  const before = [...panels.keys()].join("/");
+  const after = appearance.widgetOrder.filter(key => panels.has(key)).join("/");
+  let changed = before !== after;
+  for (const id of appearance.widgetOrder) {
+    const panel = panels.get(id);
+    if (!panel) continue;
+    const hidden = appearance.hiddenWidgets.includes(id);
+    if (panel.hasAttribute("data-widget-hidden") !== hidden) changed = true;
+    panel.toggleAttribute("data-widget-hidden", hidden);
+    if (before !== after) overview.append(panel);
+  }
+  if (changed) document.dispatchEvent(new Event("widget-layout"));
+}
+
+function applyPanelOverrides(appearance) {
+  for (const panel of document.querySelectorAll("[data-widget], [data-style-panel]")) {
+    const override = appearance.panelOverrides[panel.dataset.widget ?? panel.dataset.stylePanel];
+    panel.toggleAttribute("data-panel-override", Boolean(override));
+    panel.style.setProperty("--widget-color", override?.color ?? "");
+    panel.style.setProperty("--widget-opacity", override?.transparency == null ? "" : `${100 - override.transparency}%`);
+    const ink = override?.color ? contrastInk(rgbChannels(override.color)) : "";
+    panel.style.setProperty("--ink", ink);
+    panel.style.setProperty("--widget-muted", ink ? `color-mix(in srgb, ${ink} 78%, ${override.color})` : "");
   }
 }

@@ -1,0 +1,101 @@
+@font-face {
+  font-family: "DejaVu Serif";
+  src: url("assets/dejavu-serif-regular.woff") format("woff");
+  font-display: swap;
+}
+@font-face {
+  font-family: "DejaVu Serif";
+  src: url("assets/dejavu-serif-bold.woff") format("woff");
+  font-weight: 600 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "DejaVu Mono";
+  src: url("assets/dejavu-mono-regular.woff") format("woff");
+  font-display: swap;
+}
+@font-face {
+  font-family: "DejaVu Mono";
+  src: url("assets/dejavu-mono-bold.woff") format("woff");
+  font-weight: 600 900;
+  font-display: swap;
+}
+[data-glass-style="metal"] {
+  --glass-pattern:
+    repeating-linear-gradient(0deg, #ffffff24 0 1px, #2c394817 1px 3px),
+    linear-gradient(116deg, #ffffff91 1%, #8695ad56 36%, #f4faffad 64%, #969cb84c 100%);
+}
+[data-glass-style="plastic"] {
+  --glass-pattern:
+    radial-gradient(ellipse 120% 65% at 45% 3%, #ffffffb3 0%, #ffffff55 42%, transparent 45%),
+    linear-gradient(178deg, #a5d5ff3d, transparent 56%, #0e245845);
+}
+[data-glass-style="pixel"] {
+  --glass-pattern:
+    conic-gradient(#e5f5ff45 25%, transparent 0 50%, #e5f5ff45 0 75%, transparent 0) 0 0 / 10px 10px,
+    linear-gradient(155deg, #ffffff47, #4a6aa95c);
+}
+@property --glow-pulse-factor {
+  syntax: "<number>";
+  initial-value: 1;
+  inherits: true;
+}
+@keyframes glow-pulse {
+  0%, 100% { --glow-pulse-factor: 1; }
+  50% { --glow-pulse-factor: .55; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-panel-outline="glow"][data-glow-pulse] { animation: glow-pulse 5s ease-in-out infinite; }
+}
+.site-mark img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+.site-mark { overflow: hidden; }
+.wallpaper[data-slideshow]::before { display: none; }
+.wallpaper-slide {
+  position: absolute;
+  inset: calc(-2 * var(--wallpaper-blur, 0px));
+  background: var(--wallpaper-image) center / cover no-repeat;
+  filter: blur(var(--wallpaper-blur, 0px));
+  opacity: 0;
+  transition: opacity var(--slide-fade, 800ms) ease-in-out;
+}
+.wallpaper-slide[data-current] { opacity: 1; }
+.wallpaper[data-slideshow]::after { z-index: 2; }
+@media (prefers-reduced-motion: reduce) {
+  .wallpaper-slide { transition: none; }
+}
+.image-swatches {
+  display: inline-grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 23px;
+  gap: 3px;
+}
+.image-swatches span { height: 23px; border: 1px solid var(--border); border-radius: 5px; }
+.customization-row { align-items: end; }
+:where(.form-fields) input[type="file"] { min-width: 0; max-width: 100%; }
+:is(.workspace, .popup-panels) :is(.card, .metric)[data-panel-override] {
+  background: color-mix(in srgb, var(--widget-color, var(--panel-base, var(--surface))) var(--widget-opacity, var(--panel-opacity)), transparent);
+  color: var(--ink);
+  --muted: var(--widget-muted, var(--panel-muted));
+}
+[data-chart-gridlines="off"] :is(.plot, .calendar-day-track) { background-image: none; }
+[data-chart-bars="square"] :is(.chart-stack, .graph-histogram-bar, .graph-rank-fill, .graph-rank-track, .graph-block) { border-radius: 0; }
+[data-chart-legend="below"] :is(.graph-ring-layout, #graph-categories .graph-ring-layout) { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 860px) {
+  [data-chart-legend="side"] #graph-categories .graph-ring-layout { grid-template-columns: minmax(85px, .7fr) minmax(0, 1.3fr); }
+  [data-chart-legend="side"] .activity-card .graph-body {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+    gap: 10px;
+  }
+  [data-chart-legend="side"] .activity-card .legend { display: grid; }
+}
+[data-chart-legend="below"] .activity-card .graph-body { display: flex; flex-direction: column; }
+[data-chart-legend="below"] .activity-card .legend { order: 1; }
+:is(.workspace, .popup-panels) :is(.card, .metric)[data-panel-override] > p { color: var(--muted); }
+.workspace .overview-widgets > .metric-work[data-panel-override] { --work-ink: var(--ink); }
+
+body.popup .popup-panels .popup-launch[data-panel-override]:hover {
+  background: color-mix(in srgb, var(--widget-color, var(--panel-base, var(--surface))) var(--widget-opacity, var(--panel-opacity)), var(--soft));
+}
+.popup .popup-launch[data-panel-override] { color: var(--ink); }

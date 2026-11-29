@@ -1,10 +1,17 @@
-import { allEdits, allSessions, mergeHistory, readAppearance, readTracker, saveEdit, saveTracking, sessionsForRange } from "./history.js";
+import { allEdits, allSessions, mergeHistory, readAppearance, readTracker, readNotes, saveEdits, saveNotes, saveTracking, sessionsForRange } from "./history.js";
 import { advance, canContinue, INPUT_IDLE_SECONDS, isDay, localDay, phaseOf, readTabTitle } from "./tracking.js";
 import { changePreferences, isExcluded, readCategoryRules, readPreferences } from "./preferences.js";
 import { makeBackup, readBackup } from "./backup.js";
 import { backupDueAt, trackingWindow, weekStart } from "./schedule.js";
 import { editConflict, mergeEdits, readEdit, readOrigin, visibleSessions } from "./sessions.js";
 import { makeSettingsFile, readSettingsFile } from "./settings-file.js";
+
+import { breakTypeAt, labelsFor, matchesHost } from "./organize.js";
+import { readDayNotes } from "./day-notes.js";
+import { scopedGoalProgress } from "./scoped-goals.js";
+import { FOCUS_ALARM, changeFocus, focusStatus, sendReminder, tickFocus } from "./focus-timer.js";
+import { desktopState, updateDesktop } from "./desktop-connection.js";
+import { SYNC_ALARM, configureSync, exchangeHistory, recordSync, syncSetup, syncStatus } from "./sync.js";
 
 const HEARTBEAT = "save-session";
 const SCHEDULE_BOUNDARY = "tracking-hours";
@@ -34,6 +41,8 @@ async function initialize() {
     await chrome.alarms.create(HEARTBEAT, { periodInMinutes: 0.5 });
   }
   browserId = id;
+  const sync = await syncSetup();
+  if (sync.auto && !await chrome.alarms.get(SYNC_ALARM)) await chrome.alarms.create(SYNC_ALARM, { periodInMinutes: 15 });
 }
 
 async function foreground(windowId) {
@@ -49,7 +58,7 @@ async function foreground(windowId) {
   const url = new URL(tab.url);
   if (url.protocol !== "http:" && url.protocol !== "https:") return { status: "browser-page" };
   const tabTitle = tab.status === "loading" || tab.pendingUrl ? undefined : tab.title;
-  return { status: "tracking", site: url.hostname.replace(/\.$/, ""), tabTitle };
+  return { status: "tracking", site: url.hostname.replace(/\.$/, ""), path: url.pathname, tabTitle };
 }
 
 async function lastInputTime(observation, checkedAt) {
@@ -81,11 +90,18 @@ function trackingStatus(front, idle, settings, open) {
 }
 
 async function transition(observation, prior, settings) {
-  const { at, front, idle, idleEvent } = observation;
+  const { at, idle, idleEvent, desktopApp } = observation;
+  const front = settings.desktopEnabled && desktopApp && observation.front.status === "unfocused"
+    ? { status: "tracking", site: "", app: desktopApp } : observation.front;
   const { open } = trackingWindow(at, settings.schedule, settings.overrideUntil);
   const status = trackingStatus(front, idleEvent ?? idle, settings, open);
-  const current = { at, site: front.site, status, pauseMinutes: settings.idleMinutes };
-  if (settings.showTabTitles && status === "tracking") current.tabTitle = readTabTitle(front.tabTitle);
+  const current = { at, site: front.site, status, pauseMinutes: settings.idleMinutes, breakTiers: settings.breakTiers };
+  const titlesAllowed = settings.showTabTitles && !settings.titlePrivacy.some(site => matchesHost(front.site, site));
+  if (status === "tracking") {
+    if (titlesAllowed) current.tabTitle = readTabTitle(front.tabTitle);
+    const labels = labelsFor({ ...front, tabTitle: current.tabTitle }, settings.rules);
+    if (Object.keys(labels).length) current.labels = labels;
+  }
   let earlier = [];
   if (settings.schedule && prior?.browserId === browserId && (prior.visit || prior.quiet) && prior.checkedAt <= at) {
     const window = trackingWindow(prior.checkedAt, settings.schedule, settings.overrideUntil);
@@ -105,13 +121,14 @@ async function transition(observation, prior, settings) {
 function withObservation({ windowId, idleEvent } = {}, task) {
   // Capture the window when the event arrives and serialize all writes in event order.
   const at = Date.now();
+  const desktopApp = desktopState().app;
   const observed = Promise.all([foreground(windowId), chrome.idle.queryState(INPUT_IDLE_SECONDS)])
     .then(([front, idle]) => ({ front, idle }), error => ({ error }));
   return enqueue(async () => {
     await initialize();
     const { front, idle, error } = await observed;
     if (error) throw error;
-    return task({ at, front, idle, idleEvent });
+    return task({ at, front, idle, idleEvent, desktopApp });
   });
 }
 
@@ -120,6 +137,8 @@ async function checkpoint(observation) {
   await saveTracking(update);
   previous = update.state;
   await updateIndicators(observation.at);
+  await tickFocus(observation.at);
+  await updateDesktop(preferences.desktopEnabled, refresh);
 }
 
 async function updateIndicators(at) {
@@ -148,7 +167,11 @@ function currentStatus(observation) {
   const window = trackingWindow(at, preferences.schedule, preferences.overrideUntil);
   return {
     status: previous.status,
-    site: previous.quiet?.site ?? observation.front.site,
+    site: previous.quiet?.site ?? previous.visit?.site ?? observation.front.site,
+    app: previous.visit?.app,
+    focus: focusStatus(),
+    desktop: desktopState(),
+    breakType: previous.quiet && breakTypeAt(previous.quiet.tiers, at - previous.quiet.start),
     breakStarted: previous.quiet?.start,
     pauseUntil: previous.quiet?.until,
     observedAt: at,
@@ -159,11 +182,11 @@ function currentStatus(observation) {
 }
 
 async function goalProgress(at, edits, from, to, sessions) {
-  if (!preferences.dailyGoal && !preferences.weeklyGoal) return null;
+  if (!preferences.dailyGoal && !preferences.weeklyGoal && !preferences.scopedGoals.length) return null;
   const today = localDay(at);
-  const monday = preferences.weeklyGoal ? weekStart(today) : today;
+  const monday = preferences.weeklyGoal || preferences.scopedGoals.some(goal => goal.period === "week") ? weekStart(today) : today;
   const rows = from <= monday && to >= today ? sessions
-    : visibleSessions(await sessionsForRange(monday, today), edits, monday, today);
+    : visibleSessions(await sessionsForRange(monday, today), edits ?? await allEdits(), monday, today);
   let daily = 0;
   let weekly = 0;
   for (const row of rows) {
@@ -172,17 +195,18 @@ async function goalProgress(at, edits, from, to, sessions) {
     weekly += elapsed;
     if (row.day === today) daily += elapsed;
   }
-  return { daily, weekly };
+  return { daily, weekly, scoped: scopedGoalProgress(at, rows, preferences) };
 }
 
 function report(from, to) {
   return withObservation(undefined, async observation => {
     await checkpoint(observation);
-    const [raw, edits] = await Promise.all([sessionsForRange(from, to), allEdits()]);
+    const [raw, edits, notes] = await Promise.all([sessionsForRange(from, to), allEdits(), readNotes()]);
     const sessions = visibleSessions(raw, edits, from, to);
     return {
       ...currentStatus(observation),
       sessions,
+      notes: notes.filter(note => note.day >= from && note.day <= to),
       goals: await goalProgress(observation.at, edits, from, to, sessions),
     };
   });
@@ -195,45 +219,118 @@ async function storePreferences(observation, updated, appearance) {
   preferences = updated;
   previous = after.state;
   await updateIndicators(observation.at);
+  await updateDesktop(preferences.desktopEnabled, refresh);
   return currentStatus(observation);
 }
 
-function changeSession(message) {
+async function buildEdit(message, edits, at, idleOnly = false) {
+  const current = edits.find(entry => entry.id === message.id && !entry.deleted);
+  if (message.id && (!current || current.updatedAt !== message.revision)) {
+    throw new Error("This entry changed. Refresh the timeline and try again.");
+  }
+  const updatedAt = Math.max(at, (current?.updatedAt ?? 0) + 1);
+  if (message.type === "remove-entry") {
+    if (!current) throw new Error("This entry was already removed.");
+    return { id: current.id, updatedAt, deleted: true };
+  }
+  let origin = current?.origin;
+  let source = current;
+  if (!current && message.origin) {
+    origin = readOrigin(message.origin);
+    const raw = await sessionsForRange(origin.day, origin.day);
+    const rows = visibleSessions(raw, edits, origin.day, origin.day);
+    source = rows.find(row => row.id === origin.id && row.entryStart === undefined
+      && row.start <= origin.start && row.end >= origin.end);
+    if (!source) throw new Error("This session changed. Refresh the timeline and try again.");
+  }
+  if (idleOnly && (!source || phaseOf(source) === "work")) throw new Error("Select an idle period to review.");
+  const entry = readEdit({
+    ...source, ...message.entry, id: current?.id ?? crypto.randomUUID(), origin, updatedAt,
+    deleted: false, tabTitle: source?.tabTitle,
+  });
+  if (entry.site !== source?.site) delete entry.tabTitle;
+  if (entry.end > at) throw new Error("Choose an end time in the past.");
+  if (editConflict(entry, edits)) throw new Error("This time overlaps another manual entry. Edit that entry or choose a different time.");
+  return entry;
+}
+
+function changeSessions(items, idleOnly = false) {
   return withObservation(undefined, async observation => {
     await checkpoint(observation);
-    const { at } = observation;
     const edits = await allEdits();
-    const current = edits.find(entry => entry.id === message.id && !entry.deleted);
-    if (message.id && (!current || current.updatedAt !== message.revision)) {
-      throw new Error("This entry changed. Close the editor and open it again.");
+    const changes = [];
+    for (const item of items) {
+      const entry = await buildEdit(item, edits, observation.at, idleOnly);
+      const index = edits.findIndex(row => row.id === entry.id);
+      if (index === -1) edits.push(entry);
+      else edits[index] = entry;
+      changes.push(entry);
     }
-    const updatedAt = Math.max(at, (current?.updatedAt ?? 0) + 1);
-    if (message.type === "remove-entry") {
-      if (!current) throw new Error("This entry was already removed.");
-      await saveEdit({ id: current.id, updatedAt, deleted: true });
-      return {};
-    }
-    let origin = current?.origin;
-    let source = current;
-    if (!current && message.origin) {
-      origin = readOrigin(message.origin);
-      const raw = await sessionsForRange(origin.day, origin.day);
-      const rows = visibleSessions(raw, edits, origin.day, origin.day);
-      source = rows.find(row => row.id === origin.id && row.entryStart === undefined
-        && row.start <= origin.start && row.end >= origin.end);
-      if (!source) {
-        throw new Error("This session changed. Close the editor and open it again.");
-      }
-    }
-    const entry = readEdit({
-      ...message.entry, id: current?.id ?? crypto.randomUUID(), origin, updatedAt, deleted: false, tabTitle: source?.tabTitle,
-    });
-    if (entry.site !== source?.site) delete entry.tabTitle;
-    if (entry.end > at) throw new Error("Choose an end time in the past.");
-    if (editConflict(entry, edits)) throw new Error("This time overlaps another manual entry. Edit that entry or choose a different time.");
-    await saveEdit(entry);
-    return {};
+    await saveEdits(changes);
+    return { count: changes.length };
   });
+}
+
+async function mergeBackup(backup, syncDevice) {
+  const liveIds = new Set([previous?.visit?.id, previous?.quiet?.id, ...(previous?.recentVisits ?? []).map(visit => visit.id)]);
+  const edits = mergeEdits(await allEdits(), backup.edits);
+  const categories = readCategoryRules([...backup.categories, ...preferences.categories]);
+  const notes = readDayNotes([...(await readNotes()), ...backup.notes]);
+  const updated = { ...preferences, categories };
+  const result = await mergeHistory(backup.sessions, liveIds, edits.changes, updated, notes, syncDevice);
+  preferences = updated;
+  return { ...result, entries: edits.changes.length, skipped: edits.skipped };
+}
+
+let syncing;
+let syncAbort;
+function runSync(automatic = false) {
+  if (syncing) return syncing;
+  syncAbort = new AbortController();
+  const signal = syncAbort.signal;
+  syncing = (async () => {
+    const setup = await syncSetup();
+    if (!setup.endpoint || (automatic && !setup.auto)) {
+      if (automatic) return {};
+      throw new Error("Set up a sync server first.");
+    }
+    try {
+      const local = await withObservation(undefined, async observation => {
+        await checkpoint(observation);
+        const [sessions, edits, notes] = await Promise.all([allSessions(), allEdits(), readNotes()]);
+        return { sessions, edits, notes, categories: preferences.categories };
+      });
+      const result = await exchangeHistory(setup, local, (backup, device) => enqueue(async () => {
+        const current = await syncSetup();
+        if (current.endpoint !== setup.endpoint || current.device !== setup.device ||
+            current.token !== setup.token) throw new Error("Sync settings changed.");
+        return mergeBackup(backup, device);
+      }), signal);
+      await enqueue(() => recordSync(setup, result));
+      const { added, extended, conflicts } = result;
+      return { added, extended, conflicts, sync: await syncStatus() };
+    } catch (error) {
+      if (!signal.aborted) await enqueue(() => recordSync(setup, null, error.message));
+      throw error;
+    }
+  })().finally(() => { syncing = syncAbort = undefined; });
+  return syncing;
+}
+
+async function checkGoalReminders(at) {
+  if (!preferences.scopedGoals.some(goal => goal.remind)) return;
+  if (!await chrome.permissions.contains({ permissions: ["notifications"] })) return;
+  const goals = await goalProgress(at);
+  const today = localDay(at);
+  const monday = weekStart(today);
+  const stored = (await chrome.storage.local.get("goalReminders")).goalReminders ?? [];
+  const sent = new Set(stored.filter(key => key.startsWith(today + "/") || key.startsWith(monday + "/")));
+  for (const goal of goals.scoped) {
+    if (!goal.remind || !goal.reached || sent.has(goal.key)) continue;
+    if (await sendReminder(crypto.randomUUID(), goal.limit ? "Time limit reached" : "Time goal reached",
+      `${goal.name} reached ${goal.minutes} minutes of active time.`)) sent.add(goal.key);
+  }
+  await chrome.storage.local.set({ goalReminders: [...sent] });
 }
 
 function handleMessage(message) {
@@ -267,12 +364,38 @@ function handleMessage(message) {
       });
     case "save-entry":
     case "remove-entry":
-      return changeSession(message);
+      return changeSessions([message]);
+    case "review-idle": {
+      const { entries } = message;
+      if (!Array.isArray(entries) || entries.length < 1 || entries.length > 100) throw new Error("Select 1 to 100 idle periods.");
+      return changeSessions(entries.map(item => ({ ...item, type: "save-entry" })), true);
+    }
+    case "day-note":
+      return enqueue(async () => {
+        if (!isDay(message.day) || typeof message.text !== "string") throw new Error("Choose a valid date and note.");
+        const notes = await readNotes();
+        const existing = notes.find(note => note.day === message.day);
+        if ((existing?.updatedAt ?? 0) !== message.revision) throw new Error("This note changed. Reopen it before saving.");
+        const updatedAt = Math.max(Date.now(), (existing?.updatedAt ?? 0) + 1);
+        await saveNotes(readDayNotes([...notes, { day: message.day, text: message.text, updatedAt }]));
+        return {};
+      });
+    case "focus":
+      return enqueue(async () => ({ focus: await changeFocus(message.action ?? {}) }));
+    case "sync-status":
+      return syncStatus().then(sync => ({ sync }));
+    case "sync-settings":
+      return enqueue(async () => {
+        syncAbort?.abort(new Error("Sync settings changed."));
+        return { sync: await configureSync(message.settings ?? {}) };
+      });
+    case "sync-now":
+      return runSync();
     case "backup":
       return withObservation(undefined, async observation => {
         await checkpoint(observation);
-        const [sessions, edits] = await Promise.all([allSessions(), allEdits()]);
-        return { backup: makeBackup(sessions, edits, preferences.categories) };
+        const [sessions, edits, notes] = await Promise.all([allSessions(), allEdits(), readNotes()]);
+        return { backup: makeBackup(sessions, edits, preferences.categories, notes) };
       });
     case "backup-started":
       return withObservation(undefined, async observation => {
@@ -290,13 +413,7 @@ function handleMessage(message) {
       const backup = readBackup(message.backup);
       return withObservation(undefined, async observation => {
         await checkpoint(observation);
-        const liveIds = new Set([previous.visit?.id, previous.quiet?.id]);
-        const edits = mergeEdits(await allEdits(), backup.edits);
-        const categories = readCategoryRules([...backup.categories, ...preferences.categories]);
-        const updated = { ...preferences, categories };
-        const result = await mergeHistory(backup.sessions, liveIds, edits.changes, updated);
-        preferences = updated;
-        return { ...result, entries: edits.changes.length, skipped: edits.skipped };
+        return mergeBackup(backup);
       });
     }
     default:
@@ -310,7 +427,7 @@ chrome.tabs.onActivated.addListener(() => refresh());
 chrome.tabs.onUpdated.addListener((_id, change, tab) => {
   if (!tab.active) return;
   if (change.url) refresh();
-  else if ((!browserId || preferences.showTabTitles) && (change.title !== undefined || change.status === "complete")) {
+  else if (change.title !== undefined || change.status === "complete") {
     withObservation(undefined, observation => {
       if (preferences.showTabTitles) return checkpoint(observation);
     });
@@ -319,8 +436,17 @@ chrome.tabs.onUpdated.addListener((_id, change, tab) => {
 chrome.tabs.onRemoved.addListener(() => refresh());
 chrome.tabs.onReplaced.addListener(() => refresh());
 chrome.alarms.onAlarm.addListener(alarm => {
-  if (alarm.name === HEARTBEAT || alarm.name === SCHEDULE_BOUNDARY) refresh();
+  if (alarm.name === HEARTBEAT) {
+    withObservation(undefined, async observation => {
+      await checkpoint(observation);
+      await checkGoalReminders(observation.at);
+    });
+  }
+  if (alarm.name === SCHEDULE_BOUNDARY) refresh();
+  if (alarm.name === FOCUS_ALARM) enqueue(() => tickFocus());
+  if (alarm.name === SYNC_ALARM) runSync(true).catch(error => console.error("History sync:", error.message));
 });
+chrome.permissions.onRemoved.addListener(() => refresh());
 chrome.runtime.onStartup.addListener(() => refresh());
 chrome.runtime.onInstalled.addListener(() => refresh());
 chrome.runtime.onMessage.addListener((message, sender, respond) => {

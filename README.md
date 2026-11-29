@@ -9,7 +9,7 @@ Since this isn't on the Chrome Web Store **YET**, you can load it manually in ab
 
 To update an existing installation, copy the **contents** of the new `extension` folder into the same folder your browser already loads, then click **Reload** on the existing extension card. This keeps your existing history.
 
-For more details, see the [Work & Away guide](extension/README.md).
+For more details, see the [Work & Away guide](extension/README.md) and the optional [Linux desktop tracking and self-hosted sync setup](companion/README.md).
 
 <img width="1883" height="963" alt="image" src="https://github.com/user-attachments/assets/60ddd605-ef1e-4853-8a38-11dc4e05cc17" />
 
@@ -19,7 +19,7 @@ For more details, see the [Work & Away guide](extension/README.md).
 
 * **100% Free & Open Source:** Look at the code all you want, copy it, change it, and use it for your own purposes, I don't mind one single bit.
 
-* **Zero Data Harvesting:** There is zero data-harvesting code or tracking in this extension. Everything is stored and processed directly on your PC, fully offline.
+* **Zero Data Harvesting:** Work & Away stores and processes your history locally by default. History sync is optional and uses only a server you configure.
 
 # Work & Away
 A Chromium extension (Chrome, Vivaldi, Brave, Opera) that automatically tracks your work, break, and away time, and personal browsing habits. Features customizable "soft idle" thresholds for paid short breaks.

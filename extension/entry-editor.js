@@ -61,6 +61,8 @@ export function bindEntryEditor(onChange) {
       label: byId("entry-label").value,
       category: byId("entry-category").value,
       note: byId("entry-note").value,
+      project: byId("entry-project").value,
+      tags: byId("entry-tags").value,
     };
     submit("save-entry", entry);
   });
@@ -77,7 +79,8 @@ export function bindEntryEditor(onChange) {
     initialStart = start.value;
     initialEnd = end.value;
     byId("entry-kind").value = row ? phaseOf(row) : "work";
-    for (const name of ["site", "label", "category", "note"]) byId("entry-" + name).value = row?.[name] ?? "";
+    for (const name of ["site", "label", "category", "note", "project"]) byId("entry-" + name).value = row?.[name] ?? "";
+    byId("entry-tags").value = (row?.tags ?? []).join(", ");
     byId("entry-heading").textContent = row ? "Edit entry" : "Add entry";
     byId("entry-help").textContent = row ? "Adjust the time or add details." : "Log work or a break in your timeline.";
     remove.hidden = row?.entryStart === undefined;

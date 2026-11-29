@@ -6,8 +6,10 @@
   <title>Work &amp; Away</title>
   <link rel="icon" type="image/png" sizes="32x32" href="icons/32.png">
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="customization.css">
   <link rel="stylesheet" href="graphs.css">
   <link rel="stylesheet" href="appearance-presets.css">
+  <link rel="stylesheet" href="workflows.css">
   <script type="module" src="dashboard.js"></script>
 </head>
 <body class="dashboard">
@@ -30,6 +32,7 @@
       <a href="#overview" data-page="overview" aria-current="page"><span class="icon" aria-hidden="true">bar_chart</span>Overview</a>
       <a href="#timeline" data-page="timeline"><span class="icon" aria-hidden="true">history</span>Timeline</a>
       <a href="#graphs" data-page="graphs"><span class="icon" aria-hidden="true">monitoring</span>Graphs</a>
+      <a href="#calendar" data-page="calendar"><span class="icon" aria-hidden="true">calendar_today</span>Calendar</a>
       <a href="#appearance" data-page="appearance">
         <svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">
           <path d="M21 11.5A8.9 8.9 0 0 0 12 3a9 9 0 0 0 0 18h1.3a1.6 1.6 0 0 0 1.5-2.1l-.3-.8a1.6 1.6 0 0 1 1.5-2.1h1.8c2 0 3.2-1.8 3.2-4.5Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
@@ -57,6 +60,8 @@
         <button class="button secondary" type="button" id="toggle" disabled>
           <span class="icon" aria-hidden="true">pause</span><span id="toggle-label">Pause tracking</span>
         </button>
+        <button class="button secondary" type="button" id="open-day-note">Day note</button>
+        <button class="button secondary" type="button" id="open-timesheet" disabled>Print timesheet</button>
         <button class="button primary" type="button" id="export" disabled>
           <span class="icon" aria-hidden="true">download</span>Export CSV
         </button>
@@ -64,6 +69,8 @@
       <nav class="settings-nav" id="settings-nav" aria-label="Jump to a setting" hidden>
         <button class="button secondary small" type="button" data-settings-section="tracking-settings">Tracking</button>
         <button class="button secondary small" type="button" data-settings-section="reporting-settings">Reporting</button>
+        <button class="button secondary small" type="button" data-settings-section="workflows-settings">Rules and goals</button>
+        <button class="button secondary small" type="button" data-settings-section="connections-settings">Connections</button>
         <button class="button secondary small" type="button" data-settings-section="history-settings">History</button>
         <button class="button secondary small" type="button" data-settings-section="about-settings">About</button>
       </nav>
@@ -73,6 +80,7 @@
         <button class="button secondary small" type="button" data-settings-section="dashboard-background-settings">Background</button>
         <button class="button secondary small" type="button" data-settings-section="dashboard-panel-settings">Panels</button>
         <button class="button secondary small" type="button" data-settings-section="sidebar-appearance-settings">Sidebar</button>
+        <button class="button secondary small" type="button" data-settings-section="appearance-layout-settings">Layout and charts</button>
         <button class="button secondary small" type="button" data-settings-section="popup-settings">Toolbar popup</button>
       </nav>
     </header>
@@ -105,32 +113,29 @@
       </button>
     </div>
 
-    <section id="overview-panel">
-      <div class="totals">
-        <section class="metric metric-work" aria-labelledby="work-label">
+    <p class="notice daily-note" id="range-note" hidden></p>
+    <section id="overview-panel" class="overview-widgets">
+        <section class="metric metric-work" data-widget="active" aria-labelledby="work-label">
           <div class="metric-heading"><span class="metric-icon icon" aria-hidden="true">timelapse</span><h2 id="work-label">Active</h2></div>
           <strong class="metric-number" id="work-total">—</strong>
           <p id="work-detail">Time on websites</p>
         </section>
-        <section class="metric metric-short" aria-labelledby="short-label">
+        <section class="metric metric-short" data-widget="short-idle" aria-labelledby="short-label">
           <div class="metric-heading"><span class="metric-icon icon" aria-hidden="true">pause</span><h2 id="short-label">Short Idle</h2></div>
           <strong class="metric-number" id="pause-total">—</strong>
           <p>Short breaks or brief work outside the browser</p>
         </section>
-        <section class="metric metric-long" aria-labelledby="long-label">
+        <section class="metric metric-long" data-widget="long-idle" aria-labelledby="long-label">
           <div class="metric-heading"><span class="metric-icon icon" aria-hidden="true">schedule</span><h2 id="long-label">Long Idle</h2></div>
           <strong class="metric-number" id="idle-total">—</strong>
           <p>Breaks at or above your idle cutoff</p>
         </section>
-        <section class="metric" aria-labelledby="total-label">
+        <section class="metric" data-widget="total" aria-labelledby="total-label">
           <div class="metric-heading"><span class="metric-icon icon" aria-hidden="true">add</span><h2 id="total-label">Total</h2></div>
           <strong class="metric-number" id="combined-total">—</strong>
           <p>Active + Short Idle</p>
         </section>
-      </div>
-
-      <div class="overview-grid">
-        <section class="card activity-card" id="overview-activity" aria-labelledby="activity-title">
+        <section class="card activity-card" data-widget="activity" id="overview-activity" aria-labelledby="activity-title">
           <header class="card-header">
             <div><h2 id="activity-title">Activity</h2><p id="activity-scale">By hour</p></div>
           </header>
@@ -144,7 +149,7 @@
           </div>
         </section>
 
-        <section class="card domains-card" aria-labelledby="domains-title">
+        <section class="card domains-card" data-widget="websites" aria-labelledby="domains-title">
           <header class="card-header">
             <div><h2 id="domains-title">Top websites</h2><p id="domains-count"></p></div>
             <button class="icon-button subtle" type="button" id="all-sites" title="Show timeline" aria-label="Show timeline">
@@ -154,24 +159,47 @@
           <ul class="domains-list" id="domains"></ul>
           <p class="empty" id="domains-empty" hidden>Visit a website to start building your history.</p>
         </section>
-      </div>
-
-      <div class="overview-grid insight-grid" id="overview-insights" hidden>
-        <section class="card" id="categories-card" aria-labelledby="categories-title" hidden>
+        <section class="card" data-widget="categories" id="categories-card" aria-labelledby="categories-title" hidden>
           <header class="card-header">
             <div><h2 id="categories-title">Work by category</h2><p>Active work in this date range</p></div>
           </header>
           <ul class="domains-list" id="category-totals"></ul>
         </section>
-        <section class="card" id="goals-card" aria-labelledby="goals-title" hidden>
+        <section class="card" data-widget="goals" id="goals-card" aria-labelledby="goals-title" hidden>
           <header class="card-header">
             <div><h2 id="goals-title">Work goals</h2><p>Active work against your targets</p></div>
           </header>
           <ul class="goal-list" id="goal-progress"></ul>
         </section>
-      </div>
 
-      <section class="card recent-card" aria-labelledby="recent-title">
+      <section class="card settings-card focus-card" id="focus-card" data-widget="focus" aria-labelledby="focus-heading">
+        <header class="card-header"><div><h2 id="focus-heading">Focus timer</h2><p id="focus-status">Ready to focus</p></div><strong id="focus-clock" class="focus-clock" aria-label="Time remaining">25:00</strong></header>
+        <form id="focus-form">
+          <div class="form-fields">
+            <label>Focus minutes<input id="focus-work" type="number" min="1" max="180" value="25" required></label>
+            <label>Break minutes<input id="focus-rest" type="number" min="1" max="180" value="5" required></label>
+          </div>
+          <div class="input-actions focus-options">
+            <label class="check-label"><input type="checkbox" id="focus-auto">Start break automatically</label>
+            <label class="check-label"><input type="checkbox" id="focus-remind">Notify at the end</label>
+          </div>
+          <div class="input-actions">
+            <button type="submit" class="button primary" id="focus-start">Start focus</button>
+            <button type="button" class="button secondary" id="focus-break" hidden>Start break</button>
+            <button type="button" class="button secondary" id="focus-stop" hidden>Stop</button>
+            <span id="focus-feedback" class="save-feedback" role="status"></span>
+          </div>
+        </form>
+      </section>
+      <section class="card settings-card" data-widget="mix" data-widget-hidden aria-labelledby="overview-mix-heading">
+        <header class="card-header"><h2 id="overview-mix-heading">Activity mix</h2></header>
+        <div id="overview-mix"></div>
+      </section>
+      <section class="card settings-card" data-widget="trend" data-widget-hidden aria-labelledby="overview-trend-heading">
+        <header class="card-header"><h2 id="overview-trend-heading">Active time trend</h2></header>
+        <div id="overview-trend"></div>
+      </section>
+      <section class="card recent-card" data-widget="recent" aria-labelledby="recent-title">
         <header class="card-header">
           <h2 id="recent-title">Recent sessions</h2>
           <a href="#timeline" class="text-link" id="view-timeline">Open timeline <span class="icon" aria-hidden="true">arrow_forward</span></a>
@@ -186,7 +214,7 @@
       </section>
     </section>
 
-    <section class="card timeline-card" id="timeline-panel" hidden aria-label="Session timeline">
+    <section class="card timeline-card" id="timeline-panel" data-style-panel="timeline" hidden aria-label="Session timeline">
       <header class="card-header timeline-header">
         <label class="search-field">
           <span class="icon" aria-hidden="true">search</span>
@@ -202,8 +230,13 @@
           </select>
           <label class="sr-only" for="category-filter">Category</label>
           <select id="category-filter"><option value="">All categories</option></select>
+          <label class="sr-only" for="project-filter">Project</label>
+          <select id="project-filter"><option value="">All projects</option></select>
+          <label class="sr-only" for="tag-filter">Tag</label>
+          <select id="tag-filter"><option value="">All tags</option></select>
           <label class="sr-only" for="sort">Sort sessions</label>
           <select id="sort" autocomplete="off"><option value="newest" selected>Newest first</option><option value="oldest">Oldest first</option></select>
+          <button class="button secondary" id="review-idle" type="button" disabled>Review idle</button>
           <button class="button primary" id="add-entry" type="button" disabled>
             <span class="icon" aria-hidden="true">add</span>Add entry
           </button>
@@ -233,10 +266,44 @@
       </footer>
     </section>
 
+    <section id="calendar-panel" hidden aria-label="Activity calendar">
+      <section class="card settings-card" data-style-panel="calendar">
+        <header class="card-header calendar-header">
+          <div class="input-actions">
+            <button type="button" class="icon-button secondary" id="calendar-previous" aria-label="Previous period"><span class="icon" aria-hidden="true">chevron_left</span></button>
+            <h2 id="calendar-title"></h2>
+            <button type="button" class="icon-button secondary" id="calendar-next" aria-label="Next period"><span class="icon" aria-hidden="true">chevron_right</span></button>
+          </div>
+          <div class="input-actions">
+            <button type="button" class="button secondary small" id="calendar-today">Today</button>
+            <div class="segmented" role="group" aria-label="Calendar view">
+              <button type="button" data-calendar-mode="week" aria-pressed="true">Week</button>
+              <button type="button" data-calendar-mode="year" aria-pressed="false">Year</button>
+            </div>
+          </div>
+        </header>
+        <p id="calendar-feedback" class="field-help" role="status"></p>
+        <div class="table-scroll"><div id="calendar-content"></div></div>
+      </section>
+    </section>
+
     <section id="graphs-panel" hidden aria-label="Activity graphs">
+      <div class="overview-grid additional-reports">
+        <section class="card settings-card" data-style-panel="comparison" aria-labelledby="compare-heading">
+          <header class="card-header"><div><h2 id="compare-heading">Period comparison</h2><p id="compare-range"></p></div></header>
+          <div id="compare-content" aria-live="polite"></div>
+        </section>
+        <section class="card settings-card" data-style-panel="projects" aria-labelledby="group-summary-heading">
+          <header class="card-header"><h2 id="group-summary-heading">Projects and tags</h2><div class="segmented" role="group" aria-label="Group report">
+            <button type="button" data-group-report="project" aria-pressed="true">Projects</button>
+            <button type="button" data-group-report="tag" aria-pressed="false">Tags</button>
+          </div></header>
+          <ul id="group-summary" class="goal-list"></ul>
+        </section>
+      </div>
       <p class="card graph-status" id="graphs-status" role="status">Loading graphs…</p>
       <div class="graphs-grid" id="graphs-content" hidden>
-        <section class="card graph-card" id="trend-card" aria-labelledby="trend-heading">
+        <section class="card graph-card" id="trend-card" data-style-panel="graph-trend" aria-labelledby="trend-heading">
           <header class="card-header">
             <div><h2 id="trend-heading">Activity over time</h2><p id="graph-scale"></p></div>
             <div class="segmented graph-switch" id="graph-trend-modes" role="group" aria-label="Trend chart type">
@@ -255,12 +322,12 @@
           </div>
         </section>
 
-        <section class="card graph-card" id="mix-card" aria-labelledby="mix-heading">
+        <section class="card graph-card" id="mix-card" data-style-panel="graph-mix" aria-labelledby="mix-heading">
           <header class="card-header"><h2 id="mix-heading">Activity breakdown</h2></header>
           <div class="graph-body" id="graph-mix"></div>
         </section>
 
-        <section class="card graph-card graph-wide" id="session-map-card" aria-labelledby="session-map-heading">
+        <section class="card graph-card graph-wide" id="session-map-card" data-style-panel="graph-map" aria-labelledby="session-map-heading">
           <header class="card-header">
             <div><h2 id="session-map-heading">Session map</h2><p>Recorded time blocks during the day</p></div>
             <div class="graph-field" id="graph-day-field">
@@ -270,17 +337,17 @@
           <div class="graph-body" id="graph-sessions"></div>
         </section>
 
-        <section class="card graph-card" id="heatmap-card" aria-labelledby="heatmap-heading">
+        <section class="card graph-card" id="heatmap-card" data-style-panel="graph-heatmap" aria-labelledby="heatmap-heading">
           <header class="card-header"><div><h2 id="heatmap-heading">When you’re active</h2><p>Active time by weekday and local hour</p></div></header>
           <div class="graph-body" id="graph-heatmap"></div>
         </section>
 
-        <section class="card graph-card" id="lengths-card" aria-labelledby="lengths-heading">
+        <section class="card graph-card" id="lengths-card" data-style-panel="graph-lengths" aria-labelledby="lengths-heading">
           <header class="card-header"><div><h2 id="lengths-heading">Session lengths</h2><p>Active entries by duration</p></div></header>
           <div class="graph-body" id="graph-lengths"></div>
         </section>
 
-        <section class="card graph-card" id="rankings-card" aria-labelledby="rankings-heading">
+        <section class="card graph-card" id="rankings-card" data-style-panel="graph-rankings" aria-labelledby="rankings-heading">
           <header class="card-header">
             <div><h2 id="rankings-heading">Top activity</h2><p id="graph-rank-description">Ranked by active time</p></div>
             <div class="segmented graph-switch" id="graph-rank-modes" role="group" aria-label="Group active time by">
@@ -292,7 +359,7 @@
           <div id="graph-rankings"></div>
         </section>
 
-        <section class="card graph-card" id="categories-graph-card" aria-labelledby="categories-graph-heading">
+        <section class="card graph-card" id="categories-graph-card" data-style-panel="graph-breakdown" aria-labelledby="categories-graph-heading">
           <header class="card-header">
             <div><h2 id="categories-graph-heading">Active time breakdown</h2><p id="graph-breakdown-description">Categories inside · Websites outside</p></div>
             <div class="segmented graph-switch" id="graph-breakdown-modes" role="group" aria-label="Group the ring chart by">
@@ -333,6 +400,10 @@
             </div>
             <button class="button secondary small" id="preset-rename" type="button">Rename</button>
             <button class="button secondary small" id="preset-delete" type="button">Delete</button>
+            <button class="button secondary small" id="export-preset" type="button">Export preset</button>
+            <button class="button secondary small" id="import-preset" type="button">Import preset</button>
+            <input type="file" id="preset-file" accept=".json,application/json" hidden>
+            <span id="preset-transfer-feedback" class="save-feedback" role="status"></span>
           </div>
           <div class="settings-row">
             <div><label for="preset-switch-mode">Switch presets</label><p class="field-help" id="preset-switch-help"></p></div>
@@ -373,6 +444,13 @@
           <output for="corner-radius" id="corner-radius-value">17 px</output>
           <input type="range" min="0" max="48" value="17" id="corner-radius" disabled>
         </div>
+        <fieldset class="appearance-fields" data-appearance-controls disabled aria-label="Dashboard typography">
+        <div class="form-fields customization-row">
+          <label>Font<select id="custom-typeface"><option value="geist">Geist</option><option value="serif">DejaVu Serif</option><option value="mono">DejaVu Mono</option></select></label>
+          <label>Text size (%)<input id="custom-text-size" type="number" min="80" max="140" value="100"></label>
+          <label>Spacing<select id="custom-density"><option value="compact">Compact</option><option value="comfortable">Comfortable</option><option value="spacious">Spacious</option></select></label>
+        </div>
+        </fieldset>
         <fieldset class="appearance-fields" id="color-controls" data-appearance-controls aria-labelledby="accent-options" disabled>
           <div class="appearance-heading">
             <h3 id="accent-options">Accent presets</h3>
@@ -419,6 +497,7 @@
             <select id="background-mode" aria-controls="solid-background-settings wallpaper-controls">
               <option value="solid">Solid color</option>
               <option value="image">Image</option>
+              <option value="slideshow">Slideshow</option>
             </select>
           </div>
           <div id="solid-background-settings">
@@ -457,6 +536,26 @@
               </div>
             </div>
           </div>
+          <div id="slideshow-controls" class="editable-rows" hidden>
+            <div class="input-actions">
+              <button class="button secondary small" type="button" id="add-slides">Add slideshow photos</button>
+              <input type="file" id="slides-files" accept="image/*" multiple hidden>
+              <span id="slideshow-feedback" class="save-feedback" role="status"></span>
+            </div>
+            <ol class="settings-list" id="slides-list"></ol>
+            <div class="form-fields">
+              <label>Seconds per photo<input id="custom-slide-seconds" type="number" min="5" max="3600" value="60"></label>
+              <label>Fade (ms)<input id="custom-fade" type="number" min="0" max="5000" step="50" value="800"></label>
+            </div>
+          </div>
+          <div id="palette-from-image" class="editable-rows" hidden>
+            <button class="button secondary small" type="button" id="suggest-image-colors">Suggest colors from image</button>
+            <div class="surface-color-row" id="image-color-options" hidden>
+              <div id="image-color-swatches" class="image-swatches"></div>
+              <button class="button secondary small" type="button" id="apply-image-colors">Apply suggested colors</button>
+            </div>
+            <span id="palette-image-feedback" class="save-feedback" role="status"></span>
+          </div>
           <div id="background-glass-controls"></div>
         </fieldset>
       </section>
@@ -487,6 +586,14 @@
               <span>Outline color <output for="panel-outline-color" id="panel-outline-color-value">Accent 1</output></span>
             </label>
             <button class="button secondary small" id="reset-panel-outline-color" type="button">Use Accent 1</button>
+          </div>
+          <div id="glow-controls" class="editable-rows">
+            <div class="form-fields">
+              <label>Outline width (px)<input id="custom-outline-width" type="range" min="1" max="6" value="1"><output id="custom-outline-width-value"></output></label>
+              <label class="glow-only">Glow strength (%)<input id="custom-glow-strength" type="range" min="0" max="100" value="86"><output id="custom-glow-strength-value"></output></label>
+              <label class="glow-only">Glow spread (px)<input id="custom-glow-spread" type="range" min="0" max="40" value="16"><output id="custom-glow-spread-value"></output></label>
+            </div>
+            <label class="appearance-toggle glow-only"><input id="custom-glow-pulse" type="checkbox">Gently pulse the glow</label>
           </div>
           <div class="panel-sliders">
             <div class="range-control">
@@ -547,6 +654,40 @@
             </div>
             <p class="field-help" id="glass-transparency-help">100% hides the finish. Panel transparency controls how much wallpaper shows behind the cards.</p>
           </div>
+        </fieldset>
+      </section>
+
+      <section class="card settings-card" id="appearance-layout-settings">
+        <header class="card-header"><h2>Layout and charts</h2></header>
+        <fieldset class="appearance-fields editable-rows" data-appearance-controls aria-label="Dashboard layout and charts" disabled>
+          <h3>Overview widgets</h3>
+          <p class="field-help">Choose which cards appear on Overview and move them into the order you want.</p>
+          <ol id="custom-widgets" class="settings-list"></ol>
+          <h3>Individual panel style</h3>
+          <div class="form-fields">
+            <label>Panel<select id="custom-panel"></select></label>
+            <label>Panel color<input id="custom-panel-color" type="color" value="#ffffff"></label>
+            <label>Panel transparency (%)<input id="custom-panel-transparency" type="range" min="0" max="100"><output id="custom-panel-transparency-value"></output></label>
+          </div>
+          <div class="input-actions"><button class="button secondary small" type="button" id="reset-panel-style">Use preset panel style</button></div>
+          <h3>Graph style</h3>
+          <div class="form-fields">
+            <label>Line width (px)<input id="custom-chart-stroke" type="range" min="1" max="8" value="3"><output id="custom-chart-stroke-value"></output></label>
+            <label>Bars<select id="custom-chart-bars"><option value="rounded">Rounded</option><option value="square">Square</option></select></label>
+            <label>Legend<select id="custom-chart-legend"><option value="auto">Automatic</option><option value="below">Below chart</option><option value="side">Beside chart</option></select></label>
+          </div>
+          <label class="appearance-toggle"><input id="custom-chart-gridlines" type="checkbox" checked>Show gridlines</label>
+          <h3>Website icons</h3>
+          <div class="form-fields">
+            <label>Website<input id="custom-icon-site" placeholder="example.com"></label>
+            <label>Emoji<input id="custom-icon-emoji" placeholder="🌿" maxlength="24"></label>
+            <label>Image<input id="custom-icon-file" type="file" accept="image/*"></label>
+          </div>
+          <div class="input-actions">
+            <button type="button" class="button secondary small" id="add-site-icon">Add or replace icon</button>
+            <span id="icon-feedback" class="save-feedback" role="status"></span>
+          </div>
+          <ul id="custom-icons" class="settings-list"></ul>
         </fieldset>
       </section>
 
@@ -637,6 +778,11 @@
           </label>
           <p class="field-help" id="popup-sync-help">Follow the dashboard’s background, colors, and panels. Turn off sync to customize the popup.</p>
           <div id="popup-controls" class="popup-controls" hidden>
+<div class="form-fields customization-row">
+          <label>Font<select id="popup-custom-typeface"><option value="geist">Geist</option><option value="serif">DejaVu Serif</option><option value="mono">DejaVu Mono</option></select></label>
+          <label>Text size (%)<input id="popup-custom-text-size" type="number" min="80" max="140" value="100"></label>
+          <label>Spacing<select id="popup-custom-density"><option value="compact">Compact</option><option value="comfortable">Comfortable</option><option value="spacious">Spacious</option></select></label>
+        </div>
             <details class="popup-options" open>
               <summary>Background</summary>
               <div class="popup-option-fields">
@@ -644,6 +790,7 @@
                   <label for="popup-background-mode">Popup background</label>
                   <select id="popup-background-mode" aria-controls="popup-solid-background-settings popup-wallpaper-controls">
                     <option value="solid">Solid color</option><option value="image">Image</option>
+              <option value="slideshow">Slideshow</option>
                   </select>
                 </div>
                 <div id="popup-solid-background-settings">
@@ -683,7 +830,27 @@
                     <p id="popup-wallpaper-error" class="appearance-notice" role="status" hidden></p>
                   </div>
                 </div>
-                <div id="popup-background-glass-controls"></div>
+                <div id="popup-slideshow-controls" class="editable-rows" hidden>
+            <div class="input-actions">
+              <button class="button secondary small" type="button" id="popup-add-slides">Add slideshow photos</button>
+              <input type="file" id="popup-slides-files" accept="image/*" multiple hidden>
+              <span id="popup-slideshow-feedback" class="save-feedback" role="status"></span>
+            </div>
+            <ol class="settings-list" id="popup-slides-list"></ol>
+            <div class="form-fields">
+              <label>Seconds per photo<input id="popup-custom-slide-seconds" type="number" min="5" max="3600" value="60"></label>
+              <label>Fade (ms)<input id="popup-custom-fade" type="number" min="0" max="5000" step="50" value="800"></label>
+            </div>
+          </div>
+          <div id="popup-palette-from-image" class="editable-rows" hidden>
+            <button class="button secondary small" type="button" id="popup-suggest-image-colors">Suggest colors from image</button>
+            <div class="surface-color-row" id="popup-image-color-options" hidden>
+              <div id="popup-image-color-swatches" class="image-swatches"></div>
+              <button class="button secondary small" type="button" id="popup-apply-image-colors">Apply suggested colors</button>
+            </div>
+            <span id="popup-palette-image-feedback" class="save-feedback" role="status"></span>
+          </div>
+          <div id="popup-background-glass-controls"></div>
               </div>
             </details>
             <details class="popup-options">
@@ -744,7 +911,15 @@
                   </label>
                   <button class="button secondary small" id="reset-popup-panel-outline-color" type="button">Use Accent 1</button>
                 </div>
-                <div class="panel-sliders">
+                <div id="popup-glow-controls" class="editable-rows">
+            <div class="form-fields">
+              <label>Outline width (px)<input id="popup-custom-outline-width" type="range" min="1" max="6" value="1"><output id="popup-custom-outline-width-value"></output></label>
+              <label class="glow-only">Glow strength (%)<input id="popup-custom-glow-strength" type="range" min="0" max="100" value="86"><output id="popup-custom-glow-strength-value"></output></label>
+              <label class="glow-only">Glow spread (px)<input id="popup-custom-glow-spread" type="range" min="0" max="40" value="16"><output id="popup-custom-glow-spread-value"></output></label>
+            </div>
+            <label class="appearance-toggle glow-only"><input id="popup-custom-glow-pulse" type="checkbox">Gently pulse the glow</label>
+          </div>
+          <div class="panel-sliders">
                   <div class="range-control">
                     <label for="popup-panel-transparency">Panel transparency</label>
                     <output for="popup-panel-transparency" id="popup-panel-transparency-value">0%</output>
@@ -840,27 +1015,33 @@
             <label class="check-label"><input id="schedule-enabled" type="checkbox">Limit tracking hours</label>
           </div>
           <fieldset id="schedule-fields" class="schedule-fields" hidden disabled>
-            <fieldset class="weekday-fieldset">
-              <legend>Start days</legend>
-              <div class="weekday-picks">
-                <label><input type="checkbox" value="1" checked><span>Mon</span></label>
-                <label><input type="checkbox" value="2" checked><span>Tue</span></label>
-                <label><input type="checkbox" value="3" checked><span>Wed</span></label>
-                <label><input type="checkbox" value="4" checked><span>Thu</span></label>
-                <label><input type="checkbox" value="5" checked><span>Fri</span></label>
-                <label><input type="checkbox" value="6"><span>Sat</span></label>
-                <label><input type="checkbox" value="0"><span>Sun</span></label>
-              </div>
-            </fieldset>
-            <div class="form-fields">
-              <label>Start<input id="schedule-start" type="time" value="09:00" required></label>
-              <label>End<input id="schedule-end" type="time" value="17:00" required></label>
-            </div>
+            <legend class="sr-only">Weekly tracking windows</legend>
+            <div id="schedule-windows" class="editable-rows"></div>
+            <button class="button secondary small" type="button" id="add-schedule-window">Add time window</button>
           </fieldset>
           <div class="input-actions">
             <button class="button secondary" type="submit">Save schedule</button>
             <span class="save-feedback" id="schedule-feedback" role="status"></span>
           </div>
+        </form>
+        <form class="settings-block" id="break-tier-form">
+          <div><h3>Named breaks</h3><p>The longest matching minimum labels each break. The idle cutoff still determines the Short Idle and Long Idle totals.</p></div>
+          <div class="form-fields">
+            <label>Break name<input id="break-tier-name" maxlength="64" placeholder="Lunch" required></label>
+            <label>Minimum minutes<input id="break-tier-minutes" type="number" min="0" max="1440" required></label>
+          </div>
+          <div class="input-actions"><button type="submit" class="button secondary">Save break type</button><span class="save-feedback" id="break-tier-feedback" role="status"></span></div>
+          <ul class="settings-list" id="break-tiers"></ul>
+        </form>
+        <form class="settings-block" id="title-privacy-form">
+          <div><h3>Website title privacy</h3><p>Keep tracking these websites and their subdomains without saving tab titles for new sessions.</p></div>
+          <div class="input-actions">
+            <label class="sr-only" for="title-privacy-host">Website</label>
+            <input id="title-privacy-host" placeholder="example.com" required>
+            <button type="submit" class="button secondary">Add website</button>
+            <span class="save-feedback" id="title-privacy-feedback" role="status"></span>
+          </div>
+          <ul class="settings-list" id="title-privacy-list"></ul>
         </form>
       </section>
 
@@ -892,6 +1073,72 @@
             <span class="save-feedback" id="category-feedback" role="status"></span>
           </div>
           <ul class="category-rules" id="category-rules"></ul>
+        </form>
+      </section>
+
+      <section class="card settings-card" id="workflows-settings">
+        <header class="card-header"><h2>Rules and goals</h2></header>
+        <form class="settings-block" id="rules-form">
+          <div><h3>Automatic labeling</h3><p>Enter at least one condition and one result. The first matching rule with a category or project wins. Tags from matching rules are combined.</p></div>
+          <div class="form-fields">
+            <label>Website<input id="rule-host" placeholder="example.com"></label>
+            <label>URL path contains<input id="rule-path" maxlength="256" placeholder="/projects/"></label>
+            <label>Tab title contains<input id="rule-title" maxlength="256" placeholder="Quarterly review"></label>
+          </div>
+          <div class="form-fields">
+            <label>Category<input id="rule-category" list="category-names" maxlength="64"></label>
+            <label>Project<input id="rule-project" list="project-names" maxlength="64"></label>
+            <label>Tags<input id="rule-tags" maxlength="512" placeholder="planning, team"></label>
+          </div>
+          <div class="input-actions">
+            <button type="submit" class="button secondary" id="rule-save">Add rule</button>
+            <button type="button" class="button subtle" id="rule-cancel" hidden>Cancel edit</button>
+            <span class="save-feedback" id="rules-feedback" role="status"></span>
+          </div>
+          <ol id="rules-list" class="settings-list"></ol>
+        </form>
+        <form class="settings-block" id="scoped-goal-form">
+          <div><h3>Website and category goals</h3><p>Set a target for work you want to do or a limit for time you want to watch.</p></div>
+          <div class="form-fields">
+            <label>Group<select id="goal-scope"><option value="site">Website</option><option value="category">Category</option></select></label>
+            <label>Name<input id="goal-name" maxlength="253" placeholder="example.com" required></label>
+            <label>Period<select id="goal-period"><option value="day">Daily</option><option value="week">Weekly</option></select></label>
+            <label>Minutes<input id="goal-minutes" type="number" min="1" max="1440" required></label>
+          </div>
+          <div class="input-actions">
+            <label class="check-label"><input type="checkbox" id="goal-limit">Treat as a limit</label>
+            <label class="check-label"><input type="checkbox" id="goal-remind">Notify when reached</label>
+          </div>
+          <div class="input-actions"><button type="submit" class="button secondary">Save goal</button><span class="save-feedback" id="scoped-goal-feedback" role="status"></span></div>
+          <ul class="settings-list" id="scoped-goals"></ul>
+        </form>
+      </section>
+
+      <section class="card settings-card" id="connections-settings">
+        <header class="card-header"><h2>Connections</h2></header>
+        <div class="settings-block">
+          <div><h3>Desktop tracking</h3><p>Count foreground Linux applications as active work while you’re using them. This requires the desktop companion.</p></div>
+          <div class="input-actions">
+            <label class="check-label"><input type="checkbox" id="desktop-enabled">Track desktop applications</label>
+            <span id="desktop-feedback" class="save-feedback" role="status"></span>
+          </div>
+        </div>
+        <form class="settings-block" id="sync-form">
+          <div><h3>Self-hosted history sync</h3><p>Share history with other Work &amp; Away profiles through your own server. Use the same server URL and token on each profile.</p></div>
+          <div class="form-fields">
+            <label>Server URL<input id="sync-url" type="url" placeholder="https://sync.example.com/sync" required></label>
+            <label>Server token<input id="sync-token" type="password" autocomplete="off" maxlength="256"></label>
+          </div>
+          <div class="input-actions">
+            <label class="check-label"><input type="checkbox" id="sync-auto">Sync every 15 minutes</label>
+            <label class="check-label"><input type="checkbox" id="sync-titles">Include tab titles</label>
+          </div>
+          <div class="input-actions">
+            <button type="submit" class="button secondary">Save server</button>
+            <button type="button" class="button primary" id="sync-now" disabled>Sync now</button>
+            <button type="button" class="button subtle" id="sync-disable" disabled>Disconnect</button>
+          </div>
+          <span id="sync-feedback" class="save-feedback" role="status"></span>
         </form>
       </section>
 
@@ -934,7 +1181,7 @@
         <div class="settings-row about-row">
           <div>
             <h3>Privacy</h3>
-            <p>Your time records, optional tab titles, preferences, and uploaded images stay in this browser profile. Work &amp; Away never tracks you for analytics, harvests your data, or sells it. Use History to back up your sessions.</p>
+            <p>Your records and appearance settings stay in this browser profile by default. Optional history sync uses only the server you configure. Work &amp; Away never tracks you for analytics, harvests your data, or sells it.</p>
           </div>
         </div>
         <div class="settings-row about-row">
@@ -989,6 +1236,40 @@
     </form>
   </dialog>
 
+  <datalist id="project-names"></datalist>
+  <dialog id="idle-review-dialog" aria-labelledby="idle-review-heading">
+    <form id="idle-review-form">
+      <header class="card-header"><h2 id="idle-review-heading">Review idle time</h2><button type="button" class="button subtle small" data-close-dialog="idle-review-dialog">Close</button></header>
+      <div class="review-list" id="idle-review-list" aria-label="Idle periods"></div>
+      <div class="form-fields">
+        <label>Label<input id="idle-review-label" maxlength="100" list="idle-labels" placeholder="Meeting" required></label>
+        <label>Activity<select id="idle-review-kind"><option value="">Keep activity type</option><option value="work">Active work</option><option value="pause">Short idle</option><option value="idle">Long idle</option></select></label>
+      </div>
+      <datalist id="idle-labels"><option value="Meeting"><option value="Working in another app"><option value="Lunch"><option value="Personal break"></datalist>
+      <p id="idle-review-feedback" class="save-feedback" role="status"></p>
+      <button type="submit" class="button primary" id="idle-review-save">Save selected periods</button>
+    </form>
+  </dialog>
+  <dialog id="day-note-dialog" aria-labelledby="day-note-heading">
+    <form id="day-note-form">
+      <header class="card-header"><div><h2 id="day-note-heading">Day note</h2><p id="day-note-date"></p></div><button type="button" class="button subtle small" data-close-dialog="day-note-dialog">Close</button></header>
+      <label class="entry-notes">Note<textarea id="day-note-text" maxlength="2000" rows="5"></textarea></label>
+      <p id="day-note-feedback" class="save-feedback" role="status"></p>
+      <button type="submit" id="day-note-save" class="button primary">Save note</button>
+    </form>
+  </dialog>
+  <dialog id="print-dialog" aria-labelledby="print-heading">
+    <form id="print-form">
+      <header class="card-header"><div><h2 id="print-heading">Print timesheet</h2><p id="print-range"></p></div><button type="button" class="button subtle small" data-close-dialog="print-dialog">Close</button></header>
+      <div class="editable-rows">
+        <label class="check-label"><input id="print-entries" type="checkbox" checked>Include individual sessions</label>
+        <label class="check-label"><input id="print-notes" type="checkbox">Include day notes and entry notes</label>
+      </div>
+      <button type="submit" class="button primary">Print or save as PDF</button>
+    </form>
+  </dialog>
+  <article id="timesheet-paper" hidden></article>
+
   <dialog id="entry-dialog" aria-labelledby="entry-heading">
     <form id="entry-form">
       <header class="card-header">
@@ -1006,6 +1287,10 @@
       <div class="form-fields">
         <label>Label <small>Optional</small><input type="text" id="entry-label" maxlength="100" placeholder="Prospect follow-up"></label>
         <label>Category <small>Optional</small><input type="text" id="entry-category" list="category-names" maxlength="64" placeholder="Use website category" autocomplete="off"></label>
+      </div>
+      <div class="form-fields">
+        <label>Project <small>Optional</small><input id="entry-project" list="project-names" maxlength="64"></label>
+        <label>Tags <small>Optional</small><input id="entry-tags" maxlength="512" placeholder="research, team"></label>
       </div>
       <label class="entry-notes">Notes <small>Optional</small><textarea id="entry-note" rows="3" maxlength="1000" placeholder="What were you working on?"></textarea></label>
       <p class="field-help">Overlapping browser time is replaced while this entry exists.</p>

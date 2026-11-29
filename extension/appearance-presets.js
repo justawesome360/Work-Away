@@ -82,6 +82,14 @@ export function changeAppearanceLibrary(library, action) {
       const preset = { id, name: presetName(name), appearance: source.appearance };
       return { ...library, presets: [...presets, preset], manualId: library.mode === "manual" ? id : library.manualId };
     }
+    case "import": {
+      const { id, name, appearance } = action;
+      if (!validId(id) || findAppearancePreset(library, id) || !isObject(appearance)) {
+        throw new Error("Couldn’t import this preset.");
+      }
+      const preset = { id, name: presetName(name), appearance };
+      return { ...library, presets: [...presets, preset], manualId: library.mode === "manual" ? id : library.manualId };
+    }
     case "rename": {
       const preset = requirePreset(library, action.id);
       const name = presetName(action.name);

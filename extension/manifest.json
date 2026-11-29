@@ -2,9 +2,11 @@
   "manifest_version": 3,
   "name": "Work & Away",
   "description": "Track browser work and breaks, edit your local timeline, organize websites, and set work goals.",
-  "version": "2.14.0",
+  "version": "2.15.0",
   "minimum_chrome_version": "120",
   "permissions": ["alarms", "idle", "storage", "tabs"],
+  "optional_permissions": ["notifications", "nativeMessaging"],
+  "optional_host_permissions": ["https://*/*", "http://localhost/*", "http://127.0.0.1/*"],
   "incognito": "not_allowed",
   "background": {
     "service_worker": "background.js",
@@ -25,6 +27,6 @@
     "128": "icons/128.png"
   },
   "content_security_policy": {
-    "extension_pages": "script-src 'self'; object-src 'none'; connect-src 'none'; img-src 'self' blob:"
+    "extension_pages": "script-src 'self'; object-src 'none'; connect-src https: http://localhost:* http://127.0.0.1:*; img-src 'self' blob:"
   }
 }

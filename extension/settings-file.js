@@ -15,6 +15,17 @@ async function mapImages(appearance, convert) {
   for (const [settings, key] of images) {
     settings[key] = settings[key] == null ? null : await convert(settings[key]);
   }
+  for (const surface of [next, next.popupAppearance]) {
+    const slides = Array.isArray(surface.slides) ? surface.slides.slice(0, 24) : [];
+    surface.slides = [];
+    for (const slide of slides) surface.slides.push(await convert(slide));
+  }
+  const icons = Array.isArray(next.siteIcons) ? next.siteIcons.slice(0, 150) : [];
+  next.siteIcons = [];
+  for (const icon of icons) {
+    if (!objectRecord(icon)) continue;
+    next.siteIcons.push({ ...icon, image: icon.image ? await convert(icon.image) : null });
+  }
   return next;
 }
 
@@ -38,7 +49,7 @@ async function encodeImage({ name, image }) {
 function decodeImage(record) {
   const error = "The settings file contains an invalid image.";
   if (!objectRecord(record) || typeof record.name !== "string" || typeof record.data !== "string"
-    || !record.data || !["image/webp", "image/png", "image/jpeg", "image/gif"].includes(record.type)) {
+    || !record.data || record.data.length > 24_000_000 || !["image/webp", "image/png", "image/jpeg", "image/gif"].includes(record.type)) {
     throw new Error(error);
   }
   let binary;
@@ -55,7 +66,7 @@ function decodeImage(record) {
 export async function makeSettingsFile(preferences, appearance) {
   const saved = readPreferences(preferences);
   // These values describe the browser's current tracking state.
-  const { paused, overrideUntil, backupReminder, ...portable } = saved;
+  const { paused, overrideUntil, backupReminder, desktopEnabled, ...portable } = saved;
   portable.backupReminder = backupReminder && { days: backupReminder.days, time: backupReminder.time };
   return {
     format,
@@ -75,6 +86,7 @@ export async function readSettingsFile(file, at, current) {
   const preferences = readPreferences({
     ...file.preferences,
     paused: current.paused,
+    desktopEnabled: current.desktopEnabled,
     showTabTitles: typeof showTabTitles === "boolean" ? showTabTitles : current.showTabTitles,
     overrideUntil: 0,
     backupReminder: reminder && { ...reminder, since: localDay(at) },
@@ -86,4 +98,22 @@ export async function readSettingsFile(file, at, current) {
       ? upgradeAppearance(await decode(file.appearance), preferences.theme)
       : await mapPresets(validateAppearanceLibrary(file.appearance), decode),
   };
+}
+
+const presetFormat = "work-and-away-preset";
+
+export async function makePresetFile(preset) {
+  return {
+    format: presetFormat, version: 1, name: preset.name,
+    appearance: await mapImages(readAppearanceSettings(preset.appearance), encodeImage),
+  };
+}
+
+export async function readPresetFile(file) {
+  if (file?.format !== presetFormat || file.version !== 1 || !objectRecord(file.appearance) ||
+      typeof file.name !== "string" || !file.name.trim() || file.name.length > 80) {
+    throw new Error("Choose an appearance preset exported from Work & Away.");
+  }
+  const appearance = await mapImages(file.appearance, decodeImage);
+  return { name: file.name.trim(), appearance: readAppearanceSettings(appearance) };
 }

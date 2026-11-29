@@ -8,7 +8,7 @@
 .graph-card .card-header { flex-wrap: wrap; }
 .graph-wide { grid-column: 1 / -1; }
 .graph-status { color: var(--muted); }
-.graph-switch button { min-height: 25px; padding: 3px 9px; font-size: 12px; }
+.graph-switch button { min-height: 25px; padding: 3px 9px; font-size: calc(12px * var(--text-scale, 1)); }
 .graph-group-controls, .graph-group-fields {
   display: flex;
   align-items: center;
@@ -22,11 +22,11 @@
   min-width: 0;
   min-height: 34px;
   padding: 4px 7px;
-  font-size: 12px;
+  font-size: calc(12px * var(--text-scale, 1));
   text-overflow: ellipsis;
 }
 .graph-group-timeline { flex: none; gap: 4px; }
-.graph-group-timeline .icon { font-size: 14px; }
+.graph-group-timeline .icon { font-size: calc(14px * var(--text-scale, 1)); }
 .graph-group-message { padding-top: 3px; }
 .graph-key {
   display: flex;
@@ -34,7 +34,7 @@
   gap: 6px 15px;
   margin-bottom: 13px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: calc(12px * var(--text-scale, 1));
 }
 .graph-key > span, .graph-lane-label { display: inline-flex; align-items: center; gap: 6px; }
 .graph-swatch {
@@ -69,7 +69,7 @@
   min-height: 1.55em;
   margin-top: 10px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: calc(12px * var(--text-scale, 1));
   overflow-wrap: anywhere;
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -101,13 +101,13 @@
 .graph-ring-label { text-align: center; }
 .graph-ring-label strong {
   display: block;
-  font-size: clamp(12px, 1.25vw, 18px);
+  font-size: calc(clamp(12px, 1.25vw, 18px) * var(--text-scale, 1));
   line-height: 1.15;
   letter-spacing: -.04em;
   font-weight: 730;
   font-variant-numeric: tabular-nums;
 }
-.graph-ring-label span { font-size: 10px; color: var(--muted); }
+.graph-ring-label span { font-size: calc(10px * var(--text-scale, 1)); color: var(--muted); }
 .graph-legend-list { display: grid; gap: 4px; min-width: 0; }
 .graph-legend-button, .graph-legend-static, .graph-category-detail summary {
   width: 100%;
@@ -117,7 +117,7 @@
   border-radius: calc(7px * var(--corner-scale, 1));
   background: transparent;
   text-align: left;
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--text-scale, 1));
 }
 .graph-legend-line {
   display: grid;
@@ -135,12 +135,12 @@
 }
 .graph-legend-label small, .graph-rank-name small {
   color: var(--muted);
-  font-size: 11px;
+  font-size: calc(11px * var(--text-scale, 1));
   font-weight: 450;
 }
 .graph-legend-value, .graph-share { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .graph-legend-value { font-weight: 620; }
-.graph-share { min-width: 4ch; text-align: end; color: var(--muted); font-size: 10.5px; }
+.graph-share { min-width: 4ch; text-align: end; color: var(--muted); font-size: calc(10.5px * var(--text-scale, 1)); }
 .graph-category-detail summary {
   cursor: pointer;
   display: grid;
@@ -148,7 +148,7 @@
   align-items: center;
 }
 .graph-category-detail summary::-webkit-details-marker { display: none; }
-.graph-category-detail summary .icon { font-size: 13px; }
+.graph-category-detail summary .icon { font-size: calc(13px * var(--text-scale, 1)); }
 .graph-category-detail[open] summary .icon { transform: rotate(90deg); }
 .graph-category-sites {
   margin-inline-start: 9px;
@@ -156,13 +156,13 @@
   border-inline-start: 1px solid var(--border);
 }
 .graph-category-sites > li:first-child button { color: var(--accent); font-weight: 620; }
-.graph-category-sites .graph-legend-line { font-size: 10.5px; }
+.graph-category-sites .graph-legend-line { font-size: calc(10.5px * var(--text-scale, 1)); }
 .graph-category-sites .graph-legend-value { font-weight: 500; }
 :is(.graph-legend-button, .graph-category-detail summary, .graph-rank-button, .graph-histogram-column):hover {
   background: var(--soft);
 }
 
-.graph-field { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; }
+.graph-field { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: calc(12px * var(--text-scale, 1)); }
 .graph-field input {
   padding: 5px 8px;
   min-height: 32px;
@@ -182,12 +182,12 @@
   transform: translateX(-50%);
   white-space: nowrap;
   color: var(--muted);
-  font-size: 10px;
+  font-size: calc(10px * var(--text-scale, 1));
 }
 .graph-map-tick:first-child { transform: none; }
 .graph-map-tick:last-child { transform: translateX(-100%); }
 .graph-map-lane { display: grid; grid-template-columns: var(--lane-label) minmax(0, 1fr); gap: var(--lane-gap); }
-.graph-lane-label { font-size: 11px; font-weight: 600; }
+.graph-lane-label { font-size: calc(11px * var(--text-scale, 1)); font-weight: 600; }
 .graph-track {
   position: relative;
   min-height: 25px;
@@ -218,7 +218,7 @@
 .graph-overflow { position: relative; overflow-x: auto; padding: 3px; margin: -3px; }
 .graph-heatmap { min-width: 390px; table-layout: fixed; border-collapse: separate; border-spacing: 3px; }
 .graph-heatmap :is(th, td) { padding: 0; border: 0; }
-.graph-heatmap th { background: transparent; white-space: nowrap; font-weight: 530; font-size: 10px; }
+.graph-heatmap th { background: transparent; white-space: nowrap; font-weight: 530; font-size: calc(10px * var(--text-scale, 1)); }
 .graph-heatmap th:not(.graph-heatmap-day) { text-align: center; }
 .graph-heatmap thead th > span:not(.sr-only) { display: inline-block; transform: translateX(calc(8px - 50%)); }
 .graph-heatmap-day { width: 33px; }
@@ -237,7 +237,7 @@
 .graph-heat-tile:focus-visible { outline-offset: 1px; }
 .graph-heat-footer { display: flex; gap: 6px 13px; justify-content: space-between; flex-wrap: wrap; margin-top: 9px; }
 .graph-heat-footer .graph-inspector { margin-top: 0; }
-.graph-heat-scale { display: flex; align-items: center; gap: 3px; color: var(--muted); font-size: 10px; white-space: nowrap; }
+.graph-heat-scale { display: flex; align-items: center; gap: 3px; color: var(--muted); font-size: calc(10px * var(--text-scale, 1)); white-space: nowrap; }
 .graph-heat-scale .graph-swatch { width: 10px; height: 10px; }
 
 .graph-histogram { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
@@ -262,11 +262,11 @@
   top: -17px;
   left: 50%;
   transform: translateX(-50%);
-  font-size: 11px;
+  font-size: calc(11px * var(--text-scale, 1));
   font-variant-numeric: tabular-nums;
   font-weight: 640;
 }
-.graph-histogram-label { display: block; padding-top: 6px; color: var(--muted); white-space: nowrap; font-size: 10px; }
+.graph-histogram-label { display: block; padding-top: 6px; color: var(--muted); white-space: nowrap; font-size: calc(10px * var(--text-scale, 1)); }
 
 .graph-rank-list { display: grid; gap: 3px; }
 .graph-rank-button {
@@ -279,7 +279,7 @@
   background: transparent;
   text-align: left;
 }
-.graph-rank-line { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: baseline; gap: 9px; font-size: 12px; }
+.graph-rank-line { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: baseline; gap: 9px; font-size: calc(12px * var(--text-scale, 1)); }
 .graph-rank-name { font-weight: 620; }
 .graph-rank-track { height: 7px; overflow: hidden; border-radius: calc(9px * var(--corner-scale, 1)); background: color-mix(in srgb, var(--muted) 18%, transparent); }
 .graph-rank-fill { display: block; height: 100%; min-width: 1px; border-radius: calc(9px * var(--corner-scale, 1)); background: var(--active-color); }
@@ -295,6 +295,6 @@
   .graph-ring-layout { grid-template-columns: minmax(84px, 112px) minmax(0, 1fr); gap: 8px; }
   .graph-legend-line { gap: 4px; }
   .graph-map { --lane-label: 62px; --lane-gap: 6px; }
-  .graph-lane-label { font-size: 10px; gap: 3px; }
+  .graph-lane-label { font-size: calc(10px * var(--text-scale, 1)); gap: 3px; }
   .graph-map-tick:nth-child(even):not(:last-child) { display: none; }
 }

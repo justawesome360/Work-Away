@@ -20,8 +20,8 @@ function addCurves(plot, buckets, phases, ceiling) {
       x: 100 * (i + .5) / buckets.length,
       y: 100 * (1 - item[phase] / ceiling),
     }));
-    const top = points.map(({ x, y }) => `${x}% calc(${y}% - 1.5px)`);
-    const bottom = points.reverse().map(({ x, y }) => `${x}% calc(${y}% + 1.5px)`);
+    const top = points.map(({ x, y }) => `${x}% calc(${y}% - var(--chart-half-stroke, 1.5px))`);
+    const bottom = points.reverse().map(({ x, y }) => `${x}% calc(${y}% + var(--chart-half-stroke, 1.5px))`);
     const line = element("span", `chart-curve chart-segment ${phase}`);
     line.style.clipPath = `polygon(${[...top, ...bottom].join(",")})`;
     curves.append(line);

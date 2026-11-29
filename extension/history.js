@@ -116,15 +116,29 @@ export async function allEdits() {
   return requestResult(db.transaction("edits").objectStore("edits").getAll());
 }
 
-export async function saveEdit(entry) {
+export async function readNotes() {
   const db = await database();
-  const transaction = db.transaction("edits", "readwrite");
+  return (await requestResult(db.transaction("tracking").objectStore("tracking").get("daily-notes"))) ?? [];
+}
+
+export async function saveNotes(notes) {
+  const db = await database();
+  const transaction = db.transaction("tracking", "readwrite");
   const saved = transactionDone(transaction);
-  transaction.objectStore("edits").put(entry);
+  transaction.objectStore("tracking").put(notes, "daily-notes");
   await saved;
 }
 
-export async function mergeHistory(incoming, liveIds, edits, preferences) {
+export async function saveEdits(entries) {
+  const db = await database();
+  const transaction = db.transaction("edits", "readwrite");
+  const saved = transactionDone(transaction);
+  const store = transaction.objectStore("edits");
+  for (const entry of entries) store.put(entry);
+  await saved;
+}
+
+export async function mergeHistory(incoming, liveIds, edits, preferences, notes, syncDevice) {
   const db = await database();
   const transaction = db.transaction(["sessions", "edits", "tracking"], "readwrite");
   const done = transactionDone(transaction);
@@ -132,13 +146,21 @@ export async function mergeHistory(incoming, liveIds, edits, preferences) {
   const request = store.getAll();
   const editStore = transaction.objectStore("edits");
   for (const entry of edits) editStore.put(entry);
-  transaction.objectStore("tracking").put(preferences, "preferences");
+  const tracker = transaction.objectStore("tracking");
+  if (preferences) tracker.put(preferences, "preferences");
+  if (notes) tracker.put(notes, "daily-notes");
   let added = 0;
   let extended = 0;
 
   request.onsuccess = () => {
     const key = session => `${session.day}/${session.id}`;
     const existing = new Map(request.result.map(session => [key(session), session]));
+    if (syncDevice) {
+      const fromDevice = new Set(incoming.map(key));
+      for (const row of request.result) {
+        if (row.syncSource === syncDevice && !fromDevice.has(key(row))) store.delete([row.day, row.id]);
+      }
+    }
     for (const session of incoming) {
       const id = key(session);
       const saved = existing.get(id);
@@ -146,7 +168,14 @@ export async function mergeHistory(incoming, liveIds, edits, preferences) {
         store.put(session);
         existing.set(id, session);
         added += 1;
-      } else if (!liveIds.has(session.id) && saved.site === session.site
+      } else if (syncDevice && saved.syncSource === syncDevice) {
+        // Old snapshots can contain work that was later shortened by idle detection.
+        if (JSON.stringify(saved) !== JSON.stringify(session)) {
+          store.put(session);
+          existing.set(id, session);
+          extended += 1;
+        }
+      } else if (!syncDevice && !liveIds.has(session.id) && saved.site === session.site
         && saved.start === session.start && canExtend(saved, session)) {
         const updated = saved.tabTitle ? { ...session, tabTitle: saved.tabTitle } : session;
         store.put(updated);
