@@ -19,7 +19,7 @@ For more details, see the [Work & Away guide](extension/README.md) and the optio
 
 * **100% Free & Open Source:** Look at the code all you want, copy it, change it, and use it for your own purposes, I don't mind one single bit.
 
-* **Zero Data Harvesting:** Work & Away stores and processes your history locally by default. History sync is optional and uses only a server you configure.
+* **Zero Data Harvesting:** Work & Away will never harvest your data, sell it, or save it anywhere outside of your PC, everything is stored fully locally and fully offline.
 
 # Work & Away
 A Chromium extension (Chrome, Vivaldi, Brave, Opera) that automatically tracks your work, break, and away time, and personal browsing habits. Features customizable "soft idle" thresholds for paid short breaks.
