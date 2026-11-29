@@ -1,11 +1,15 @@
 ## How to Install
 Since this isn't on the Chrome Web Store **YET**, you can load it manually in about 30 seconds:
+
 1. Click the green **Code** button near the top of this page and select **Download ZIP**.
-2. Unzip the downloaded folder anywhere on your computer.
-3. Open your browser and go to `chrome://extensions/` (or `vivaldi://extensions/`).
-4. Turn on **Developer mode** (the toggle in the top-right corner).
-5. Click **Load unpacked** and select the unzipped extension folder.
-6. If there are any errors, make sure you are opening the sub folder, if there is one, not the main extracted-to folder.
+2. Extract the downloaded ZIP.
+3. Open `vivaldi://extensions` in Vivaldi or `chrome://extensions` in Chrome.
+4. Turn on **Developer mode**.
+5. Click **Load unpacked** and select the extracted **extension** folder. It contains `manifest.json`.
+
+To update an existing installation, copy the **contents** of the new `extension` folder into the same folder your browser already loads, then click **Reload** on the existing extension card. This keeps your existing history.
+
+For more details, see the [Work & Away guide](extension/README.md).
 
 <img width="1883" height="963" alt="image" src="https://github.com/user-attachments/assets/60ddd605-ef1e-4853-8a38-11dc4e05cc17" />
 

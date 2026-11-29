@@ -2,11 +2,11 @@
 
 A local browser extension that separates active work on websites from short breaks and longer idle time.
 
-## Update in Vivaldi
+## Install and update
 
-Extract the ZIP and copy the files inside the `work-and-away` folder into the **same folder Vivaldi already loads**. Open `vivaldi://extensions` and click **Reload** on the existing timer card. The card will show **Work & Away** and use your existing history.
+For a first install, extract the downloaded repository ZIP and open `vivaldi://extensions`. Turn on **Developer mode**, click **Load unpacked**, and select the extracted `extension` folder containing `manifest.json`. In Chrome, the Extensions page is at `chrome://extensions`.
 
-For a first install, open `vivaldi://extensions`, turn on **Developer mode**, click **Load unpacked**, and select the extracted folder containing `manifest.json`. In Chrome, the Extensions page is at `chrome://extensions`.
+To update an existing installation, copy the contents of the new `extension` folder into the **same folder Vivaldi already loads**. Open `vivaldi://extensions` and click **Reload** on the existing timer card. The existing extension keeps its history.
 
 ## How the timer counts
 
