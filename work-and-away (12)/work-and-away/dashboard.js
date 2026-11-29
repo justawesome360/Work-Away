@@ -8,6 +8,7 @@ import { bindEntryEditor } from "./entry-editor.js";
 import { afterAppearanceSaves } from "./appearance-settings.js";
 import { tabDetails } from "./timeline-tab-details.js";
 import { bindGraphs } from "./report-graphs.js";
+import { bindChartGrouping, createChartGroups } from "./chart-grouping.js";
 
 const PAGE_SIZE = 30;
 const headings = { overview: "Overview", timeline: "Timeline", graphs: "Graphs", settings: "Settings" };
@@ -46,6 +47,7 @@ let liveStatus;
 let statusLoading = false;
 const renderReportingSettings = bindReportingSettings(applyPreferences);
 const renderGraphs = bindGraphs(showTimeline);
+const overviewChart = bindChartGrouping("overview-activity", renderChart, showTimeline);
 const openEntry = bindEntryEditor(async (entry, type, previousEntry) => {
   if (type === "remove-entry") notice(previousEntry?.origin ? "Correction undone." : "Entry removed.");
   else notice("Entry saved.");
@@ -214,6 +216,7 @@ function setRange(first, last, mode) {
   pageIndex = 0;
   if (loadedRange !== `${from}/${to}`) {
     loaded = false;
+    overviewChart.update();
     for (const id of ["work-total", "pause-total", "idle-total", "combined-total"]) byId(id).textContent = "—";
     byId("overview-insights").hidden = true;
     for (const id of ["chart", "domains", "recent-rows", "timeline-rows"]) byId(id).replaceChildren();
@@ -270,7 +273,7 @@ function renderOverview() {
   byId("recent-rows").replaceChildren(...recent.map(row => sessionRow(row)));
   byId("recent-empty").hidden = recent.length > 0;
   renderInsights(totals.work);
-  renderChart();
+  overviewChart.update(createChartGroups(sessions, preferences));
 }
 
 function renderInsights(workTime) {
@@ -317,11 +320,11 @@ function renderInsights(workTime) {
   byId("overview-insights").hidden = !showCategories && !goals.length;
 }
 
-function renderChart() {
+function renderChart(rows, select) {
   const phases = chartPhases.filter(phase => byId(`show-${phase}`).checked);
   byId("activity-scale").textContent = activityScale(from, to);
-  renderActivityChart(byId("chart"), activityBuckets(sessions, from, to), {
-    phases, onSelect: bucket => showTimeline({ bucket, phases }),
+  renderActivityChart(byId("chart"), activityBuckets(rows, from, to), {
+    phases, onSelect: bucket => select({ bucket, phases }),
   });
 }
 
@@ -405,7 +408,7 @@ function renderTimeline() {
       : [row.site, row.label, row.note].some(value => (value ?? "").toLowerCase().includes(search)))
     && (phase === "all" || phaseOf(row) === phase)
     && (!category || categoryKey(sessionCategory(row, preferences.categories)) === category)
-    && (!chartFilter || chartFilter.matches(row)));
+    && (!chartFilter || chartFilter.matches(row, preferences.categories)));
   if (timelineSort === "newest") filtered.reverse();
   const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   pageIndex = Math.min(pageIndex, pages - 1);
@@ -427,14 +430,20 @@ function renderTimeline() {
   exportButton.disabled = filtered.length === 0;
 }
 
-function showTimeline({ site = "", bucket, phases, category = "", phase = "all", selection } = {}) {
+function showTimeline({ site = "", bucket, phases = chartPhases, category = "", phase = "all", selection, scope } = {}) {
   pageIndex = 0;
   selectedSite = site;
   domainSearch.value = site;
-  chartFilter = selection ?? (bucket ? {
+  const interval = bucket && {
     label: bucketName(bucket),
     matches: row => phases.includes(phaseOf(row)) && matchesBucket(row, bucket),
-  } : null);
+  };
+  const filters = [scope, selection, interval].filter(Boolean);
+  chartFilter = filters.length ? {
+    label: filters.map(filter => filter.label).join(" · "),
+    needsTabTitles: filters.some(filter => filter.needsTabTitles),
+    matches: (row, rules) => filters.every(filter => filter.matches(row, rules)),
+  } : null;
   phaseFilter.value = phase;
   categoryFilter.value = category;
   if (location.hash === "#timeline") showPage();
@@ -516,7 +525,7 @@ byId("view-timeline").addEventListener("click", event => {
   event.preventDefault();
   showTimeline();
 });
-for (const phase of chartPhases) byId(`show-${phase}`).addEventListener("change", renderChart);
+for (const phase of chartPhases) byId(`show-${phase}`).addEventListener("change", overviewChart.render);
 domainSearch.addEventListener("input", () => {
   selectedSite = "";
   pageIndex = 0;

@@ -9,6 +9,25 @@
 .graph-wide { grid-column: 1 / -1; }
 .graph-status { color: var(--muted); }
 .graph-switch button { min-height: 25px; padding: 3px 9px; font-size: 12px; }
+.graph-group-controls, .graph-group-fields {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.graph-group-controls { flex-wrap: wrap; margin-bottom: 13px; }
+.graph-group-fields { flex: 1 1 160px; }
+.graph-group-choice {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 34px;
+  padding: 4px 7px;
+  font-size: 12px;
+  text-overflow: ellipsis;
+}
+.graph-group-timeline { flex: none; gap: 4px; }
+.graph-group-timeline .icon { font-size: 14px; }
+.graph-group-message { padding-top: 3px; }
 .graph-key {
   display: flex;
   flex-wrap: wrap;

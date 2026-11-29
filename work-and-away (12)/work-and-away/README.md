@@ -32,6 +32,8 @@ Open **Graphs** and choose a date range. Switch between stacked bars and line tr
 
 In **Top activity** and **Active time breakdown**, choose websites, categories, or recorded tab titles. In the ring chart's Categories view, expand a category to see its leading websites. Select a chart bar, time block, or legend entry to open the matching sessions in Timeline. Graphs uses history from this browser profile.
 
+The trend, activity breakdown, session map, heatmap, and session lengths each have their own **Websites**, **Categories**, and **Tab titles** controls. Choose a group from the picker or select **All activity**. The **Timeline** button opens the selected group's entries. Clicking a plotted value also applies that time, phase, or duration filter. The Overview activity chart supports the same group picker.
+
 ## Edit and organize your history
 
 Use **Timeline → Add entry** to record a call, offline work, or a break. Open a session’s editor to correct its timestamps or activity type, or to add a label and notes. An entry replaces automatic time it overlaps, so the same minutes only count once. **Undo correction** restores the original tracked time. Entries, labels, notes, and website categories are included in history backups. The timeline can filter by category and search notes. CSV exports include labels, categories, notes, and any recorded tab titles.

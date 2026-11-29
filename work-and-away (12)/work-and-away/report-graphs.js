@@ -1,5 +1,6 @@
 import { activityScale, bucketName, renderActivityChart } from "./activity-chart.js";
 import { activityBuckets, matchesBucket, summarize, workByCategory } from "./analytics.js";
+import { bindChartGrouping, bindModes, createChartGroups } from "./chart-grouping.js";
 import { activeHours, leadingGroups, matchesLength, rankTabTitles, sessionLengths, sessionsOnDay, weekdayOf } from "./graph-data.js";
 import { sessionCategory } from "./preferences.js";
 import { isDay, phaseOf } from "./tracking.js";
@@ -474,16 +475,6 @@ function renderBreakdown(mode, report, select) {
   container.replaceChildren(layout);
 }
 
-function bindModes(id, update) {
-  const buttons = [...byId(id).querySelectorAll("button")];
-  for (const button of buttons) {
-    button.addEventListener("click", () => {
-      for (const item of buttons) item.setAttribute("aria-pressed", String(item === button));
-      update(button.dataset.mode);
-    });
-  }
-}
-
 export function bindGraphs(select) {
   const date = byId("graph-day");
   const status = byId("graphs-status");
@@ -494,36 +485,48 @@ export function bindGraphs(select) {
   let rankMode = "sites";
   let breakdownMode = "categories";
 
-  function renderTrend() {
-    const { buckets, from, to } = report;
+  function renderTrend(rows, drillDown) {
+    const { from, to } = report;
     byId("graph-scale").textContent = activityScale(from, to);
     const readout = byId("trend-inspector");
     readout.textContent = "Select a time period to open its sessions in Timeline.";
-    renderActivityChart(byId("graph-trend"), buckets, {
+    renderActivityChart(byId("graph-trend"), activityBuckets(rows, from, to), {
       phases,
       mode: trendMode,
       labels: phaseLabels,
-      onSelect: bucket => select({ bucket, phases }),
+      onSelect: bucket => drillDown({ bucket, phases }),
       onInspect: (name, details) => { readout.textContent = [name, ...details].join(" · "); },
     });
   }
 
-  bindModes("graph-trend-modes", mode => {
+  const trend = bindChartGrouping("trend-card", renderTrend, select);
+  const mix = bindChartGrouping("mix-card", (rows, drillDown) => {
+    const totals = rows === report.sessions ? report.totals : summarize(rows).totals;
+    renderMix(totals, drillDown);
+  }, select);
+  const sessionMap = bindChartGrouping("session-map-card",
+    (rows, drillDown) => renderSessionMap({ sessions: rows, preferences: report.preferences }, day, drillDown),
+    options => select({ ...options, bucket: options.selection ? undefined : { from: day, to: day } }));
+  const heatmap = bindChartGrouping("heatmap-card", renderHeatmap, select, { activeOnly: true });
+  const lengths = bindChartGrouping("lengths-card", renderLengths, select, { activeOnly: true });
+  const groupedCharts = [trend, mix, sessionMap, heatmap, lengths];
+
+  bindModes(byId("graph-trend-modes"), mode => {
     trendMode = mode;
-    renderTrend();
+    trend.render();
   });
-  bindModes("graph-rank-modes", mode => {
+  bindModes(byId("graph-rank-modes"), mode => {
     rankMode = mode;
     renderRankings(rankMode, report, select);
   });
-  bindModes("graph-breakdown-modes", mode => {
+  bindModes(byId("graph-breakdown-modes"), mode => {
     breakdownMode = mode;
     renderBreakdown(breakdownMode, report, select);
   });
   date.addEventListener("change", () => {
     if (isDay(date.value) && date.value >= report.from && date.value <= report.to) day = date.value;
     else date.value = day;
-    renderSessionMap(report, day, select);
+    sessionMap.render();
   });
 
   return (data, failed) => {
@@ -533,6 +536,7 @@ export function bindGraphs(select) {
     status.textContent = data ? "No sessions in this period." : "Loading graphs…";
     if (!hasData) {
       report = undefined;
+      for (const chart of groupedCharts) chart.update();
       return;
     }
 
@@ -547,14 +551,11 @@ export function bindGraphs(select) {
     date.value = day;
     byId("graph-day-field").hidden = from === to;
     const { totals, sites } = summarize(sessions);
-    const active = sessions.filter(row => phaseOf(row) === "work");
+    const grouping = createChartGroups(sessions, preferences);
+    const { active } = grouping;
     const categories = workByCategory(active, preferences.categories, { includeSites: true });
-    report = { ...data, totals, sites, categories, active, buckets: activityBuckets(sessions, from, to) };
-    renderTrend();
-    renderMix(totals, select);
-    renderSessionMap(report, day, select);
-    renderHeatmap(active, select);
-    renderLengths(active, select);
+    report = { ...data, totals, sites, categories, active };
+    for (const chart of groupedCharts) chart.update(grouping);
     renderRankings(rankMode, report, select);
     renderBreakdown(breakdownMode, report, select);
   };

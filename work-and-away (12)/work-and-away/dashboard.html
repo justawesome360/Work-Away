@@ -113,16 +113,18 @@
       </div>
 
       <div class="overview-grid">
-        <section class="card activity-card" aria-labelledby="activity-title">
+        <section class="card activity-card" id="overview-activity" aria-labelledby="activity-title">
           <header class="card-header">
             <div><h2 id="activity-title">Activity</h2><p id="activity-scale">By hour</p></div>
           </header>
-          <div class="legend" role="group" aria-label="Activity to show on the chart">
-            <label class="work"><input type="checkbox" id="show-work" checked>Active work</label>
-            <label class="pause"><input type="checkbox" id="show-pause" checked>Short idle</label>
-            <label class="idle"><input type="checkbox" id="show-idle" checked>Long idle</label>
+          <div class="graph-body">
+            <div class="legend" role="group" aria-label="Activity to show on the chart">
+              <label class="work"><input type="checkbox" id="show-work" checked>Active work</label>
+              <label class="pause"><input type="checkbox" id="show-pause" checked>Short idle</label>
+              <label class="idle"><input type="checkbox" id="show-idle" checked>Long idle</label>
+            </div>
+            <div class="chart" id="chart" aria-label="Activity chart"></div>
           </div>
-          <div class="chart" id="chart" aria-label="Activity chart"></div>
         </section>
 
         <section class="card domains-card" aria-labelledby="domains-title">
@@ -225,18 +227,20 @@
               <button type="button" data-mode="line" aria-pressed="false">Lines</button>
             </div>
           </header>
-          <div class="graph-key">
-            <span><i class="graph-swatch work" aria-hidden="true"></i>Active</span>
-            <span><i class="graph-swatch pause" aria-hidden="true"></i>Short idle</span>
-            <span><i class="graph-swatch idle" aria-hidden="true"></i>Long idle</span>
+          <div class="graph-body">
+            <div class="graph-key">
+              <span><i class="graph-swatch work" aria-hidden="true"></i>Active</span>
+              <span><i class="graph-swatch pause" aria-hidden="true"></i>Short idle</span>
+              <span><i class="graph-swatch idle" aria-hidden="true"></i>Long idle</span>
+            </div>
+            <div class="chart graph-trend" id="graph-trend"></div>
+            <p class="graph-inspector" id="trend-inspector" aria-hidden="true"></p>
           </div>
-          <div class="chart graph-trend" id="graph-trend"></div>
-          <p class="graph-inspector" id="trend-inspector" aria-hidden="true"></p>
         </section>
 
         <section class="card graph-card" id="mix-card" aria-labelledby="mix-heading">
           <header class="card-header"><h2 id="mix-heading">Activity breakdown</h2></header>
-          <div id="graph-mix"></div>
+          <div class="graph-body" id="graph-mix"></div>
         </section>
 
         <section class="card graph-card graph-wide" id="session-map-card" aria-labelledby="session-map-heading">
@@ -246,17 +250,17 @@
               <label for="graph-day">Day</label><input type="date" id="graph-day">
             </div>
           </header>
-          <div id="graph-sessions"></div>
+          <div class="graph-body" id="graph-sessions"></div>
         </section>
 
         <section class="card graph-card" id="heatmap-card" aria-labelledby="heatmap-heading">
           <header class="card-header"><div><h2 id="heatmap-heading">When you’re active</h2><p>Active time by weekday and local hour</p></div></header>
-          <div id="graph-heatmap"></div>
+          <div class="graph-body" id="graph-heatmap"></div>
         </section>
 
         <section class="card graph-card" id="lengths-card" aria-labelledby="lengths-heading">
           <header class="card-header"><div><h2 id="lengths-heading">Session lengths</h2><p>Active entries by duration</p></div></header>
-          <div id="graph-lengths"></div>
+          <div class="graph-body" id="graph-lengths"></div>
         </section>
 
         <section class="card graph-card" id="rankings-card" aria-labelledby="rankings-heading">
@@ -888,6 +892,23 @@
       </footer>
     </form>
   </dialog>
+  <template id="chart-group-controls">
+    <div class="graph-group-controls">
+      <div class="segmented graph-switch graph-group-modes" role="group">
+        <button type="button" data-mode="sites" aria-pressed="false">Websites</button>
+        <button type="button" data-mode="categories" aria-pressed="true">Categories</button>
+        <button type="button" data-mode="titles" aria-pressed="false">Tab titles</button>
+      </div>
+      <div class="graph-group-fields">
+        <select class="graph-group-choice" disabled><option value="">All activity</option></select>
+        <button class="button secondary small graph-group-timeline" type="button" hidden>
+          Timeline<span class="icon" aria-hidden="true">arrow_outward</span>
+        </button>
+      </div>
+    </div>
+    <p class="empty graph-group-message" role="status" hidden></p>
+  </template>
+
   <template id="background-glass-template">
     <div class="background-glass-controls">
       <label class="appearance-toggle">
