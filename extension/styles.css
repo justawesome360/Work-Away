@@ -303,6 +303,8 @@ a { color: inherit; text-decoration: none; }
   isolation: isolate;
   top: 0;
   height: 100vh;
+  overflow-y: auto;
+  scrollbar-width: thin;
   display: flex;
   flex-direction: column;
   padding: 26px 14px 19px;
@@ -330,6 +332,27 @@ a { color: inherit; text-decoration: none; }
 .navigation a[aria-current="page"] .icon { color: var(--accent); }
 .rail[data-panel-color] .navigation a:hover { background: var(--soft); }
 .rail[data-panel-color] .navigation a[aria-current="page"] { background: var(--selected); }
+.page-contents {
+  margin-block: 16px;
+  padding-top: 11px;
+  border-top: 1px solid var(--border);
+  font-size: calc(12px * var(--text-scale, 1));
+}
+.page-contents > p { padding-inline: 9px; margin-bottom: 5px; font-weight: 680; }
+.page-contents ul { display: grid; gap: 2px; }
+.page-contents a {
+  display: block;
+  padding: 4px 9px;
+  border-radius: calc(7px * var(--corner-scale, 1));
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.page-contents a:hover, .page-contents a[aria-current="location"] {
+  color: var(--ink);
+  background: var(--selected);
+}
+.page-contents a[aria-current="location"] { font-weight: 680; }
+[data-page-section] { scroll-margin-block-start: var(--section-scroll-margin, 14px); }
 .rail-footer {
   padding: 12px 8px 0;
   margin-top: auto;
@@ -869,8 +892,6 @@ dialog::backdrop { background: #0d0c26a2; }
 .session-edit { width: 1%; }
 .session-edit .icon-button { width: 30px; height: 30px; }
 .timeline-header .search-field { min-width: 0; }
-.settings-nav { display: flex; flex: 0 0 100%; flex-wrap: wrap; gap: 6px; border-top: 1px solid var(--border); padding-top: 12px; }
-.settings-card[id] { scroll-margin-top: 14px; }
 .settings-block { display: grid; gap: 10px; padding: 13px 0; border-top: 1px solid var(--border); }
 .settings-block:last-child { padding-bottom: 0; }
 .settings-block h3 { font-size: calc(14px * var(--text-scale, 1)); font-weight: 640; }
@@ -953,6 +974,8 @@ dialog::backdrop { background: #0d0c26a2; }
   .navigation { display: flex; flex-wrap: wrap; gap: 3px; }
   .navigation a { padding: 6px 8px; font-size: calc(12px * var(--text-scale, 1)); }
   .navigation .icon { font-size: calc(16px * var(--text-scale, 1)); }
+  .page-contents { margin-block: 8px 3px; padding-top: 7px; }
+  .page-contents ul { display: flex; flex-wrap: wrap; }
   .rail-footer { border: 0; margin-top: 3px; padding: 4px 3px 0; }
   .workspace { padding: 18px 12px 25px; }
   .totals { gap: 8px; }

@@ -112,10 +112,13 @@ const saveStatus = byId("preset-save-status");
 const saveNotice = byId("preset-save-notice");
 const drafts = new Map();
 const imageLoads = new Map();
+const previewPresets = new Map();
 let appearance;
 let state;
 let appearanceOpen = false;
 let editingId = "";
+let bundledPreview;
+let loadingTheme;
 let savingPreset = false;
 let saving = Promise.resolve();
 
@@ -264,7 +267,11 @@ function paint(next) {
 }
 
 function editedPreset() {
-  return findAppearancePreset(state.library, editingId) ?? state.active;
+  return bundledPreview ?? findAppearancePreset(state.library, editingId) ?? state.active;
+}
+
+function closeBundledPreview() {
+  bundledPreview = loadingTheme = undefined;
 }
 
 function confirmUnsaved(event) {
@@ -287,11 +294,14 @@ function render() {
   const draft = drafts.get(preset.id);
   const preparing = preparingImage(preset.id);
   paint(draft ? mergeAppearance(preset.appearance, draft) : preset.appearance);
-  renderPresetControls(state, preset, drafts, savingPreset);
-  const status = savingPreset ? "Saving…" : preparing ? "Preparing image…" : draft ? "Unsaved changes" : "Saved";
+  renderPresetControls(state, preset, drafts, { saving: savingPreset, loading: Boolean(loadingTheme) });
+  const status = savingPreset ? "Saving…" : loadingTheme ? "Loading theme…" : preparing ? "Preparing image…"
+    : draft ? "Unsaved changes" : bundledPreview ? "Preview only" : "Saved";
   if (saveStatus.textContent !== status) saveStatus.textContent = status;
-  saveButton.disabled = savingPreset || preparing || !draft;
-  discardButton.disabled = savingPreset || (!preparing && !draft);
+  saveButton.textContent = bundledPreview ? "Save to presets" : "Save preset";
+  discardButton.textContent = bundledPreview || loadingTheme ? "Exit preview" : "Discard changes";
+  saveButton.disabled = savingPreset || Boolean(loadingTheme) || preparing || (!bundledPreview && !draft);
+  discardButton.disabled = savingPreset || (!bundledPreview && !loadingTheme && !preparing && !draft);
   theme.disabled = cornerRadius.disabled = savingPreset;
   for (const fieldset of document.querySelectorAll("[data-appearance-controls]")) fieldset.disabled = savingPreset;
 }
@@ -299,7 +309,10 @@ function render() {
 export function showAppearancePage(open) {
   if (open === appearanceOpen) return;
   appearanceOpen = open;
-  if (!open && !drafts.has(editingId) && !preparingImage(editingId)) editingId = "";
+  if (!open) {
+    closeBundledPreview();
+    if (!drafts.has(editingId) && !preparingImage(editingId)) editingId = "";
+  }
   render();
 }
 
@@ -313,7 +326,7 @@ function updateDraft(current, saved, edits) {
 }
 
 function preview(patch, id = editedPreset().id) {
-  const preset = findAppearancePreset(state.library, id);
+  const preset = previewPresets.get(id) ?? findAppearancePreset(state.library, id);
   if (!preset) return;
   const saved = readAppearanceSettings(preset.appearance);
   const { popupAppearance: popup, ...edits } = patch;
@@ -326,7 +339,7 @@ function preview(patch, id = editedPreset().id) {
   if (Object.keys(draft).length) drafts.set(id, draft);
   else drafts.delete(id);
   if (id === editedPreset().id) {
-    editingId = id;
+    if (!preset.bundledId) editingId = id;
     notice.hidden = saveNotice.hidden = true;
   }
   render();
@@ -354,8 +367,7 @@ function commit(action, target = notice, nextId) {
   notice.hidden = target.hidden = true;
   return enqueue(async () => {
     try {
-      const change = typeof action === "function" ? await action() : action;
-      await changeAppearance(change);
+      await changeAppearance(action);
       if (nextId !== undefined) editingId = nextId;
       await refreshAppearance();
       return true;
@@ -369,11 +381,21 @@ function commit(action, target = notice, nextId) {
 
 saveButton.addEventListener("click", async () => {
   if (saveButton.disabled) return;
-  const { id } = editedPreset();
+  const { id, name, appearance, bundledId } = editedPreset();
+  const draft = drafts.get(id);
+  const action = bundledId
+    ? { type: "import", id: crypto.randomUUID(), name, appearance: draft ? mergeAppearance(appearance, draft) : appearance }
+    : { type: "update", id, patch: draft };
   savingPreset = true;
   render();
   try {
-    if (await commit({ type: "update", id, patch: drafts.get(id) }, saveNotice)) drafts.delete(id);
+    if (await commit(action, saveNotice, bundledId ? action.id : undefined)) {
+      drafts.delete(id);
+      if (bundledId) {
+        previewPresets.delete(id);
+        closeBundledPreview();
+      }
+    }
   } finally {
     savingPreset = false;
     render();
@@ -382,13 +404,20 @@ saveButton.addEventListener("click", async () => {
 
 discardButton.addEventListener("click", () => {
   if (discardButton.disabled) return;
-  discardDraft(editedPreset().id);
+  if (bundledPreview || loadingTheme) {
+    if (bundledPreview) discardDraft(bundledPreview.id);
+    closeBundledPreview();
+  } else discardDraft(editedPreset().id);
   notice.hidden = saveNotice.hidden = true;
   render();
 });
 
 function selectPreset(id, target = notice) {
   saveNotice.hidden = true;
+  if (bundledPreview || loadingTheme) {
+    closeBundledPreview();
+    render();
+  }
   if (state.library.mode === "manual") {
     return commit({ type: "assign", role: "manualId", id }, target, id);
   }
@@ -396,11 +425,27 @@ function selectPreset(id, target = notice) {
   render();
 }
 
-function selectBundledTheme(theme, target) {
-  if (findAppearancePreset(state.library, theme.id)) return selectPreset(theme.id, target);
-  return commit(async () => ({
-    type: "add-bundled", id: theme.id, name: theme.name, appearance: await loadBundledAppearance(theme),
-  }), target, theme.id);
+async function selectBundledTheme(theme, target) {
+  notice.hidden = target.hidden = saveNotice.hidden = true;
+  const id = `preview:${theme.id}`;
+  const job = {};
+  loadingTheme = job;
+  render();
+  try {
+    const preset = previewPresets.get(id) ?? {
+      id, name: theme.name, bundledId: theme.id, appearance: await loadBundledAppearance(theme),
+    };
+    if (loadingTheme !== job) return;
+    previewPresets.set(id, preset);
+    bundledPreview = preset;
+  } catch (error) {
+    if (loadingTheme === job) showError(error.message, target);
+  } finally {
+    if (loadingTheme === job) {
+      loadingTheme = undefined;
+      render();
+    }
+  }
 }
 
 export function afterAppearanceSaves(operation, refresh = false) {
@@ -409,6 +454,8 @@ export function afterAppearanceSaves(operation, refresh = false) {
     if (refresh) {
       drafts.clear();
       imageLoads.clear();
+      previewPresets.clear();
+      closeBundledPreview();
       editingId = "";
       await refreshAppearance();
     }
@@ -420,7 +467,7 @@ async function prepareForPreset(key, operation) {
   if (imageLoads.has(key)) return;
   const presetId = editedPreset().id;
   const job = { presetId };
-  editingId = presetId;
+  if (!previewPresets.has(presetId)) editingId = presetId;
   imageLoads.set(key, job);
   render();
   try {
@@ -453,7 +500,7 @@ function bindImageInput(id, key, { removePatch = {}, focusAfterRemove, scope } =
     if (!file || imageLoads.has(id)) return;
     const presetId = editedPreset().id;
     const load = { presetId };
-    editingId = presetId;
+    if (!previewPresets.has(presetId)) editingId = presetId;
     imageLoads.set(id, load);
     render();
     error.hidden = true;
@@ -514,10 +561,11 @@ for (const { key, input, reset, color, scope } of optionalColors) {
 const presetFile = byId("preset-file");
 const transferFeedback = byId("preset-transfer-feedback");
 byId("export-preset").addEventListener("click", async () => {
+  const preset = editedPreset();
+  if (preset.bundledId) return;
   const button = byId("export-preset");
   button.disabled = true;
   try {
-    const preset = editedPreset();
     const file = await makePresetFile(preset);
     const name = preset.name.trim().replace(/[^a-z0-9_-]+/gi, "-").slice(0, 64) || "appearance";
     download(JSON.stringify(file), `work-and-away-${name}.json`, "application/json");
@@ -525,7 +573,7 @@ byId("export-preset").addEventListener("click", async () => {
   } catch (error) {
     transferFeedback.textContent = error.message;
   } finally {
-    button.disabled = false;
+    button.disabled = Boolean(editedPreset().bundledId);
   }
 });
 byId("import-preset").addEventListener("click", () => presetFile.click());
@@ -539,7 +587,11 @@ presetFile.addEventListener("change", async () => {
     if (file.size > 96 * 1024 * 1024) throw new Error("The preset file exceeds 96 MB.");
     const imported = await readPresetFile(JSON.parse(await file.text()));
     const id = crypto.randomUUID();
-    if (await commit({ type: "import", id, ...imported }, notice, id)) transferFeedback.textContent = "Preset imported.";
+    if (await commit({ type: "import", id, ...imported }, notice, id)) {
+      closeBundledPreview();
+      render();
+      transferFeedback.textContent = "Preset imported.";
+    }
   } catch (error) {
     transferFeedback.textContent = error instanceof SyntaxError ? "Choose a valid JSON preset." : error.message;
   } finally {
@@ -551,7 +603,7 @@ const renderAppearanceOptions = bindAppearanceOptions(preview, prepareForPreset)
 const renderPresetControls = bindAppearancePresetControls(selectPreset, selectBundledTheme, commit);
 const refreshAppearance = watchAppearance(next => {
   state = next;
-  const ids = new Set(state.library.presets.map(preset => preset.id));
+  const ids = new Set([...state.library.presets.map(preset => preset.id), ...previewPresets.keys()]);
   for (const id of drafts.keys()) {
     if (!ids.has(id)) drafts.delete(id);
   }

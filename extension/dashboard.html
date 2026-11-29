@@ -45,6 +45,10 @@
       </a>
       <a href="#settings" data-page="settings"><span class="icon" aria-hidden="true">settings</span>Settings</a>
     </nav>
+    <nav class="page-contents" id="page-contents" aria-labelledby="page-contents-title" hidden>
+      <p id="page-contents-title">On this page</p>
+      <ul id="page-contents-list"></ul>
+    </nav>
     <div class="rail-footer">
       <a class="text-link" href="#about-settings">About Work &amp; Away</a>
     </div>
@@ -66,24 +70,6 @@
           <span class="icon" aria-hidden="true">download</span>Export CSV
         </button>
       </div>
-      <nav class="settings-nav" id="settings-nav" aria-label="Jump to a setting" hidden>
-        <button class="button secondary small" type="button" data-settings-section="tracking-settings">Tracking</button>
-        <button class="button secondary small" type="button" data-settings-section="reporting-settings">Reporting</button>
-        <button class="button secondary small" type="button" data-settings-section="workflows-settings">Rules and goals</button>
-        <button class="button secondary small" type="button" data-settings-section="connections-settings">Connections</button>
-        <button class="button secondary small" type="button" data-settings-section="history-settings">History</button>
-        <button class="button secondary small" type="button" data-settings-section="about-settings">About</button>
-      </nav>
-      <nav class="settings-nav" id="appearance-nav" aria-label="Jump to appearance controls" hidden>
-        <button class="button secondary small" type="button" data-settings-section="appearance-presets">Presets</button>
-        <button class="button secondary small" type="button" data-settings-section="bundled-themes">Bundled themes</button>
-        <button class="button secondary small" type="button" data-settings-section="appearance-settings">Theme and colors</button>
-        <button class="button secondary small" type="button" data-settings-section="dashboard-background-settings">Background</button>
-        <button class="button secondary small" type="button" data-settings-section="dashboard-panel-settings">Panels</button>
-        <button class="button secondary small" type="button" data-settings-section="sidebar-appearance-settings">Sidebar</button>
-        <button class="button secondary small" type="button" data-settings-section="appearance-layout-settings">Layout and charts</button>
-        <button class="button secondary small" type="button" data-settings-section="popup-settings">Toolbar popup</button>
-      </nav>
     </header>
     <p class="alert" id="report-error" role="alert" hidden></p>
     <p class="notice" id="report-notice" role="status" hidden></p>
@@ -116,27 +102,27 @@
 
     <p class="notice daily-note" id="range-note" hidden></p>
     <section id="overview-panel" class="overview-widgets">
-        <section class="metric metric-work" data-widget="active" aria-labelledby="work-label">
+        <section class="metric metric-work" id="overview-active" data-page-section="Active" data-widget="active" aria-labelledby="work-label">
           <div class="metric-heading"><span class="metric-icon icon" aria-hidden="true">timelapse</span><h2 id="work-label">Active</h2></div>
           <strong class="metric-number" id="work-total">—</strong>
           <p id="work-detail">Time on websites</p>
         </section>
-        <section class="metric metric-short" data-widget="short-idle" aria-labelledby="short-label">
+        <section class="metric metric-short" id="overview-short-idle" data-page-section="Short Idle" data-widget="short-idle" aria-labelledby="short-label">
           <div class="metric-heading"><span class="metric-icon icon" aria-hidden="true">pause</span><h2 id="short-label">Short Idle</h2></div>
           <strong class="metric-number" id="pause-total">—</strong>
           <p>Short breaks or brief work outside the browser</p>
         </section>
-        <section class="metric metric-long" data-widget="long-idle" aria-labelledby="long-label">
+        <section class="metric metric-long" id="overview-long-idle" data-page-section="Long Idle" data-widget="long-idle" aria-labelledby="long-label">
           <div class="metric-heading"><span class="metric-icon icon" aria-hidden="true">schedule</span><h2 id="long-label">Long Idle</h2></div>
           <strong class="metric-number" id="idle-total">—</strong>
           <p>Breaks at or above your idle cutoff</p>
         </section>
-        <section class="metric" data-widget="total" aria-labelledby="total-label">
+        <section class="metric" id="overview-total" data-page-section="Total" data-widget="total" aria-labelledby="total-label">
           <div class="metric-heading"><span class="metric-icon icon" aria-hidden="true">add</span><h2 id="total-label">Total</h2></div>
           <strong class="metric-number" id="combined-total">—</strong>
           <p>Active + Short Idle</p>
         </section>
-        <section class="card activity-card" data-widget="activity" id="overview-activity" aria-labelledby="activity-title">
+        <section class="card activity-card" data-widget="activity" id="overview-activity" data-page-section="Activity" aria-labelledby="activity-title">
           <header class="card-header">
             <div><h2 id="activity-title">Activity</h2><p id="activity-scale">By hour</p></div>
           </header>
@@ -150,7 +136,7 @@
           </div>
         </section>
 
-        <section class="card domains-card" data-widget="websites" aria-labelledby="domains-title">
+        <section class="card domains-card" id="overview-websites" data-page-section="Top websites" data-widget="websites" aria-labelledby="domains-title">
           <header class="card-header">
             <div><h2 id="domains-title">Top websites</h2><p id="domains-count"></p></div>
             <button class="icon-button subtle" type="button" id="all-sites" title="Show timeline" aria-label="Show timeline">
@@ -160,20 +146,20 @@
           <ul class="domains-list" id="domains"></ul>
           <p class="empty" id="domains-empty" hidden>Visit a website to start building your history.</p>
         </section>
-        <section class="card" data-widget="categories" id="categories-card" aria-labelledby="categories-title" hidden>
+        <section class="card" data-widget="categories" id="categories-card" data-page-section="Work by category" aria-labelledby="categories-title" hidden>
           <header class="card-header">
             <div><h2 id="categories-title">Work by category</h2><p>Active work in this date range</p></div>
           </header>
           <ul class="domains-list" id="category-totals"></ul>
         </section>
-        <section class="card" data-widget="goals" id="goals-card" aria-labelledby="goals-title" hidden>
+        <section class="card" data-widget="goals" id="goals-card" data-page-section="Work goals" aria-labelledby="goals-title" hidden>
           <header class="card-header">
             <div><h2 id="goals-title">Work goals</h2><p>Active work against your targets</p></div>
           </header>
           <ul class="goal-list" id="goal-progress"></ul>
         </section>
 
-      <section class="card settings-card focus-card" id="focus-card" data-widget="focus" aria-labelledby="focus-heading">
+      <section class="card settings-card focus-card" id="focus-card" data-page-section="Focus timer" data-widget="focus" aria-labelledby="focus-heading">
         <header class="card-header"><div><h2 id="focus-heading">Focus timer</h2><p id="focus-status">Ready to focus</p></div><strong id="focus-clock" class="focus-clock" aria-label="Time remaining">25:00</strong></header>
         <form id="focus-form">
           <div class="form-fields">
@@ -192,15 +178,15 @@
           </div>
         </form>
       </section>
-      <section class="card settings-card" data-widget="mix" data-widget-hidden aria-labelledby="overview-mix-heading">
+      <section class="card settings-card" id="overview-activity-mix" data-page-section="Activity mix" data-widget="mix" data-widget-hidden aria-labelledby="overview-mix-heading">
         <header class="card-header"><h2 id="overview-mix-heading">Activity mix</h2></header>
         <div id="overview-mix"></div>
       </section>
-      <section class="card settings-card" data-widget="trend" data-widget-hidden aria-labelledby="overview-trend-heading">
+      <section class="card settings-card" id="overview-active-trend" data-page-section="Active time trend" data-widget="trend" data-widget-hidden aria-labelledby="overview-trend-heading">
         <header class="card-header"><h2 id="overview-trend-heading">Active time trend</h2></header>
         <div id="overview-trend"></div>
       </section>
-      <section class="card recent-card" data-widget="recent" aria-labelledby="recent-title">
+      <section class="card recent-card" id="overview-recent" data-page-section="Recent sessions" data-widget="recent" aria-labelledby="recent-title">
         <header class="card-header">
           <h2 id="recent-title">Recent sessions</h2>
           <a href="#timeline" class="text-link" id="view-timeline">Open timeline <span class="icon" aria-hidden="true">arrow_forward</span></a>
@@ -216,7 +202,7 @@
     </section>
 
     <section class="card timeline-card" id="timeline-panel" data-style-panel="timeline" hidden aria-label="Session timeline">
-      <header class="card-header timeline-header">
+      <header class="card-header timeline-header" id="timeline-filters" data-page-section="Search and filters" role="group" aria-label="Search and filters">
         <label class="search-field">
           <span class="icon" aria-hidden="true">search</span>
           <input type="search" id="search" aria-label="Search websites, labels, and notes" placeholder="Search sessions" autocomplete="off">
@@ -243,11 +229,11 @@
           </button>
         </div>
       </header>
-      <div class="timeline-tab-option">
+      <div class="timeline-tab-option" id="timeline-titles" data-page-section="Tab titles" role="group" aria-label="Tab title settings">
         <label class="check-label"><input id="show-tab-titles" type="checkbox" aria-describedby="tab-titles-help" checked>Show tab titles</label>
         <span id="tab-titles-help">Saves page titles for new work entries in this browser.</span>
       </div>
-      <div class="results-label">
+      <div class="results-label" id="timeline-results" data-page-section="Sessions" role="group" aria-label="Session results">
         <span id="results-count" aria-live="polite"></span>
         <button class="filter-chip" id="clear-bucket" type="button" hidden>
           <span id="bucket-label"></span><span class="icon" aria-hidden="true">close</span>
@@ -269,7 +255,7 @@
 
     <section id="calendar-panel" hidden aria-label="Activity calendar">
       <section class="card settings-card" data-style-panel="calendar">
-        <header class="card-header calendar-header">
+        <header class="card-header calendar-header" id="calendar-controls" data-page-section="Period controls">
           <div class="input-actions">
             <button type="button" class="icon-button secondary" id="calendar-previous" aria-label="Previous period"><span class="icon" aria-hidden="true">chevron_left</span></button>
             <h2 id="calendar-title"></h2>
@@ -284,17 +270,17 @@
           </div>
         </header>
         <p id="calendar-feedback" class="field-help" role="status"></p>
-        <div class="table-scroll"><div id="calendar-content"></div></div>
+        <div class="table-scroll" id="calendar-activity" data-page-section="Activity calendar" role="region" aria-label="Activity calendar"><div id="calendar-content"></div></div>
       </section>
     </section>
 
     <section id="graphs-panel" hidden aria-label="Activity graphs">
       <div class="overview-grid additional-reports">
-        <section class="card settings-card" data-style-panel="comparison" aria-labelledby="compare-heading">
+        <section class="card settings-card" id="period-comparison" data-page-section="Period comparison" data-style-panel="comparison" aria-labelledby="compare-heading">
           <header class="card-header"><div><h2 id="compare-heading">Period comparison</h2><p id="compare-range"></p></div></header>
           <div id="compare-content" aria-live="polite"></div>
         </section>
-        <section class="card settings-card" data-style-panel="projects" aria-labelledby="group-summary-heading">
+        <section class="card settings-card" id="projects-and-tags" data-page-section="Projects and tags" data-style-panel="projects" aria-labelledby="group-summary-heading">
           <header class="card-header"><h2 id="group-summary-heading">Projects and tags</h2><div class="segmented" role="group" aria-label="Group report">
             <button type="button" data-group-report="project" aria-pressed="true">Projects</button>
             <button type="button" data-group-report="tag" aria-pressed="false">Tags</button>
@@ -304,7 +290,7 @@
       </div>
       <p class="card graph-status" id="graphs-status" role="status">Loading graphs…</p>
       <div class="graphs-grid" id="graphs-content" hidden>
-        <section class="card graph-card" id="trend-card" data-style-panel="graph-trend" aria-labelledby="trend-heading">
+        <section class="card graph-card" id="trend-card" data-page-section="Activity over time" data-style-panel="graph-trend" aria-labelledby="trend-heading">
           <header class="card-header">
             <div><h2 id="trend-heading">Activity over time</h2><p id="graph-scale"></p></div>
             <div class="segmented graph-switch" id="graph-trend-modes" role="group" aria-label="Trend chart type">
@@ -323,12 +309,12 @@
           </div>
         </section>
 
-        <section class="card graph-card" id="mix-card" data-style-panel="graph-mix" aria-labelledby="mix-heading">
+        <section class="card graph-card" id="mix-card" data-page-section="Activity breakdown" data-style-panel="graph-mix" aria-labelledby="mix-heading">
           <header class="card-header"><h2 id="mix-heading">Activity breakdown</h2></header>
           <div class="graph-body" id="graph-mix"></div>
         </section>
 
-        <section class="card graph-card graph-wide" id="session-map-card" data-style-panel="graph-map" aria-labelledby="session-map-heading">
+        <section class="card graph-card graph-wide" id="session-map-card" data-page-section="Session map" data-style-panel="graph-map" aria-labelledby="session-map-heading">
           <header class="card-header">
             <div><h2 id="session-map-heading">Session map</h2><p>Recorded time blocks during the day</p></div>
             <div class="graph-field" id="graph-day-field">
@@ -338,17 +324,17 @@
           <div class="graph-body" id="graph-sessions"></div>
         </section>
 
-        <section class="card graph-card" id="heatmap-card" data-style-panel="graph-heatmap" aria-labelledby="heatmap-heading">
+        <section class="card graph-card" id="heatmap-card" data-page-section="When you’re active" data-style-panel="graph-heatmap" aria-labelledby="heatmap-heading">
           <header class="card-header"><div><h2 id="heatmap-heading">When you’re active</h2><p>Active time by weekday and local hour</p></div></header>
           <div class="graph-body" id="graph-heatmap"></div>
         </section>
 
-        <section class="card graph-card" id="lengths-card" data-style-panel="graph-lengths" aria-labelledby="lengths-heading">
+        <section class="card graph-card" id="lengths-card" data-page-section="Session lengths" data-style-panel="graph-lengths" aria-labelledby="lengths-heading">
           <header class="card-header"><div><h2 id="lengths-heading">Session lengths</h2><p>Active entries by duration</p></div></header>
           <div class="graph-body" id="graph-lengths"></div>
         </section>
 
-        <section class="card graph-card" id="rankings-card" data-style-panel="graph-rankings" aria-labelledby="rankings-heading">
+        <section class="card graph-card" id="rankings-card" data-page-section="Top activity" data-style-panel="graph-rankings" aria-labelledby="rankings-heading">
           <header class="card-header">
             <div><h2 id="rankings-heading">Top activity</h2><p id="graph-rank-description">Ranked by active time</p></div>
             <div class="segmented graph-switch" id="graph-rank-modes" role="group" aria-label="Group active time by">
@@ -360,7 +346,7 @@
           <div id="graph-rankings"></div>
         </section>
 
-        <section class="card graph-card" id="categories-graph-card" data-style-panel="graph-breakdown" aria-labelledby="categories-graph-heading">
+        <section class="card graph-card" id="categories-graph-card" data-page-section="Active time breakdown" data-style-panel="graph-breakdown" aria-labelledby="categories-graph-heading">
           <header class="card-header">
             <div><h2 id="categories-graph-heading">Active time breakdown</h2><p id="graph-breakdown-description">Categories inside · Websites outside</p></div>
             <div class="segmented graph-switch" id="graph-breakdown-modes" role="group" aria-label="Group the ring chart by">
@@ -376,7 +362,7 @@
 
     <section class="settings-grid" id="appearance-panel" hidden aria-label="Appearance options">
       <p id="appearance-notice" class="appearance-notice" role="status" hidden></p>
-      <div class="card preset-save-bar">
+      <div class="card preset-save-bar" id="preset-save-bar">
         <div class="preset-save-label">
           <strong id="preset-editing">Appearance preset</strong>
           <p class="field-help" id="preset-save-status" role="status"></p>
@@ -387,7 +373,7 @@
         </div>
         <p id="preset-save-notice" class="appearance-notice" role="status" hidden></p>
       </div>
-      <section class="card settings-card" id="appearance-presets">
+      <section class="card settings-card" id="appearance-presets" data-page-section="Presets">
         <header class="card-header">
           <div class="settings-title"><span class="metric-icon icon" aria-hidden="true">dark_mode</span><h2>Appearance presets</h2></div>
           <button class="button secondary small" type="button" id="preset-add" disabled><span class="icon" aria-hidden="true">add</span>New preset</button>
@@ -434,18 +420,18 @@
           </div>
         </fieldset>
       </section>
-      <section class="card settings-card" id="bundled-themes" aria-labelledby="bundled-themes-title">
+      <section class="card settings-card" id="bundled-themes" data-page-section="Bundled themes" aria-labelledby="bundled-themes-title">
         <header class="card-header">
           <div class="settings-title"><span class="metric-icon icon" aria-hidden="true">palette</span><h2 id="bundled-themes-title">Bundled themes</h2></div>
         </header>
         <fieldset class="preset-controls" id="bundled-theme-controls" aria-labelledby="bundled-themes-title" disabled>
-          <p class="field-help">Choose a theme to add it to your presets. You can edit, export, or schedule it there.</p>
+          <p class="field-help">Choose a theme to preview it. Click <strong>Save to presets</strong> to keep a copy.</p>
           <div class="segmented bundled-theme-groups" id="bundled-theme-groups" role="group" aria-label="Theme collections"></div>
           <p class="appearance-notice bundled-theme-notice" id="bundled-theme-notice" role="status" hidden></p>
           <div class="preset-gallery" id="bundled-theme-gallery" role="group" aria-label="Bundled themes"></div>
         </fieldset>
       </section>
-      <section class="card settings-card" id="appearance-settings">
+      <section class="card settings-card" id="appearance-settings" data-page-section="Theme and colors">
         <header class="card-header"><div class="settings-title"><span class="metric-icon icon" aria-hidden="true">dark_mode</span><h2>Theme and colors</h2></div></header>
         <div class="settings-row">
           <label for="theme">Theme</label>
@@ -499,7 +485,7 @@
         </fieldset>
       </section>
 
-      <section class="card settings-card" id="dashboard-background-settings">
+      <section class="card settings-card" id="dashboard-background-settings" data-page-section="Background">
         <header class="card-header">
           <div class="settings-title"><span class="metric-icon icon" aria-hidden="true">upload</span><h2 id="background-title">Dashboard background</h2></div>
         </header>
@@ -572,7 +558,7 @@
         </fieldset>
       </section>
 
-      <section class="card settings-card" id="dashboard-panel-settings">
+      <section class="card settings-card" id="dashboard-panel-settings" data-page-section="Panel settings">
         <header class="card-header">
           <div class="settings-title"><span class="metric-icon icon" aria-hidden="true">settings</span><h2 id="panel-style-title">Dashboard panels</h2></div>
         </header>
@@ -669,7 +655,7 @@
         </fieldset>
       </section>
 
-      <section class="card settings-card" id="appearance-layout-settings">
+      <section class="card settings-card" id="appearance-layout-settings" data-page-section="Layout and charts">
         <header class="card-header"><h2>Layout and charts</h2></header>
         <fieldset class="appearance-fields editable-rows" data-appearance-controls aria-label="Dashboard layout and charts" disabled>
           <h3>Overview widgets</h3>
@@ -703,7 +689,7 @@
         </fieldset>
       </section>
 
-      <section class="card settings-card" id="sidebar-appearance-settings">
+      <section class="card settings-card" id="sidebar-appearance-settings" data-page-section="Sidebar">
         <header class="card-header">
           <div class="settings-title"><span class="metric-icon icon" aria-hidden="true">settings</span><h2 id="sidebar-appearance-title">Sidebar appearance</h2></div>
         </header>
@@ -779,7 +765,7 @@
         </fieldset>
       </section>
 
-      <section class="card settings-card" id="popup-settings">
+      <section class="card settings-card" id="popup-settings" data-page-section="Toolbar popup">
         <header class="card-header">
           <div class="settings-title"><span class="metric-icon icon" aria-hidden="true">arrow_outward</span><h2 id="popup-settings-title">Toolbar popup</h2></div>
         </header>
@@ -998,7 +984,7 @@
 
     <section class="settings-grid" id="settings-panel" hidden aria-label="Preferences">
       <p class="notice" id="settings-notice" role="status" hidden></p>
-      <section class="card settings-card" id="tracking-settings">
+      <section class="card settings-card" id="tracking-settings" data-page-section="Tracking">
         <header class="card-header"><div class="settings-title"><span class="metric-icon icon" aria-hidden="true">schedule</span><h2>Tracking</h2></div></header>
         <form id="cutoff-form" class="settings-row">
           <div>
@@ -1057,7 +1043,7 @@
         </form>
       </section>
 
-      <section class="card settings-card" id="reporting-settings">
+      <section class="card settings-card" id="reporting-settings" data-page-section="Reporting">
         <header class="card-header"><div class="settings-title"><span class="metric-icon icon" aria-hidden="true">bar_chart</span><h2>Reporting</h2></div></header>
         <div class="settings-row">
           <label for="combined-toggle">Show active work + short idle in the toolbar popup</label>
@@ -1088,7 +1074,7 @@
         </form>
       </section>
 
-      <section class="card settings-card" id="workflows-settings">
+      <section class="card settings-card" id="workflows-settings" data-page-section="Rules and goals">
         <header class="card-header"><h2>Rules and goals</h2></header>
         <form class="settings-block" id="rules-form">
           <div><h3>Automatic labeling</h3><p>Enter at least one condition and one result. The first matching rule with a category or project wins. Tags from matching rules are combined.</p></div>
@@ -1126,7 +1112,7 @@
         </form>
       </section>
 
-      <section class="card settings-card" id="connections-settings">
+      <section class="card settings-card" id="connections-settings" data-page-section="Connections">
         <header class="card-header"><h2>Connections</h2></header>
         <div class="settings-block">
           <div><h3>Desktop tracking</h3><p>Count foreground Linux applications as active work while you’re using them. This requires the desktop companion.</p></div>
@@ -1154,7 +1140,7 @@
         </form>
       </section>
 
-      <section class="card settings-card" id="history-settings">
+      <section class="card settings-card" id="history-settings" data-page-section="History">
         <header class="card-header"><div class="settings-title"><span class="metric-icon icon" aria-hidden="true">database</span><h2>History</h2></div></header>
         <div class="settings-row">
           <div><h3>Backup and restore</h3><p>Save a copy of your history or merge a previous backup into this browser.</p></div>
@@ -1182,7 +1168,7 @@
         </form>
       </section>
 
-      <section class="card settings-card" id="about-settings" aria-labelledby="about-title">
+      <section class="card settings-card" id="about-settings" data-page-section="About" aria-labelledby="about-title">
         <header class="card-header">
           <div class="settings-title"><span class="metric-icon icon" aria-hidden="true">schedule</span><h2 id="about-title">About</h2></div>
         </header>

@@ -24,6 +24,7 @@ export function bindAppearancePresetControls(selectPreset, selectBundledTheme, c
   const add = byId("preset-add");
   const rename = byId("preset-rename");
   const remove = byId("preset-delete");
+  const exportPreset = byId("export-preset");
   const moveEarlier = byId("preset-move-earlier");
   const moveLater = byId("preset-move-later");
   const mode = byId("preset-switch-mode");
@@ -49,7 +50,6 @@ export function bindAppearancePresetControls(selectPreset, selectBundledTheme, c
   let themeGroup = bundledThemeGroups[0];
   let renderedGroup;
   let bundledCards = [];
-  let addingTheme = false;
 
   function createCard(id, onSelect) {
     const button = element("button", "preset-card");
@@ -99,19 +99,6 @@ export function bindAppearancePresetControls(selectPreset, selectBundledTheme, c
     }
   }
 
-  async function pickBundledTheme(theme) {
-    if (addingTheme) return;
-    addingTheme = true;
-    bundledNotice.hidden = true;
-    bundledGallery.setAttribute("aria-busy", "true");
-    try {
-      await selectBundledTheme(theme, bundledNotice);
-    } finally {
-      addingTheme = false;
-      bundledGallery.removeAttribute("aria-busy");
-    }
-  }
-
   const groupButtons = bundledThemeGroups.map(group => {
     const button = element("button", "", group.name);
     button.type = "button";
@@ -132,11 +119,13 @@ export function bindAppearancePresetControls(selectPreset, selectBundledTheme, c
         button.setAttribute("aria-pressed", String(bundledThemeGroups[index] === themeGroup));
       }
       bundledGallery.setAttribute("aria-label", `${themeGroup.name} themes`);
+      bundledGallery.dataset.collection = themeGroup.id;
       bundledCards = themeGroup.themes.map(theme => {
-        const card = createCard(`template-${theme.id}`, () => pickBundledTheme(theme));
+        const card = createCard(`template-${theme.id}`, () => selectBundledTheme(theme, bundledNotice));
         const wallpaper = bundledWallpaper(theme);
         if (wallpaper) card.preview.querySelector(".wallpaper").style.setProperty("--wallpaper-image", `url("${wallpaper}")`);
         card.title.textContent = theme.name;
+        card.status.textContent = "Previewing";
         card.unsaved.hidden = true;
         if (theme.variant) card.button.append(element("span", "preset-card-variant", theme.variant));
         return { ...card, theme, wallpaper };
@@ -148,10 +137,9 @@ export function bindAppearancePresetControls(selectPreset, selectBundledTheme, c
         paintPresetThumbnail(preview, theme.appearance, state.scheme);
         preview.toggleAttribute("data-wallpaper", Boolean(wallpaper));
       }
-      const added = findAppearancePreset(state.library, theme.id);
-      status.hidden = !added;
-      status.textContent = state.active.id === theme.id ? "In use" : "Added";
-      button.setAttribute("aria-pressed", String(edited.id === theme.id));
+      const previewing = edited.bundledId === theme.id;
+      status.hidden = !previewing;
+      button.setAttribute("aria-pressed", String(previewing));
     }
   }
 
@@ -170,7 +158,7 @@ export function bindAppearancePresetControls(selectPreset, selectBundledTheme, c
   function resetSwitchForm() {
     previousTime = undefined;
     switchTime.value = "";
-    switchPreset.value = edited.id;
+    switchPreset.value = edited.bundledId ? library.manualId : edited.id;
     switchSave.textContent = "Add switch";
     switchCancel.hidden = true;
     scheduleNotice.hidden = true;
@@ -246,17 +234,21 @@ export function bindAppearancePresetControls(selectPreset, selectBundledTheme, c
     }
   });
 
-  return (next, selected, drafts, saving) => {
+  return (next, selected, drafts, { saving, loading }) => {
     state = next;
     edited = selected;
-    bundledControls.disabled = add.disabled = byId("preset-controls").disabled = saving;
-    remove.disabled = state.library.presets.length === 1;
+    const previewing = Boolean(edited.bundledId);
+    bundledControls.disabled = byId("preset-controls").disabled = saving;
+    bundledGallery.setAttribute("aria-busy", String(loading));
+    add.disabled = saving || previewing;
+    rename.disabled = exportPreset.disabled = previewing;
+    remove.disabled = previewing || state.library.presets.length === 1;
     const position = state.library.presets.findIndex(preset => preset.id === edited.id);
-    moveEarlier.disabled = position === 0;
-    moveLater.disabled = position === state.library.presets.length - 1;
+    moveEarlier.disabled = position <= 0;
+    moveLater.disabled = previewing || position === state.library.presets.length - 1;
     renderCards(state, drafts);
     renderBundledCards();
-    byId("preset-editing").textContent = `Editing ${edited.name}`;
+    byId("preset-editing").textContent = `${previewing ? "Previewing" : "Editing"} ${edited.name}`;
     if (library !== state.library) {
       library = state.library;
       setOptions(light, library, library.lightId);

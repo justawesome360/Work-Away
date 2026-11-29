@@ -17,6 +17,11 @@ import { bindChartGrouping, createChartGroups } from "./chart-grouping.js";
 const PAGE_SIZE = 30;
 const headings = { overview: "Overview", timeline: "Timeline", graphs: "Graphs", calendar: "Calendar", appearance: "Appearance", settings: "Settings" };
 const preferencesDescriptions = { appearance: "Theme, colors, and display options", settings: "Tracking, reporting, and history" };
+const pagePanels = Object.fromEntries(Object.keys(headings).map(name => [name, byId(`${name}-panel`)]));
+const sectionPages = new Map(Object.entries(pagePanels).flatMap(([name, panel]) =>
+  Array.from(panel.querySelectorAll("[data-page-section]"), section => [section.id, name])));
+const contentsNav = byId("page-contents");
+const contentsList = byId("page-contents-list");
 const presets = { today: 1, week: 7, month: 30 };
 const chartPhases = ["work", "pause", "idle"];
 const domainSearch = byId("search");
@@ -53,6 +58,9 @@ let request = 0;
 let progress;
 let liveStatus;
 let statusLoading = false;
+let contentsKey;
+let currentRoute;
+let sectionToFocus;
 const renderReportingSettings = bindReportingSettings(applyPreferences);
 const renderWorkflowSettings = bindWorkflowSettings(applyPreferences, load);
 const renderExtraReports = bindExtraReports(showTimeline);
@@ -68,7 +76,9 @@ const openEntry = bindEntryEditor(async (entry, type, previousEntry) => {
   else await load();
 });
 document.addEventListener("widget-layout", () => {
-  if (page === "overview" && loaded) renderOverview();
+  if (page !== "overview") return;
+  if (loaded) renderOverview();
+  renderPageContents();
 });
 const openNote = bindWorkflows({
   reload: () => page === "calendar" ? calendar.load() : load(),
@@ -85,18 +95,21 @@ const calendar = bindCalendar({
 function showPage() {
   const previousPage = page;
   const route = location.hash.slice(1) || "overview";
-  const target = byId(route);
-  const settingsSection = target?.matches(":is(#appearance-panel, #settings-panel) > .settings-card") ? target : null;
-  const nextPage = settingsSection ? settingsSection.parentElement.id.replace(/-panel$/, "") : route;
+  const sectionPage = sectionPages.get(route);
+  const nextPage = sectionPage ?? route;
   if (Object.hasOwn(headings, nextPage)) page = nextPage;
-  if (previousPage !== page || Object.hasOwn(preferencesDescriptions, route)) window.scrollTo(0, 0);
+  if (currentRoute !== route) {
+    currentRoute = route;
+    sectionToFocus = sectionPage ? byId(route) : undefined;
+    if (!sectionPage && Object.hasOwn(headings, route)) window.scrollTo(0, 0);
+  }
   if (previousPage !== page) {
     byId("report-notice").hidden = true;
     document.querySelector(".tab-details:popover-open")?.hidePopover();
   }
   byId("heading").textContent = headings[page];
-  for (const name of Object.keys(headings)) {
-    byId(`${name}-panel`).hidden = name !== page;
+  for (const [name, panel] of Object.entries(pagePanels)) {
+    panel.hidden = name !== page;
     const link = document.querySelector(`[data-page="${name}"]`);
     if (page === name) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
@@ -104,8 +117,6 @@ function showPage() {
   const isPreferences = Object.hasOwn(preferencesDescriptions, page);
   byId("main").dataset.page = page;
   byId("page-header").classList.toggle("card", isPreferences);
-  byId("settings-nav").hidden = page !== "settings";
-  byId("appearance-nav").hidden = page !== "appearance";
   const showRange = !isPreferences && page !== "calendar";
   for (const control of [exportButton, byId("range-bar"), byId("open-day-note"), byId("open-timesheet")]) control.hidden = !showRange;
   byId("period-label").textContent = preferencesDescriptions[page] ?? (page === "calendar" ? "" : rangeLabel(from, to));
@@ -113,8 +124,7 @@ function showPage() {
   showAppearancePage(page === "appearance");
   renderRangeControls();
   renderCurrentPage();
-  if (settingsSection) focusSettingsSection(settingsSection);
-  if (previousPage === "graphs" && page === "timeline") {
+  if (previousPage === "graphs" && page === "timeline" && !sectionPage) {
     const heading = byId("heading");
     heading.tabIndex = -1;
     heading.focus({ preventScroll: true });
@@ -133,9 +143,9 @@ function renderCurrentPage() {
     renderGraphs(loaded ? { sessions, from, to, preferences } : undefined, !byId("report-error").hidden);
     renderExtraReports(loaded ? { sessions, from, to } : undefined);
   }
-  if (!loaded) return;
-  if (page === "overview") renderOverview();
-  if (page === "timeline") renderTimeline();
+  if (loaded && page === "overview") renderOverview();
+  if (loaded && page === "timeline") renderTimeline();
+  renderPageContents();
 }
 
 function renderPreferences() {
@@ -562,15 +572,50 @@ async function applyPreferences(patch, success, feedback = notice) {
   }
 }
 
-function jumpToSettings(id) {
+function jumpToSection(id) {
   const hash = `#${id}`;
-  if (location.hash === hash) focusSettingsSection(byId(id));
+  if (location.hash === hash) focusPageSection(byId(id));
   else location.hash = hash;
 }
 
-function focusSettingsSection(section) {
+function renderPageContents() {
+  const sections = Array.from(pagePanels[page].querySelectorAll("[data-page-section]"))
+    .filter(section => !section.closest("[hidden]") && !section.closest("[data-widget-hidden]"));
+  const key = sections.map(section => section.id).join(" ");
+  if (contentsKey !== key) {
+    contentsKey = key;
+    contentsList.replaceChildren(...sections.map(section => {
+      const item = element("li");
+      const link = element("a", "", section.dataset.pageSection);
+      const hash = `#${section.id}`;
+      link.setAttribute("href", hash);
+      link.addEventListener("click", event => {
+        if (location.hash !== hash || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        event.preventDefault();
+        focusPageSection(section);
+      });
+      item.append(link);
+      return item;
+    }));
+  }
+  contentsNav.hidden = !sections.length;
+  for (const link of contentsList.querySelectorAll("a")) {
+    if (link.getAttribute("href") === location.hash) link.setAttribute("aria-current", "location");
+    else link.removeAttribute("aria-current");
+  }
+  if (sections.includes(sectionToFocus)) {
+    focusPageSection(sectionToFocus);
+    sectionToFocus = undefined;
+  }
+}
+
+function focusPageSection(section) {
+  if (page === "appearance") {
+    const bar = byId("preset-save-bar");
+    section.style.setProperty("--section-scroll-margin", `${bar.offsetHeight + 22}px`);
+  }
   section.scrollIntoView({ block: "start" });
-  const heading = section.querySelector("h2");
+  const heading = section.querySelector("h2") ?? section;
   heading.tabIndex = -1;
   heading.focus({ preventScroll: true });
 }
@@ -642,10 +687,7 @@ byId("previous-page").addEventListener("click", () => { pageIndex -= 1; renderTi
 byId("next-page").addEventListener("click", () => { pageIndex += 1; renderTimeline(); });
 exportButton.addEventListener("click", () => exportCsv(page === "timeline" ? filtered : sessions, from, to, preferences.categories));
 byId("add-entry").addEventListener("click", () => openEntry(null, to));
-byId("open-backup").addEventListener("click", () => jumpToSettings("history-settings"));
-for (const button of document.querySelectorAll("[data-settings-section]")) {
-  button.addEventListener("click", () => jumpToSettings(button.dataset.settingsSection));
-}
+byId("open-backup").addEventListener("click", () => jumpToSection("history-settings"));
 byId("schedule-override").addEventListener("click", async event => {
   const button = event.currentTarget;
   button.disabled = true;

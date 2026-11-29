@@ -50,7 +50,11 @@ In **Settings → History**, use **Back up JSON** to download your sessions, cor
 
 Open **Appearance → Presets** to manage complete looks. Your current appearance starts as **Default**. **New preset** copies the selected preset’s saved appearance, including its images. Click a thumbnail to select it, then use **Rename** or edit its appearance controls below. Use the arrows to move the selected preset earlier or later in the saved order.
 
-**Bundled themes** offers 42 looks in four collections. Choose from six black-and-white themes, 12 vibrant and pastel color themes, 12 creative themes, and 12 Aero and Y2K themes. Choosing one adds an editable copy to your presets. The wallpapers are included with the extension and work offline.
+**Bundled themes** offers 44 looks in four collections. Choose from eight black-and-white themes, 12 vibrant and pastel color themes, 12 creative themes, and 12 Aero and Y2K themes. Click a theme to preview it in Appearance. Choose **Save to presets** to keep an editable copy or **Exit preview** to return to the previous look. The wallpapers are included with the extension and work offline.
+
+Bundled themes start with 50% transparency and 5 px blur for panels and glass finishes.
+
+Use **On this page** in the sidebar to jump to a section of the current dashboard page.
 
 Edits preview in Appearance and stay with their preset while the dashboard is open. Click **Save preset** to apply them or **Discard changes** to restore that preset’s saved appearance.
 
