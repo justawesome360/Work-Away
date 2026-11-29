@@ -48,7 +48,9 @@ In **Settings → History**, use **Back up JSON** to download your sessions, cor
 
 ## Appearance
 
-Open **Appearance → Presets** to manage complete looks. Your current appearance starts as **Default**. **New preset** copies the selected look, including its images. Click a thumbnail to select it, then use **Rename** or edit its appearance controls below. Use the arrows to move the selected preset earlier or later in the saved order.
+Open **Appearance → Presets** to manage complete looks. Your current appearance starts as **Default**. **New preset** copies the selected preset’s saved appearance, including its images. Click a thumbnail to select it, then use **Rename** or edit its appearance controls below. Use the arrows to move the selected preset earlier or later in the saved order.
+
+Edits preview in Appearance and stay with their preset while the dashboard is open. Click **Save preset** to apply them or **Discard changes** to restore that preset’s saved appearance.
 
 - **Manual** applies the preset you click. A single preset works, and you can switch its theme directly under **Theme and colors**.
 - **Match device theme** lets you choose separate presets for the light and dark preferences reported by your browser. Click a thumbnail to preview and edit that preset while automatic switching continues.
@@ -58,7 +60,7 @@ Each preset has its own theme, colors, background, panels, sidebar, and toolbar 
 
 The default uses Morning Mist accents, 50% panel transparency, and theme colors for the background and panels. Blur and glass start off. The sidebar and toolbar popup follow the dashboard appearance.
 
-Each vibrant or pastel preset sets both accents to the selected color. **Active**, **Short idle**, and **Long idle** use the next three colors in the same row, wrapping back to the start. For example, High Tide uses Grape Soda purple for Active. Choose any of the five colors individually to customize the palette. Active controls the active-time series and progress bars. **Accent 2** controls secondary buttons, settings icons, borders, and appearance controls.
+Each vibrant or pastel preset sets both accents to the selected color and makes the panel outline follow **Accent 1**. **Active**, **Short idle**, and **Long idle** use the next three colors in the same row, wrapping back to the start. For example, High Tide uses Grape Soda purple for Active. Choose any of the five colors individually to customize the palette. Active controls the active-time series and progress bars. **Accent 2** controls secondary buttons, settings icons, and control borders.
 
 Under **Dashboard background**, choose **Solid color** to pick a preset, use a custom color, or follow the theme color. The background and accent preset lists use the same names. Switch to **Image** to upload a photo and adjust its blur and overlay. Switching between solid color and image keeps both choices in your browser profile.
 
@@ -66,9 +68,11 @@ Turn on **Glass finish on background** to layer a glass style or custom texture 
 
 Under **Dashboard panels**, choose a panel color or use the theme color. Panel transparency ranges from a solid fill at 0% to clear at 100%. Blur behind panels applies to the wallpaper. Turn on **Glass finish** to choose Glossy, Aero, Water, Crystal, Space, or Aurora, or upload a custom texture. Use **Glass color** to tint the finish and **Use original color** to restore its original look. Glass transparency fades the finish from full strength to invisible. **Glass blur** softens the design while leaving text sharp. Saturation ranges from grayscale at 0% to extra color at 200% for colored or tinted finishes. Glass textures are stored locally in the browser profile.
 
+Set **Panel outline** to **Outline**, **Off**, or **Neon glow**. Choose an outline color or click **Use Accent 1** to let the outline follow the primary accent.
+
 Under **Sidebar appearance**, give the sidebar its own color, transparency, blur, and glass finish. Turn on **Sync with dashboard panels** to use the dashboard panel settings there too. Turning sync off restores your sidebar choices.
 
-Under **Toolbar popup**, turn on **Sync with dashboard appearance** to use the dashboard’s background, palette, and panel effects in the toolbar menu. With sync off, choose a separate background or image, accents, panel color, transparency, blur, and glass finish. Custom popup choices are saved when you switch sync on. The gear in the popup opens these controls directly.
+Under **Toolbar popup**, turn on **Sync with dashboard appearance** to use the dashboard’s background, palette, and panel effects in the toolbar menu. With sync off, choose a separate background or image, accents, panel color, outline, transparency, blur, and glass finish. Saving with sync on keeps your custom popup settings for later. The gear in the popup opens these controls directly.
 
 ## Transfer settings
 

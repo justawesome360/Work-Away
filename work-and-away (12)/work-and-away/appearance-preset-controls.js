@@ -1,4 +1,4 @@
-import { paintPresetThumbnail, releasePresetThumbnail } from "./appearance.js";
+import { mergeAppearance, paintPresetThumbnail, releasePresetThumbnail } from "./appearance.js";
 import { findAppearancePreset } from "./appearance-presets.js";
 import { byId, element, symbol } from "./view.js";
 
@@ -50,14 +50,17 @@ export function bindAppearancePresetControls(selectPreset, commit) {
     for (const filter of preview.querySelectorAll("[data-tint]")) filter.id = preview.dataset.tintPrefix + "-" + filter.dataset.tint;
     const label = element("span", "preset-card-label");
     const title = element("span", "preset-card-name");
+    const badges = element("span", "preset-card-status");
     const status = element("span", "preset-card-active", "In use");
-    label.append(title, status);
+    const unsaved = element("span", "preset-card-unsaved", "Unsaved");
+    badges.append(status, unsaved);
+    label.append(title, badges);
     button.append(preview, label);
     button.addEventListener("click", () => selectPreset(id));
-    return { button, preview, title, status };
+    return { button, preview, title, status, unsaved };
   }
 
-  function renderCards(state, draft) {
+  function renderCards(state, drafts) {
     const ids = new Set(state.library.presets.map(preset => preset.id));
     for (const [id, card] of cards) {
       if (ids.has(id)) continue;
@@ -71,14 +74,17 @@ export function bindAppearancePresetControls(selectPreset, commit) {
       cards.set(preset.id, card);
       if (card.button !== position) gallery.insertBefore(card.button, position);
       position = card.button.nextElementSibling;
-      const appearance = draft?.id === preset.id ? draft.appearance : preset.appearance;
-      if (card.appearance !== appearance || card.scheme !== state.scheme) {
+      const draft = drafts.get(preset.id);
+      if (card.saved !== preset.appearance || card.draft !== draft || card.scheme !== state.scheme) {
+        const appearance = draft ? mergeAppearance(preset.appearance, draft) : preset.appearance;
         paintPresetThumbnail(card.preview, appearance, state.scheme);
-        card.appearance = appearance;
+        card.saved = preset.appearance;
+        card.draft = draft;
         card.scheme = state.scheme;
       }
       card.title.textContent = preset.name;
       card.status.hidden = preset.id !== state.active.id;
+      card.unsaved.hidden = !draft;
       card.button.setAttribute("aria-pressed", String(preset.id === edited.id));
     }
   }
@@ -174,14 +180,14 @@ export function bindAppearancePresetControls(selectPreset, commit) {
     }
   });
 
-  return (state, selected, draft) => {
+  return (state, selected, drafts, saving) => {
     edited = selected;
-    add.disabled = byId("preset-controls").disabled = false;
+    add.disabled = byId("preset-controls").disabled = saving;
     remove.disabled = state.library.presets.length === 1;
     const position = state.library.presets.findIndex(preset => preset.id === edited.id);
     moveEarlier.disabled = position === 0;
     moveLater.disabled = position === state.library.presets.length - 1;
-    renderCards(state, draft);
+    renderCards(state, drafts);
     byId("preset-editing").textContent = `Editing ${edited.name}`;
     if (library !== state.library) {
       library = state.library;

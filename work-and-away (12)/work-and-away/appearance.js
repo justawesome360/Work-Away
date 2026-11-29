@@ -2,6 +2,7 @@ import { colorKeys, hexColor, readColors } from "./palette.js";
 import { THEMES } from "./preferences.js";
 
 const panelLimits = { transparency: 100, blur: 28 };
+const panelOutlineStyles = ["outline", "off", "glow"];
 export const defaultCornerRadius = 17;
 export const maxCornerRadius = 48;
 
@@ -172,10 +173,13 @@ function applyGlass(surface, filterId, { glass, style, intensity, glassTranspare
 }
 
 function applySurface(surface, filterId, settings, appearance) {
-  const { transparency, blur, color } = settings;
+  const { transparency, blur, color, outlineStyle, outlineColor } = settings;
   surface.toggleAttribute("data-translucent-panels", transparency > 0);
   surface.style.setProperty("--panel-opacity", `${100 - transparency}%`);
   surface.style.setProperty("--panel-blur", `${blur}px`);
+  surface.style.setProperty("--panel-outline-color", outlineColor ?? "");
+  if (outlineStyle) surface.dataset.panelOutline = outlineStyle;
+  else surface.removeAttribute("data-panel-outline");
   applySurfaceColor(surface, color, appearance);
   applyGlass(surface, filterId, settings);
 }
@@ -205,6 +209,8 @@ function panelSettings(appearance) {
     glassBlur: appearance.glassBlur,
     image: appearance.glassImage,
     color: appearance.panelColor,
+    outlineStyle: appearance.panelOutlineStyle,
+    outlineColor: appearance.panelOutlineColor ?? appearance.accent,
     glassColor: appearance.glassColor,
   };
 }
@@ -246,6 +252,8 @@ function readSurfaceAppearance(saved) {
     panelTransparency: numberSetting(saved.panelTransparency, panelLimits.transparency, 50),
     panelBlur: numberSetting(saved.panelBlur, panelLimits.blur, 0),
     panelColor: hexColor(saved.panelColor, null),
+    panelOutlineStyle: panelOutlineStyles.includes(saved.panelOutlineStyle) ? saved.panelOutlineStyle : "outline",
+    panelOutlineColor: hexColor(saved.panelOutlineColor, null),
     glassPanels: saved.glassPanels === true,
     glassStyle: glassStyle(saved.glassStyle),
     glassIntensity: numberSetting(saved.glassIntensity, 100, 50),

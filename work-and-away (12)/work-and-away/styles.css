@@ -95,10 +95,12 @@
 }
 
 :is(.workspace, .rail, .popup-panels, .preset-mini-surface) {
+  --panel-outline-color: initial;
+  --panel-finish-shadow: initial;
   --panel-fill: color-mix(in srgb, var(--panel-base, var(--surface)) var(--panel-opacity), transparent);
   --panel-filter: none;
-  --panel-border: var(--border);
-  --panel-shadow: var(--shadow);
+  --panel-border: var(--panel-outline-color, var(--border));
+  --panel-shadow: var(--panel-finish-shadow, var(--shadow));
 }
 
 :is(.workspace, .rail, .popup-panels, .preset-mini-surface) {
@@ -158,8 +160,20 @@
 
 [data-glass-panels] {
   --glass-saturation: saturate(calc(1 + (var(--glass-saturation-factor, var(--glass-chroma)) - 1) * var(--glass-opacity)));
-  --panel-border: color-mix(in srgb, var(--border), white calc(48% * var(--glass-strength) * var(--glass-opacity)));
-  --panel-shadow: inset 0 1px 0 var(--glass-rim), inset 0 -1px 0 var(--glass-base-rim), var(--shadow);
+  --panel-border: var(--panel-outline-color, color-mix(in srgb, var(--border), white calc(48% * var(--glass-strength) * var(--glass-opacity))));
+  --panel-finish-shadow: inset 0 1px 0 var(--glass-rim), inset 0 -1px 0 var(--glass-base-rim), var(--shadow);
+}
+
+[data-panel-outline="off"] {
+  --panel-border: transparent;
+  --panel-shadow: var(--shadow);
+}
+
+[data-panel-outline="glow"] {
+  --panel-shadow:
+    0 0 5px color-mix(in srgb, var(--panel-border) 86%, transparent),
+    0 0 16px color-mix(in srgb, var(--panel-border) 48%, transparent),
+    var(--panel-finish-shadow, var(--shadow));
 }
 
 :is([data-glass-style="glossy"], [data-glass-style="aero"]) {
@@ -298,7 +312,7 @@ a { color: inherit; text-decoration: none; }
     var(--panel-fill);
   backdrop-filter: var(--panel-filter);
 }
-.rail[data-glass-panels] { box-shadow: var(--panel-shadow); }
+.rail:is([data-glass-panels], [data-panel-outline="glow"]) { box-shadow: var(--panel-shadow); }
 .rail[data-translucent-panels]:not([data-panel-color]) { --muted: var(--panel-muted); }
 .rail:is([data-glass-style="water"], [data-glass-style="space"], [data-glass-style="aurora"]) {
   --glass-pattern-mask: linear-gradient(#0005 18%, #000a 39%, #000 73%, #0008);
@@ -640,6 +654,7 @@ dialog::backdrop { background: #0d0c26a2; }
 .popup-option-fields > .button { justify-self: start; }
 .background-glass-controls { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
 .surface-color-row { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
+.panel-outline-field { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 7px 11px; font-weight: 640; }
 .panel-sliders { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 12px 22px; }
 .glass-settings { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
 .glass-settings h3 { font-size: 13px; font-weight: 650; }
@@ -750,7 +765,7 @@ dialog::backdrop { background: #0d0c26a2; }
   color: var(--ink);
 }
 .popup-panels:is([data-translucent-panels], [data-glass-panels], [data-panel-color]) .popup-launch:hover {
-  border-color: var(--accent);
+  background: color-mix(in srgb, var(--panel-fill) 90%, var(--accent-color));
 }
 .popup-launch-text { display: grid; gap: 2px; flex: 1; min-width: 0; }
 .popup-launch-text strong { font-size: 16px; line-height: 1.15; font-weight: 690; }

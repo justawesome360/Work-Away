@@ -1,4 +1,4 @@
-import { applyBackground, glassStyles, mergeAppearance, paintAppearance, setImageProperty } from "./appearance.js";
+import { applyBackground, glassStyles, mergeAppearance, paintAppearance, readAppearanceSettings, setImageProperty } from "./appearance.js";
 import { findAppearancePreset } from "./appearance-presets.js";
 import { bindAppearancePresetControls } from "./appearance-preset-controls.js";
 import { watchAppearance } from "./appearance-runtime.js";
@@ -9,9 +9,9 @@ import { byId, element, setTheme } from "./view.js";
 const popupScope = "popupAppearance";
 const inScope = (patch, scope) => scope ? { [scope]: patch } : patch;
 const settingsFor = scope => scope ? appearance[scope] : appearance;
-const backgroundScopes = [["", undefined], ["popup-", popupScope]];
+const surfaceScopes = [["", undefined], ["popup-", popupScope]];
 const backgroundGlassTemplate = byId("background-glass-template");
-for (const [prefix] of backgroundScopes) {
+for (const [prefix] of surfaceScopes) {
   const controls = backgroundGlassTemplate.content.cloneNode(true);
   for (const attribute of ["id", "for", "aria-controls", "aria-labelledby"]) {
     for (const node of controls.querySelectorAll(`[${attribute}]`)) {
@@ -32,8 +32,10 @@ const optionalColors = [
   ["canvasColor", "popup-canvas-color", "reset-popup-canvas", "--canvas-base", popupScope],
   ["panelColor", "popup-panel-color", "reset-popup-panel-color", "--surface-base", popupScope],
   ["glassColor", "popup-glass-color", "reset-popup-glass-color", null, popupScope],
-  ...backgroundScopes.map(([prefix, scope]) =>
-    ["backgroundGlassColor", `${prefix}background-glass-color`, `reset-${prefix}background-glass-color`, null, scope]),
+  ...surfaceScopes.flatMap(([prefix, scope]) => [
+    ["panelOutlineColor", `${prefix}panel-outline-color`, `reset-${prefix}panel-outline-color`, null, scope],
+    ["backgroundGlassColor", `${prefix}background-glass-color`, `reset-${prefix}background-glass-color`, null, scope],
+  ]),
 ].map(([key, input, reset, color, scope]) => ({ key, input: byId(input), reset: byId(reset), color, scope }));
 const colorInputs = [
   ...colorKeys.map(key => [key, `${key}-color`]),
@@ -67,14 +69,14 @@ const sliders = [
   ["glassTransparency", "popup-glass-transparency", "%", false, popupScope],
   ["glassSaturation", "popup-glass-saturation", "%", false, popupScope],
   ["glassBlur", "popup-glass-blur", " px", false, popupScope],
-  ...backgroundScopes.flatMap(([prefix, scope]) => [
+  ...surfaceScopes.flatMap(([prefix, scope]) => [
     ["backgroundGlassIntensity", `${prefix}background-glass-intensity`, "%", false, scope],
     ["backgroundGlassTransparency", `${prefix}background-glass-transparency`, "%", false, scope],
     ["backgroundGlassSaturation", `${prefix}background-glass-saturation`, "%", false, scope],
     ["backgroundGlassBlur", `${prefix}background-glass-blur`, " px", false, scope],
   ]),
 ].map(([key, id, unit, requiresImage = false, scope]) => [key, byId(id), byId(`${id}-value`), unit, requiresImage, scope]);
-const backgrounds = backgroundScopes.map(([prefix, scope]) => ({
+const backgrounds = surfaceScopes.map(([prefix, scope]) => ({
   scope,
   mode: byId(`${prefix}background-mode`),
   solid: byId(`${prefix}solid-background-settings`),
@@ -84,21 +86,33 @@ const backgrounds = backgroundScopes.map(([prefix, scope]) => ({
   glass: byId(`${prefix}background-glass-settings`),
   texture: byId(`${prefix}background-glass-image-controls`),
 }));
+const outlines = surfaceScopes.map(([prefix, scope]) => ({
+  scope,
+  style: byId(`${prefix}panel-outline-style`),
+  colors: byId(`${prefix}panel-outline-colors`),
+}));
 const toggles = [
   ["glassPanels", byId("glass-panels")],
   ["sidebarSync", byId("sidebar-sync")],
   ["sidebarGlass", byId("sidebar-glass")],
   ["popupSync", byId("popup-sync")],
   ["glassPanels", byId("popup-glass-panels"), popupScope],
-  ...backgroundScopes.map(([prefix, scope]) => ["backgroundGlass", byId(`${prefix}background-glass-enabled`), scope]),
+  ...surfaceScopes.map(([prefix, scope]) => ["backgroundGlass", byId(`${prefix}background-glass-enabled`), scope]),
 ];
 const notice = byId("appearance-notice");
 const theme = byId("theme");
+const cornerRadius = byId("corner-radius");
+const saveButton = byId("preset-save");
+const discardButton = byId("preset-discard");
+const saveStatus = byId("preset-save-status");
+const saveNotice = byId("preset-save-notice");
+const drafts = new Map();
+const imageLoads = new Map();
 let appearance;
 let state;
 let appearanceOpen = false;
 let editingId = "";
-let draft;
+let savingPreset = false;
 let saving = Promise.resolve();
 
 const presetColorLabels = {
@@ -133,7 +147,8 @@ function renderPresets(id, key, scope) {
         swatch.append(sample);
       }
       button.append(swatch, element("span", "", preset.name));
-      button.addEventListener("click", () => save(inScope(colors, scope)));
+      const patch = key === "accent" ? { ...colors, panelOutlineColor: null } : colors;
+      button.addEventListener("click", () => preview(inScope(patch, scope)));
       grid.append(button);
       choices.push({ button, colors, scope });
     }
@@ -159,7 +174,7 @@ function renderGlassStyles(id, key, imageKey, scope) {
     sample.ariaHidden = "true";
     if (style === "custom") sample.append(element("span", "icon", "upload"));
     button.append(sample, element("span", "", label));
-    button.addEventListener("click", () => save(inScope({ [key]: style }, scope)));
+    button.addEventListener("click", () => preview(inScope({ [key]: style }, scope)));
     container.append(button);
     return { button, key, style, sample, imageKey, scope };
   });
@@ -169,7 +184,7 @@ const glassButtons = [
   ...renderGlassStyles("glass-styles", "glassStyle", "glassImage"),
   ...renderGlassStyles("sidebar-glass-styles", "sidebarGlassStyle", "sidebarGlassImage"),
   ...renderGlassStyles("popup-glass-styles", "glassStyle", "glassImage", popupScope),
-  ...backgroundScopes.flatMap(([prefix, scope]) =>
+  ...surfaceScopes.flatMap(([prefix, scope]) =>
     renderGlassStyles(`${prefix}background-glass-styles`, "backgroundGlassStyle", "backgroundGlassImage", scope)),
 ];
 const imageControls = [
@@ -180,7 +195,7 @@ const imageControls = [
     removePatch: { backgroundMode: "solid" }, focusAfterRemove: backgrounds[1].mode, scope: popupScope,
   }),
   bindImageInput("popup-glass", "glassImage", { scope: popupScope }),
-  ...backgroundScopes.map(([prefix, scope]) => bindImageInput(`${prefix}background-glass`, "backgroundGlassImage", { scope })),
+  ...surfaceScopes.map(([prefix, scope]) => bindImageInput(`${prefix}background-glass`, "backgroundGlassImage", { scope })),
 ];
 
 function paint(next) {
@@ -188,8 +203,9 @@ function paint(next) {
   setTheme(appearance.theme);
   theme.value = appearance.theme;
   for (const [key, input, output, fallback, scope] of colorInputs) {
-    const value = settingsFor(scope)[key];
-    input.value = value ?? input.defaultValue;
+    const settings = settingsFor(scope);
+    const value = settings[key];
+    input.value = value ?? (key === "panelOutlineColor" ? settings.accent : input.defaultValue);
     output.value = value?.toUpperCase() ?? fallback;
   }
   for (const { button, colors, scope } of presetButtons) {
@@ -221,6 +237,10 @@ function paint(next) {
     glass.hidden = !settings.backgroundGlass;
     texture.hidden = settings.backgroundGlassStyle !== "custom";
   }
+  for (const { scope, style, colors } of outlines) {
+    style.value = settingsFor(scope).panelOutlineStyle;
+    colors.hidden = style.value === "off";
+  }
   for (const { key, input, reset, color, scope } of optionalColors) {
     const value = settingsFor(scope)[key];
     input.toggleAttribute("data-theme-color", Boolean(color && !value));
@@ -239,34 +259,79 @@ function paint(next) {
 }
 
 function editedPreset() {
-  return findAppearancePreset(state.library, editingId || draft?.id) ?? state.active;
+  return findAppearancePreset(state.library, editingId) ?? state.active;
+}
+
+function confirmUnsaved(event) {
+  event.preventDefault();
+}
+
+function preparingImage(id) {
+  return Array.from(imageLoads.values()).some(load => load.presetId === id);
 }
 
 function render() {
   if (!state) return;
+  if (drafts.size || imageLoads.size) window.addEventListener("beforeunload", confirmUnsaved);
+  else window.removeEventListener("beforeunload", confirmUnsaved);
   if (!appearanceOpen) {
     setTheme(paintAppearance(state.active.appearance).theme);
     return;
   }
   const preset = editedPreset();
-  const preview = draft?.id === preset.id ? draft : null;
-  paint(preview?.appearance ?? preset.appearance);
-  renderPresetControls(state, preset, preview);
-  theme.disabled = false;
-  for (const fieldset of document.querySelectorAll("[data-appearance-controls]")) fieldset.disabled = false;
+  const draft = drafts.get(preset.id);
+  const preparing = preparingImage(preset.id);
+  paint(draft ? mergeAppearance(preset.appearance, draft) : preset.appearance);
+  renderPresetControls(state, preset, drafts, savingPreset);
+  const status = savingPreset ? "Saving…" : preparing ? "Preparing image…" : draft ? "Unsaved changes" : "Saved";
+  if (saveStatus.textContent !== status) saveStatus.textContent = status;
+  saveButton.disabled = savingPreset || preparing || !draft;
+  discardButton.disabled = savingPreset || (!preparing && !draft);
+  theme.disabled = cornerRadius.disabled = savingPreset;
+  for (const fieldset of document.querySelectorAll("[data-appearance-controls]")) fieldset.disabled = savingPreset;
 }
 
 export function showAppearancePage(open) {
   if (open === appearanceOpen) return;
   appearanceOpen = open;
-  editingId = "";
+  if (!open && !drafts.has(editingId) && !preparingImage(editingId)) editingId = "";
   render();
 }
 
+function updateDraft(current, saved, edits) {
+  const draft = { ...current };
+  for (const [key, value] of Object.entries(edits)) {
+    if (value === saved[key]) delete draft[key];
+    else draft[key] = value;
+  }
+  return draft;
+}
+
 function preview(patch, id = editedPreset().id) {
-  if (!appearanceOpen || id !== editedPreset().id) return;
-  draft = { id, appearance: mergeAppearance(appearance, patch) };
+  const preset = findAppearancePreset(state.library, id);
+  if (!preset) return;
+  const saved = readAppearanceSettings(preset.appearance);
+  const { popupAppearance: popup, ...edits } = patch;
+  const draft = updateDraft(drafts.get(id), saved, edits);
+  if (popup) {
+    const popupDraft = updateDraft(draft.popupAppearance, saved.popupAppearance, popup);
+    if (Object.keys(popupDraft).length) draft.popupAppearance = popupDraft;
+    else delete draft.popupAppearance;
+  }
+  if (Object.keys(draft).length) drafts.set(id, draft);
+  else drafts.delete(id);
+  if (id === editedPreset().id) {
+    editingId = id;
+    notice.hidden = saveNotice.hidden = true;
+  }
   render();
+}
+
+function discardDraft(id) {
+  drafts.delete(id);
+  for (const [control, load] of imageLoads) {
+    if (load.presetId === id) imageLoads.delete(control);
+  }
 }
 
 function showError(message, target = notice) {
@@ -280,17 +345,15 @@ function enqueue(operation) {
   return result;
 }
 
-function commit(action, target = notice, nextId, writtenDraft) {
+function commit(action, target = notice, nextId) {
   notice.hidden = target.hidden = true;
   return enqueue(async () => {
     try {
       await changeAppearance(action);
       if (nextId !== undefined) editingId = nextId;
-      if (draft === writtenDraft) draft = undefined;
       await refreshAppearance();
       return true;
     } catch (error) {
-      if (draft === writtenDraft) draft = undefined;
       render();
       showError(error?.message || "Couldn’t save the appearance settings.", target);
       return false;
@@ -298,17 +361,32 @@ function commit(action, target = notice, nextId, writtenDraft) {
   });
 }
 
-function save(patch, target = notice, id = editedPreset().id) {
-  preview(patch, id);
-  return commit({ type: "update", id, patch }, target, undefined, draft?.id === id ? draft : undefined);
-}
+saveButton.addEventListener("click", async () => {
+  if (saveButton.disabled) return;
+  const { id } = editedPreset();
+  savingPreset = true;
+  render();
+  try {
+    if (await commit({ type: "update", id, patch: drafts.get(id) }, saveNotice)) drafts.delete(id);
+  } finally {
+    savingPreset = false;
+    render();
+  }
+});
+
+discardButton.addEventListener("click", () => {
+  if (discardButton.disabled) return;
+  discardDraft(editedPreset().id);
+  notice.hidden = saveNotice.hidden = true;
+  render();
+});
 
 function selectPreset(id) {
-  draft = undefined;
+  saveNotice.hidden = true;
   if (state.library.mode === "manual") {
-    return commit({ type: "assign", role: "manualId", id }, notice, "");
+    return commit({ type: "assign", role: "manualId", id }, notice, id);
   }
-  editingId = id === state.active.id ? "" : id;
+  editingId = id;
   render();
 }
 
@@ -316,7 +394,8 @@ export function afterAppearanceSaves(operation, refresh = false) {
   return enqueue(async () => {
     const response = await operation();
     if (refresh) {
-      draft = undefined;
+      drafts.clear();
+      imageLoads.clear();
       editingId = "";
       await refreshAppearance();
     }
@@ -351,28 +430,33 @@ function bindImageInput(id, key, { removePatch = {}, focusAfterRemove, scope } =
   const remove = byId(`remove-${id}`);
   const name = byId(`${id}-name`);
   const error = byId(`${id}-error`) ?? notice;
-  let loading = false;
 
   choose.addEventListener("click", () => input.click());
   remove.addEventListener("click", () => {
-    save(inScope({ ...removePatch, [key]: null }, scope), error);
+    error.hidden = true;
+    preview(inScope({ ...removePatch, [key]: null }, scope));
     (focusAfterRemove ?? choose).focus();
   });
   input.addEventListener("change", async () => {
     const file = input.files[0];
     input.value = "";
-    if (!file || loading) return;
+    if (!file || imageLoads.has(id)) return;
     const presetId = editedPreset().id;
-    loading = true;
+    const load = { presetId };
+    editingId = presetId;
+    imageLoads.set(id, load);
     render();
     error.hidden = true;
     try {
-      await save(inScope({ [key]: await prepareImage(file) }, scope), error, presetId);
+      const image = await prepareImage(file);
+      if (imageLoads.get(id) === load) preview(inScope({ [key]: image }, scope), presetId);
     } catch (failure) {
-      showError(failure.message, error);
+      if (imageLoads.get(id) === load && editedPreset().id === presetId) showError(failure.message, error);
     } finally {
-      loading = false;
-      render();
+      if (imageLoads.get(id) === load) {
+        imageLoads.delete(id);
+        render();
+      }
     }
   });
 
@@ -381,30 +465,35 @@ function bindImageInput(id, key, { removePatch = {}, focusAfterRemove, scope } =
     name.textContent = image?.name ?? "No image selected";
     name.title = image?.name ?? "";
     remove.hidden = !image;
-    remove.disabled = loading;
-    choose.disabled = loading;
+    remove.disabled = choose.disabled = imageLoads.has(id);
   };
 }
 
 for (const [key, input, , , scope] of colorInputs) {
-  input.addEventListener("input", () => preview(inScope({ [key]: input.value }, scope)));
-  input.addEventListener("change", () => save(inScope({ [key]: input.value }, scope)));
+  const edit = () => preview(inScope({ [key]: input.value }, scope));
+  input.addEventListener("input", edit);
+  input.addEventListener("change", edit);
 }
 for (const [key, input, , , , scope] of sliders) {
-  input.addEventListener("input", () => preview(inScope({ [key]: input.valueAsNumber }, scope)));
-  input.addEventListener("change", () => save(inScope({ [key]: input.valueAsNumber }, scope)));
+  const edit = () => preview(inScope({ [key]: input.valueAsNumber }, scope));
+  input.addEventListener("input", edit);
+  input.addEventListener("change", edit);
 }
 for (const [key, input, scope] of toggles) {
-  input.addEventListener("change", () => save(inScope({ [key]: input.checked }, scope)));
+  input.addEventListener("change", () => preview(inScope({ [key]: input.checked }, scope)));
 }
 for (const { mode, scope } of backgrounds) {
-  mode.addEventListener("change", () => save(inScope({ backgroundMode: mode.value }, scope)));
+  mode.addEventListener("change", () => preview(inScope({ backgroundMode: mode.value }, scope)));
 }
-byId("reset-colors").addEventListener("click", () => save(defaultColors));
-byId("reset-popup-colors").addEventListener("click", () => save(inScope(defaultColors, popupScope)));
-theme.addEventListener("change", () => save({ theme: theme.value }));
+for (const { style, scope } of outlines) {
+  style.addEventListener("change", () => preview(inScope({ panelOutlineStyle: style.value }, scope)));
+}
+const defaultPalette = { ...defaultColors, panelOutlineColor: null };
+byId("reset-colors").addEventListener("click", () => preview(defaultPalette));
+byId("reset-popup-colors").addEventListener("click", () => preview(inScope(defaultPalette, popupScope)));
+theme.addEventListener("change", () => preview({ theme: theme.value }));
 for (const { key, input, reset, color, scope } of optionalColors) {
-  reset.addEventListener("click", () => save(inScope({ [key]: null }, scope)));
+  reset.addEventListener("click", () => preview(inScope({ [key]: null }, scope)));
   input.addEventListener("focus", () => {
     if (color && !settingsFor(scope)[key]) {
       input.value = getComputedStyle(document.documentElement).getPropertyValue(color).trim();
@@ -415,5 +504,12 @@ for (const { key, input, reset, color, scope } of optionalColors) {
 const renderPresetControls = bindAppearancePresetControls(selectPreset, commit);
 const refreshAppearance = watchAppearance(next => {
   state = next;
+  const ids = new Set(state.library.presets.map(preset => preset.id));
+  for (const id of drafts.keys()) {
+    if (!ids.has(id)) drafts.delete(id);
+  }
+  for (const [control, load] of imageLoads) {
+    if (!ids.has(load.presetId)) imageLoads.delete(control);
+  }
   render();
 }, () => showError("Couldn’t load the appearance settings. Try reopening the dashboard."));

@@ -308,15 +308,25 @@
 
     <section class="settings-grid" id="appearance-panel" hidden aria-label="Appearance options">
       <p id="appearance-notice" class="appearance-notice" role="status" hidden></p>
+      <div class="card preset-save-bar">
+        <div class="preset-save-label">
+          <strong id="preset-editing">Appearance preset</strong>
+          <p class="field-help" id="preset-save-status" role="status"></p>
+        </div>
+        <div class="input-actions">
+          <button class="button primary small" id="preset-save" type="button" disabled>Save preset</button>
+          <button class="button secondary small" id="preset-discard" type="button" disabled>Discard changes</button>
+        </div>
+        <p id="preset-save-notice" class="appearance-notice" role="status" hidden></p>
+      </div>
       <section class="card settings-card" id="appearance-presets">
         <header class="card-header">
           <div class="settings-title"><span class="metric-icon icon" aria-hidden="true">dark_mode</span><h2>Appearance presets</h2></div>
           <button class="button secondary small" type="button" id="preset-add" disabled><span class="icon" aria-hidden="true">add</span>New preset</button>
         </header>
         <fieldset class="preset-controls" id="preset-controls" disabled>
-          <div class="preset-gallery" id="preset-gallery" role="group" aria-label="Saved appearance presets"></div>
+          <div class="preset-gallery" id="preset-gallery" role="group" aria-label="Appearance presets"></div>
           <div class="preset-actions">
-            <span id="preset-editing"></span>
             <div class="preset-reorder" role="group" aria-label="Reorder selected preset">
               <button class="icon-button secondary" id="preset-move-earlier" type="button" title="Move preset earlier" aria-label="Move preset earlier" disabled><span class="icon" aria-hidden="true">chevron_left</span></button>
               <button class="icon-button secondary" id="preset-move-later" type="button" title="Move preset later" aria-label="Move preset later" disabled><span class="icon" aria-hidden="true">chevron_right</span></button>
@@ -393,7 +403,7 @@
             </label>
           </div>
           <div class="accent-2-actions">
-            <p class="field-help" id="accent-2-help">Colors secondary buttons, settings icons, borders, and controls.</p>
+            <p class="field-help" id="accent-2-help">Colors secondary buttons, settings icons, and control borders.</p>
             <button class="button secondary small" id="reset-accent-2" type="button">Reset Accent 2</button>
           </div>
         </fieldset>
@@ -462,6 +472,21 @@
               <span>Panel color <output for="panel-color" id="panel-color-value">Theme default</output></span>
             </label>
             <button class="button secondary small" id="reset-panel-color" type="button" aria-label="Use theme panel color">Use theme color</button>
+          </div>
+          <div class="panel-outline-field">
+            <label for="panel-outline-style">Panel outline</label>
+            <select id="panel-outline-style" aria-controls="panel-outline-colors">
+              <option value="outline">Outline</option>
+              <option value="off">Off</option>
+              <option value="glow">Neon glow</option>
+            </select>
+          </div>
+          <div class="surface-color-row" id="panel-outline-colors">
+            <label class="color-field">
+              <input id="panel-outline-color" type="color" value="#b6d9ff" aria-label="Panel outline color">
+              <span>Outline color <output for="panel-outline-color" id="panel-outline-color-value">Accent 1</output></span>
+            </label>
+            <button class="button secondary small" id="reset-panel-outline-color" type="button">Use Accent 1</button>
           </div>
           <div class="panel-sliders">
             <div class="range-control">
@@ -704,6 +729,21 @@
                   </label>
                   <button class="button secondary small" id="reset-popup-panel-color" type="button">Use theme color</button>
                 </div>
+                <div class="panel-outline-field">
+                  <label for="popup-panel-outline-style">Panel outline</label>
+                  <select id="popup-panel-outline-style" aria-controls="popup-panel-outline-colors">
+                    <option value="outline">Outline</option>
+                    <option value="off">Off</option>
+                    <option value="glow">Neon glow</option>
+                  </select>
+                </div>
+                <div class="surface-color-row" id="popup-panel-outline-colors">
+                  <label class="color-field">
+                    <input id="popup-panel-outline-color" type="color" value="#b6d9ff" aria-label="Popup panel outline color">
+                    <span>Outline color <output for="popup-panel-outline-color" id="popup-panel-outline-color-value">Accent 1</output></span>
+                  </label>
+                  <button class="button secondary small" id="reset-popup-panel-outline-color" type="button">Use Accent 1</button>
+                </div>
                 <div class="panel-sliders">
                   <div class="range-control">
                     <label for="popup-panel-transparency">Panel transparency</label>
@@ -925,7 +965,7 @@
       <header class="card-header"><h2 id="preset-name-heading">New preset</h2></header>
       <div class="preset-name-field">
         <label>Preset name<input type="text" id="preset-name" maxlength="80" required></label>
-        <p class="field-help" id="preset-name-help">Starts with a copy of the selected appearance.</p>
+        <p class="field-help" id="preset-name-help">Starts with a copy of the selected preset’s saved appearance.</p>
       </div>
       <p id="preset-name-notice" class="appearance-notice" role="status" hidden></p>
       <div class="input-actions">
