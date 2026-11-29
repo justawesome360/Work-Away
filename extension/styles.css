@@ -59,7 +59,7 @@
   --panel-blur: 0px;
   --panel-tone: contrast(.64) brightness(1.15);
   --panel-muted: #303949;
-  --glass-strength: .5;
+  --glass-strength: 1;
   --glass-opacity: 1;
   --glass-chroma: 1;
   --glass-texture-tone: contrast(.75) brightness(1.08);
@@ -699,7 +699,7 @@ dialog::backdrop { background: #0d0c26a2; }
 .glass-sample {
   --glass-blur-filter: initial;
   --glass-blur-clip: initial;
-  --glass-strength: .82;
+  --glass-strength: 1;
   --glass-opacity: 1;
   --glass-chroma: 1;
   --glass-highlight-alpha: .58;

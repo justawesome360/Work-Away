@@ -52,7 +52,7 @@ Open **Appearance → Presets** to manage complete looks. Your current appearanc
 
 **Bundled themes** offers 44 looks in four collections. Choose from eight black-and-white themes, 12 vibrant and pastel color themes, 12 creative themes, and 12 Aero and Y2K themes. Click a theme to preview it in Appearance. Choose **Save to presets** to keep an editable copy or **Exit preview** to return to the previous look. The wallpapers are included with the extension and work offline.
 
-Bundled themes start with 50% transparency and 5 px blur for panels and glass finishes.
+Bundled themes use 50% panel transparency, with glass patterns and blur chosen for each theme. Glass starts at 100% intensity and 0% transparency. **Neon Spectrum** and **Cyberpunk District** are in the Creative collection.
 
 Use **On this page** in the sidebar to jump to a section of the current dashboard page.
 
@@ -72,7 +72,7 @@ Under **Dashboard background**, choose **Solid color** to pick a preset, use a c
 
 Turn on **Glass finish on background** to layer a glass style or custom texture over a solid color or image. The background has its own tint, intensity, transparency, saturation, and glass blur.
 
-Under **Dashboard panels**, choose a panel color or use the theme color. Panel transparency ranges from a solid fill at 0% to clear at 100%. Blur behind panels applies to the wallpaper. Turn on **Glass finish** to choose Glossy, Aero, Water, Crystal, Space, or Aurora, or upload a custom texture. Use **Glass color** to tint the finish and **Use original color** to restore its original look. Glass transparency fades the finish from full strength to invisible. **Glass blur** softens the design while leaving text sharp. Saturation ranges from grayscale at 0% to extra color at 200% for colored or tinted finishes. Glass textures are stored locally in the browser profile.
+Under **Dashboard panels**, choose a panel color or use the theme color. Panel transparency ranges from a solid fill at 0% to clear at 100%. Blur behind panels applies to the wallpaper. Turn on **Glass finish** to choose a pattern, including Fluted, Rain, Prism, Wire, and Circuit glass, or upload a custom texture. Use **Glass color** to tint the finish and **Use original color** to restore its original look. Glass transparency fades the finish from full strength to invisible. **Glass blur** softens the design while leaving text sharp. Saturation ranges from grayscale at 0% to extra color at 200% for colored or tinted finishes. Glass textures are stored locally in the browser profile.
 
 Set **Panel outline** to **Outline**, **Off**, or **Neon glow**. Choose an outline color or click **Use Accent 1** to let the outline follow the primary accent.
 
