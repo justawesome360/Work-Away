@@ -1,0 +1,191 @@
+import { colorPresets, presetColors } from "./palette.js";
+
+function makeTheme(id, name, appearance, { wallpaper, variant } = {}) {
+  return {
+    id: `bundled-${id}`, name, wallpaper, variant,
+    appearance: { theme: "light", panelTransparency: 0, ...appearance },
+  };
+}
+
+function colors(accent, accent2, active, pause, idle) {
+  return { accent, accent2, active, pause, idle };
+}
+
+function neutral(id, name, swatches, appearance) {
+  return makeTheme(id, name, { ...colors(...swatches), ...appearance });
+}
+
+const monochrome = [
+  neutral("white", "White", ["#383838", "#e6e6e6", "#424242", "#777777", "#b7b7b7"], {
+    canvasColor: "#ffffff", panelColor: "#ffffff", sidebarSync: false, sidebarColor: "#f5f5f5",
+    panelOutlineColor: "#d8d8d8", cornerRadius: 16,
+  }),
+  neutral("black", "Black", ["#d9d9d9", "#474747", "#e3e3e3", "#8c8c8c", "#555555"], {
+    theme: "dark", canvasColor: "#000000", panelColor: "#141414", sidebarSync: false,
+    sidebarColor: "#090909", panelOutlineColor: "#3a3a3a", cornerRadius: 16,
+  }),
+  neutral("light-gray", "Light Gray", ["#535353", "#dadada", "#505050", "#808080", "#b4b4b4"], {
+    canvasColor: "#e2e2e2", panelColor: "#f2f2f2", panelOutlineColor: "#c5c5c5", cornerRadius: 12,
+  }),
+  neutral("dark-gray", "Dark Gray", ["#cccccc", "#545454", "#e0e0e0", "#9e9e9e", "#737373"], {
+    theme: "dark", canvasColor: "#2c2c2c", panelColor: "#414141", panelOutlineColor: "#676767", cornerRadius: 12,
+  }),
+  neutral("silver", "Silver", ["#3a3a3a", "#c8c8c8", "#4a4a4a", "#777777", "#a5a5a5"], {
+    canvasColor: "#bbbbbb", panelColor: "#e3e3e3", panelOutlineColor: "#8d8d8d", cornerRadius: 7,
+  }),
+  neutral("high-contrast", "High Contrast", ["#ffffff", "#f2f2f2", "#ffffff", "#a9a9a9", "#656565"], {
+    theme: "dark", canvasColor: "#000000", panelColor: "#000000", panelOutlineColor: "#f0f0f0",
+    outlineWidth: 2, cornerRadius: 0, textSize: 110, chartBars: "square",
+  }),
+];
+
+const hues = [
+  ["red", "#fff3f5", "#fff8f9"], ["orange", "#fff4eb", "#fff9f4"], ["yellow", "#fff8df", "#fffbed"],
+  ["green", "#eaf8ed", "#f4fcf5"], ["blue", "#edf5ff", "#f6faff"], ["purple", "#f4eeff", "#faf7ff"],
+];
+
+const rainbow = hues.flatMap(([hue, brightPanel, softPanel], index) =>
+  Object.entries(colorPresets).map(([style, row]) => {
+    const { name, canvasColor } = row[index];
+    const vibrant = style === "Vibrant";
+    return makeTheme(`${hue}-${style.toLowerCase()}`, name, {
+      ...presetColors(row, index), canvasColor, panelColor: vibrant ? brightPanel : softPanel,
+      panelTransparency: vibrant ? 5 : 10, panelOutlineStyle: vibrant ? "outline" : "off",
+      cornerRadius: vibrant ? 13 : 21,
+    }, { variant: `${style} ${hue}` });
+  }));
+
+function illustrated(id, name, swatches, appearance) {
+  return makeTheme(id, name, {
+    ...colors(...swatches), backgroundMode: "image", panelTransparency: 25, panelBlur: 9,
+    overlay: 5, ...appearance,
+  }, { wallpaper: id });
+}
+
+const creative = [
+  illustrated("paper-garden", "Paper Garden", ["#4c7056", "#d3dfcc", "#52846d", "#c46d55", "#657897"], {
+    canvasColor: "#e9dbbd", panelColor: "#f9f1dd", typeface: "serif", cornerRadius: 20,
+    panelTransparency: 13, panelOutlineColor: "#a3ab8f",
+  }),
+  illustrated("ember-observatory", "Ember Observatory", ["#e9a575", "#674336", "#ffb17e", "#b28bbd", "#9b6868"], {
+    theme: "dark", canvasColor: "#261517", panelColor: "#251a20", typeface: "serif",
+    panelOutlineColor: "#a77258", panelTransparency: 20, cornerRadius: 9, chartStroke: 2,
+  }),
+  illustrated("prism-studio", "Prism Studio", ["#cf9cfe", "#794a9c", "#90c6ff", "#f3a7dc", "#ffc893"], {
+    theme: "dark", canvasColor: "#261535", panelColor: "#271631", panelOutlineStyle: "glow",
+    glowStrength: 62, glowSpread: 11, cornerRadius: 24, glassPanels: true, glassIntensity: 18,
+  }),
+  illustrated("blueprint", "Blueprint", ["#a0dfff", "#395c8d", "#74caff", "#ffd287", "#9faeea"], {
+    theme: "dark", canvasColor: "#102e50", panelColor: "#122a44", panelOutlineColor: "#668fb8",
+    panelTransparency: 22, panelBlur: 3, cornerRadius: 0, typeface: "mono", density: "compact",
+    chartBars: "square", chartStroke: 2,
+  }),
+  illustrated("risograph", "Risograph", ["#c74663", "#edd198", "#337e83", "#eb7d5b", "#b78f4f"], {
+    canvasColor: "#ead3a0", panelColor: "#fff5df", panelOutlineColor: "#bc8a72",
+    panelTransparency: 17, cornerRadius: 7, chartBars: "square", chartGridlines: false,
+  }),
+  illustrated("porcelain-ink", "Porcelain Ink", ["#344d81", "#b3c8de", "#416aab", "#9d7569", "#6f8c89"], {
+    canvasColor: "#e5ebeb", panelColor: "#f6f5ed", typeface: "serif", panelTransparency: 18,
+    panelOutlineColor: "#8faac5", cornerRadius: 16,
+  }),
+  illustrated("alpine-topo", "Alpine Topo", ["#9dd3ae", "#3c675d", "#a9dcb5", "#e9bd84", "#9fb7bb"], {
+    theme: "dark", canvasColor: "#173e3d", panelColor: "#172c2c", panelOutlineColor: "#608a77",
+    panelBlur: 6, panelTransparency: 22, cornerRadius: 10, typeface: "mono", chartStroke: 2,
+  }),
+  illustrated("art-deco", "Art Deco", ["#efc779", "#6e5529", "#efc779", "#9cc9b5", "#c88392"], {
+    theme: "dark", canvasColor: "#201b16", panelColor: "#1a1c1a", typeface: "serif", cornerRadius: 3,
+    panelOutlineColor: "#b89459", outlineWidth: 2, panelTransparency: 19, chartBars: "square",
+  }),
+  illustrated("terracotta-mosaic", "Terracotta Mosaic", ["#a8473b", "#edb79e", "#bd5943", "#b2934c", "#758d72"], {
+    canvasColor: "#dda186", panelColor: "#f7e1ce", panelOutlineColor: "#bc7961",
+    panelTransparency: 14, cornerRadius: 26, density: "spacious",
+  }),
+  illustrated("pixel-orchard", "Pixel Orchard", ["#2b674c", "#bedd94", "#3a8d61", "#d76c75", "#ba823e"], {
+    canvasColor: "#a9cc85", panelColor: "#e2edce", panelOutlineColor: "#658867",
+    panelTransparency: 14, glassPanels: true, glassStyle: "pixel", glassIntensity: 18,
+    panelBlur: 0, cornerRadius: 0, typeface: "mono", chartBars: "square",
+  }),
+  illustrated("industrial-steel", "Industrial Steel", ["#f5b96c", "#697583", "#edaa59", "#8cb3bd", "#a2a8ba"], {
+    theme: "dark", canvasColor: "#39434c", panelColor: "#29313a", panelOutlineColor: "#858e98",
+    glassPanels: true, glassStyle: "metal", glassIntensity: 28, cornerRadius: 5, typeface: "mono",
+  }),
+  illustrated("marigold-quilt", "Marigold Quilt", ["#aa671e", "#ead193", "#356f78", "#bd624c", "#ac8d46"], {
+    canvasColor: "#dfb865", panelColor: "#faf0d8", panelOutlineColor: "#b89854", typeface: "serif",
+    panelTransparency: 12, cornerRadius: 27, chartGridlines: false,
+  }),
+];
+
+const aero = [
+  illustrated("frutiger-aero", "Frutiger Aero", ["#87cfff", "#c3e8ff", "#2d99e6", "#7acb20", "#be9de4"], {
+    canvasColor: "#6bc4f6", panelColor: "#e0f5ff", panelOutlineColor: "#d3f7ff", panelTransparency: 42,
+    glassPanels: true, glassStyle: "aero", glassIntensity: 58, panelBlur: 15, cornerRadius: 22,
+  }),
+  illustrated("frutiger-eco", "Frutiger Eco", ["#64be36", "#c6ed9c", "#4aa32d", "#4da9dc", "#e2ae54"], {
+    canvasColor: "#a8d76d", panelColor: "#e8fad7", panelOutlineColor: "#d9f6ad", panelTransparency: 36,
+    glassPanels: true, glassStyle: "glossy", glassIntensity: 36, panelBlur: 13, cornerRadius: 21,
+  }),
+  illustrated("frutiger-aqua", "Frutiger Aqua", ["#79f5ed", "#20858a", "#47efdd", "#83b9ff", "#b7f194"], {
+    theme: "dark", canvasColor: "#036966", panelColor: "#0a414a", panelOutlineColor: "#74dacf",
+    panelTransparency: 32, glassPanels: true, glassStyle: "water", glassIntensity: 24, cornerRadius: 25,
+  }),
+  illustrated("dark-aero", "Dark Aero", ["#71adff", "#4c6bb6", "#7eb4ff", "#b594ec", "#7fc3cd"], {
+    theme: "dark", canvasColor: "#0c162b", panelColor: "#111a2a", panelOutlineColor: "#578ce6",
+    panelTransparency: 23, glassPanels: true, glassStyle: "aero", glassIntensity: 48,
+    panelOutlineStyle: "glow", glowSpread: 13, glowStrength: 74, cornerRadius: 28,
+  }),
+  illustrated("frutiger-aurora", "Frutiger Aurora", ["#83eac6", "#55639a", "#a3fadb", "#cfc0ff", "#86b0ff"], {
+    theme: "dark", canvasColor: "#142241", panelColor: "#1c253e", panelOutlineColor: "#8ebac1",
+    panelTransparency: 35, glassPanels: true, glassStyle: "aurora", glassIntensity: 24, cornerRadius: 23,
+  }),
+  illustrated("frutiger-night", "Frutiger Night", ["#b9cfff", "#536eaa", "#aabefa", "#87c9e1", "#d6a6de"], {
+    theme: "dark", canvasColor: "#102343", panelColor: "#172742", panelOutlineColor: "#7895c7",
+    panelTransparency: 28, glassPanels: true, glassStyle: "space", glassIntensity: 22, cornerRadius: 20,
+  }),
+  illustrated("helvetica-aqua", "Helvetica Aqua Aero", ["#1f879e", "#c3f3f5", "#248fa5", "#776baf", "#569ea3"], {
+    canvasColor: "#acf1f0", panelColor: "#ebfcff", panelOutlineColor: "#a5e4ee",
+    panelTransparency: 33, glassPanels: true, glassStyle: "water", glassIntensity: 22, cornerRadius: 28,
+  }),
+  illustrated("frutiger-metro", "Frutiger Metro", ["#d64582", "#f2c952", "#b72867", "#298c92", "#7a65ac"], {
+    canvasColor: "#efac9c", panelColor: "#fff4e8", panelOutlineColor: "#ba4a7c",
+    panelTransparency: 10, cornerRadius: 4, chartBars: "square", outlineWidth: 2,
+  }),
+  illustrated("technozen", "Technozen", ["#548974", "#c4e5d8", "#327e69", "#8d8abe", "#ada36d"], {
+    canvasColor: "#94baad", panelColor: "#edf7ed", panelOutlineColor: "#bddbd1", panelTransparency: 34,
+    glassPanels: true, glassStyle: "glossy", glassIntensity: 30, panelBlur: 17, cornerRadius: 31,
+  }),
+  illustrated("dorfic", "DORFic", ["#d55c28", "#ffcf9e", "#cb5227", "#486cbb", "#8d8571"], {
+    canvasColor: "#f1e2cc", panelColor: "#fcf7eb", panelOutlineColor: "#db965c",
+    panelTransparency: 17, cornerRadius: 7, glassPanels: true, glassStyle: "plastic",
+    glassIntensity: 14, chartBars: "square", chartGridlines: false,
+  }),
+  illustrated("chrome-millennium", "Chrome Millennium", ["#d2e6ff", "#6b8bb6", "#8bc5ff", "#e0b6ef", "#95d5d2"], {
+    theme: "dark", canvasColor: "#253958", panelColor: "#29394e", panelOutlineColor: "#b8cdee",
+    panelTransparency: 23, glassPanels: true, glassStyle: "metal", glassIntensity: 48, cornerRadius: 18,
+  }),
+  illustrated("jelly-pop", "Jelly Pop", ["#d15496", "#ffc1df", "#d24c92", "#298f9a", "#c3834c"], {
+    canvasColor: "#ffc5e5", panelColor: "#fff0f9", panelOutlineColor: "#f1a6d3", panelTransparency: 23,
+    glassPanels: true, glassStyle: "plastic", glassIntensity: 49, cornerRadius: 33,
+  }),
+];
+
+export const bundledThemeGroups = [
+  { id: "monochrome", name: "Black & white", themes: monochrome },
+  { id: "color", name: "Color", themes: rainbow },
+  { id: "creative", name: "Creative", themes: creative },
+  { id: "aero", name: "Aero & Y2K", themes: aero },
+];
+
+export function bundledWallpaper(theme) {
+  return theme.wallpaper ? new URL(`./assets/themes/${theme.wallpaper}.webp`, import.meta.url).href : null;
+}
+
+export async function loadBundledAppearance(theme) {
+  const wallpaper = bundledWallpaper(theme);
+  if (!wallpaper) return theme.appearance;
+  const response = await fetch(wallpaper).catch(() => null);
+  if (!response?.ok) throw new Error(`Couldn’t load the wallpaper for ${theme.name}. Try again.`);
+  return {
+    ...theme.appearance,
+    background: { id: `${theme.id}-wallpaper`, name: `${theme.name}.webp`, image: await response.blob() },
+  };
+}

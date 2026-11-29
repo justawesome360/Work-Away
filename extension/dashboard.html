@@ -76,6 +76,7 @@
       </nav>
       <nav class="settings-nav" id="appearance-nav" aria-label="Jump to appearance controls" hidden>
         <button class="button secondary small" type="button" data-settings-section="appearance-presets">Presets</button>
+        <button class="button secondary small" type="button" data-settings-section="bundled-themes">Bundled themes</button>
         <button class="button secondary small" type="button" data-settings-section="appearance-settings">Theme and colors</button>
         <button class="button secondary small" type="button" data-settings-section="dashboard-background-settings">Background</button>
         <button class="button secondary small" type="button" data-settings-section="dashboard-panel-settings">Panels</button>
@@ -431,6 +432,17 @@
             </form>
             <p id="preset-schedule-notice" class="appearance-notice" role="status" hidden></p>
           </div>
+        </fieldset>
+      </section>
+      <section class="card settings-card" id="bundled-themes" aria-labelledby="bundled-themes-title">
+        <header class="card-header">
+          <div class="settings-title"><span class="metric-icon icon" aria-hidden="true">palette</span><h2 id="bundled-themes-title">Bundled themes</h2></div>
+        </header>
+        <fieldset class="preset-controls" id="bundled-theme-controls" aria-labelledby="bundled-themes-title" disabled>
+          <p class="field-help">Choose a theme to add it to your presets. You can edit, export, or schedule it there.</p>
+          <div class="segmented bundled-theme-groups" id="bundled-theme-groups" role="group" aria-label="Theme collections"></div>
+          <p class="appearance-notice bundled-theme-notice" id="bundled-theme-notice" role="status" hidden></p>
+          <div class="preset-gallery" id="bundled-theme-gallery" role="group" aria-label="Bundled themes"></div>
         </fieldset>
       </section>
       <section class="card settings-card" id="appearance-settings">

@@ -50,6 +50,8 @@ In **Settings → History**, use **Back up JSON** to download your sessions, cor
 
 Open **Appearance → Presets** to manage complete looks. Your current appearance starts as **Default**. **New preset** copies the selected preset’s saved appearance, including its images. Click a thumbnail to select it, then use **Rename** or edit its appearance controls below. Use the arrows to move the selected preset earlier or later in the saved order.
 
+**Bundled themes** offers 42 looks in four collections. Choose from six black-and-white themes, 12 vibrant and pastel color themes, 12 creative themes, and 12 Aero and Y2K themes. Choosing one adds an editable copy to your presets. The wallpapers are included with the extension and work offline.
+
 Edits preview in Appearance and stay with their preset while the dashboard is open. Click **Save preset** to apply them or **Discard changes** to restore that preset’s saved appearance.
 
 - **Manual** applies the preset you click. A single preset works, and you can switch its theme directly under **Theme and colors**.
@@ -60,7 +62,7 @@ Each preset has its own theme, colors, background, panels, sidebar, and toolbar 
 
 The default uses Morning Mist accents, 50% panel transparency, and theme colors for the background and panels. Blur and glass start off. The sidebar and toolbar popup follow the dashboard appearance.
 
-Each vibrant or pastel preset sets both accents to the selected color and makes the panel outline follow **Accent 1**. **Active**, **Short idle**, and **Long idle** use the next three colors in the same row, wrapping back to the start. For example, High Tide uses Grape Soda purple for Active. Choose any of the five colors individually to customize the palette. Active controls the active-time series and progress bars. **Accent 2** controls secondary buttons, settings icons, and control borders.
+Each vibrant or pastel accent preset sets both accents to the selected color and makes the panel outline follow **Accent 1**. **Active**, **Short idle**, and **Long idle** use the next three colors in the same row, wrapping back to the start. For example, High Tide uses Grape Soda purple for Active. Choose any of the five colors individually to customize the palette. Active controls the active-time series and progress bars. **Accent 2** controls secondary buttons, settings icons, and control borders.
 
 Under **Dashboard background**, choose **Solid color** to pick a preset, use a custom color, or follow the theme color. The background and accent preset lists use the same names. Switch to **Image** to upload a photo and adjust its blur and overlay. Switching between solid color and image keeps both choices in your browser profile.
 

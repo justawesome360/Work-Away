@@ -331,6 +331,7 @@ export function paintPresetThumbnail(root, saved, scheme) {
   const appearance = readAppearanceSettings(saved);
   const tint = root.dataset.tintPrefix;
   root.dataset.theme = appearance.theme === "system" ? scheme : appearance.theme;
+  root.dataset.chartBars = appearance.chartBars;
   applyAppearanceRoot(root, appearance, appearance.cornerRadius);
   applyBackgroundGlass(appearance, root.querySelector(".background-glass"), tint + "-background");
   applySurface(root.querySelector(".preset-mini-sidebar"), tint + "-sidebar", sidebarSettings(appearance), appearance);

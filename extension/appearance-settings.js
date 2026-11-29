@@ -7,6 +7,7 @@ import { changeAppearance } from "./history.js";
 import { bindAppearanceOptions } from "./appearance-options.js";
 import { prepareImage } from "./image-assets.js";
 import { makePresetFile, readPresetFile } from "./settings-file.js";
+import { loadBundledAppearance } from "./bundled-themes.js";
 import { byId, download, element, setTheme } from "./view.js";
 
 const popupScope = "popupAppearance";
@@ -353,7 +354,8 @@ function commit(action, target = notice, nextId) {
   notice.hidden = target.hidden = true;
   return enqueue(async () => {
     try {
-      await changeAppearance(action);
+      const change = typeof action === "function" ? await action() : action;
+      await changeAppearance(change);
       if (nextId !== undefined) editingId = nextId;
       await refreshAppearance();
       return true;
@@ -385,13 +387,20 @@ discardButton.addEventListener("click", () => {
   render();
 });
 
-function selectPreset(id) {
+function selectPreset(id, target = notice) {
   saveNotice.hidden = true;
   if (state.library.mode === "manual") {
-    return commit({ type: "assign", role: "manualId", id }, notice, id);
+    return commit({ type: "assign", role: "manualId", id }, target, id);
   }
   editingId = id;
   render();
+}
+
+function selectBundledTheme(theme, target) {
+  if (findAppearancePreset(state.library, theme.id)) return selectPreset(theme.id, target);
+  return commit(async () => ({
+    type: "add-bundled", id: theme.id, name: theme.name, appearance: await loadBundledAppearance(theme),
+  }), target, theme.id);
 }
 
 export function afterAppearanceSaves(operation, refresh = false) {
@@ -539,7 +548,7 @@ presetFile.addEventListener("change", async () => {
 });
 
 const renderAppearanceOptions = bindAppearanceOptions(preview, prepareForPreset);
-const renderPresetControls = bindAppearancePresetControls(selectPreset, commit);
+const renderPresetControls = bindAppearancePresetControls(selectPreset, selectBundledTheme, commit);
 const refreshAppearance = watchAppearance(next => {
   state = next;
   const ids = new Set(state.library.presets.map(preset => preset.id));

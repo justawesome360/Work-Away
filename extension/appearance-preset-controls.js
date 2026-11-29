@@ -1,5 +1,6 @@
 import { mergeAppearance, paintPresetThumbnail, releasePresetThumbnail } from "./appearance.js";
 import { findAppearancePreset } from "./appearance-presets.js";
+import { bundledThemeGroups, bundledWallpaper } from "./bundled-themes.js";
 import { byId, element, symbol } from "./view.js";
 
 const clock = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit", timeZone: "UTC" });
@@ -13,8 +14,12 @@ function setOptions(select, library, preferred) {
   select.value = value;
 }
 
-export function bindAppearancePresetControls(selectPreset, commit) {
+export function bindAppearancePresetControls(selectPreset, selectBundledTheme, commit) {
   const gallery = byId("preset-gallery");
+  const bundledControls = byId("bundled-theme-controls");
+  const bundledGroups = byId("bundled-theme-groups");
+  const bundledGallery = byId("bundled-theme-gallery");
+  const bundledNotice = byId("bundled-theme-notice");
   const thumbnailTemplate = byId("preset-thumbnail-template");
   const add = byId("preset-add");
   const rename = byId("preset-rename");
@@ -40,8 +45,13 @@ export function bindAppearancePresetControls(selectPreset, commit) {
   let edited;
   let naming;
   let previousTime;
+  let state;
+  let themeGroup = bundledThemeGroups[0];
+  let renderedGroup;
+  let bundledCards = [];
+  let addingTheme = false;
 
-  function createCard(id) {
+  function createCard(id, onSelect) {
     const button = element("button", "preset-card");
     button.type = "button";
     const preview = thumbnailTemplate.content.firstElementChild.cloneNode(true);
@@ -56,7 +66,7 @@ export function bindAppearancePresetControls(selectPreset, commit) {
     badges.append(status, unsaved);
     label.append(title, badges);
     button.append(preview, label);
-    button.addEventListener("click", () => selectPreset(id));
+    button.addEventListener("click", onSelect);
     return { button, preview, title, status, unsaved };
   }
 
@@ -70,7 +80,7 @@ export function bindAppearancePresetControls(selectPreset, commit) {
     }
     let position = gallery.firstElementChild;
     for (const preset of state.library.presets) {
-      const card = cards.get(preset.id) ?? createCard(preset.id);
+      const card = cards.get(preset.id) ?? createCard(preset.id, () => selectPreset(preset.id));
       cards.set(preset.id, card);
       if (card.button !== position) gallery.insertBefore(card.button, position);
       position = card.button.nextElementSibling;
@@ -86,6 +96,62 @@ export function bindAppearancePresetControls(selectPreset, commit) {
       card.status.hidden = preset.id !== state.active.id;
       card.unsaved.hidden = !draft;
       card.button.setAttribute("aria-pressed", String(preset.id === edited.id));
+    }
+  }
+
+  async function pickBundledTheme(theme) {
+    if (addingTheme) return;
+    addingTheme = true;
+    bundledNotice.hidden = true;
+    bundledGallery.setAttribute("aria-busy", "true");
+    try {
+      await selectBundledTheme(theme, bundledNotice);
+    } finally {
+      addingTheme = false;
+      bundledGallery.removeAttribute("aria-busy");
+    }
+  }
+
+  const groupButtons = bundledThemeGroups.map(group => {
+    const button = element("button", "", group.name);
+    button.type = "button";
+    button.setAttribute("aria-controls", bundledGallery.id);
+    button.addEventListener("click", () => {
+      themeGroup = group;
+      bundledNotice.hidden = true;
+      renderBundledCards();
+    });
+    return button;
+  });
+  bundledGroups.append(...groupButtons);
+
+  function renderBundledCards() {
+    if (renderedGroup !== themeGroup) {
+      renderedGroup = themeGroup;
+      for (const [index, button] of groupButtons.entries()) {
+        button.setAttribute("aria-pressed", String(bundledThemeGroups[index] === themeGroup));
+      }
+      bundledGallery.setAttribute("aria-label", `${themeGroup.name} themes`);
+      bundledCards = themeGroup.themes.map(theme => {
+        const card = createCard(`template-${theme.id}`, () => pickBundledTheme(theme));
+        const wallpaper = bundledWallpaper(theme);
+        if (wallpaper) card.preview.querySelector(".wallpaper").style.setProperty("--wallpaper-image", `url("${wallpaper}")`);
+        card.title.textContent = theme.name;
+        card.unsaved.hidden = true;
+        if (theme.variant) card.button.append(element("span", "preset-card-variant", theme.variant));
+        return { ...card, theme, wallpaper };
+      });
+      bundledGallery.replaceChildren(...bundledCards.map(card => card.button));
+    }
+    for (const { theme, wallpaper, button, preview, status } of bundledCards) {
+      if (!preview.dataset.theme) {
+        paintPresetThumbnail(preview, theme.appearance, state.scheme);
+        preview.toggleAttribute("data-wallpaper", Boolean(wallpaper));
+      }
+      const added = findAppearancePreset(state.library, theme.id);
+      status.hidden = !added;
+      status.textContent = state.active.id === theme.id ? "In use" : "Added";
+      button.setAttribute("aria-pressed", String(edited.id === theme.id));
     }
   }
 
@@ -180,14 +246,16 @@ export function bindAppearancePresetControls(selectPreset, commit) {
     }
   });
 
-  return (state, selected, drafts, saving) => {
+  return (next, selected, drafts, saving) => {
+    state = next;
     edited = selected;
-    add.disabled = byId("preset-controls").disabled = saving;
+    bundledControls.disabled = add.disabled = byId("preset-controls").disabled = saving;
     remove.disabled = state.library.presets.length === 1;
     const position = state.library.presets.findIndex(preset => preset.id === edited.id);
     moveEarlier.disabled = position === 0;
     moveLater.disabled = position === state.library.presets.length - 1;
     renderCards(state, drafts);
+    renderBundledCards();
     byId("preset-editing").textContent = `Editing ${edited.name}`;
     if (library !== state.library) {
       library = state.library;
