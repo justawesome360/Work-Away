@@ -1,7 +1,10 @@
-import { applyBackground, glassStyles, loadAppearance, paintAppearance, setImageProperty } from "./appearance.js";
+import { applyBackground, glassStyles, mergeAppearance, paintAppearance, setImageProperty } from "./appearance.js";
+import { findAppearancePreset } from "./appearance-presets.js";
+import { bindAppearancePresetControls } from "./appearance-preset-controls.js";
+import { watchAppearance } from "./appearance-runtime.js";
 import { colorKeys, colorPresets, defaultColors, presetColors } from "./palette.js";
-import { mergeAppearance, readAppearance, saveAppearance } from "./history.js";
-import { byId, element } from "./view.js";
+import { changeAppearance } from "./history.js";
+import { byId, element, setTheme } from "./view.js";
 
 const popupScope = "popupAppearance";
 const inScope = (patch, scope) => scope ? { [scope]: patch } : patch;
@@ -41,6 +44,7 @@ const colorInputs = [
     return [key, byId(id), output, output.textContent, scope];
 });
 const sliders = [
+  ["cornerRadius", "corner-radius", " px"],
   ["blur", "wallpaper-blur", " px", true],
   ["overlay", "wallpaper-overlay", "%", true],
   ["panelTransparency", "panel-transparency", "%"],
@@ -89,8 +93,12 @@ const toggles = [
   ...backgroundScopes.map(([prefix, scope]) => ["backgroundGlass", byId(`${prefix}background-glass-enabled`), scope]),
 ];
 const notice = byId("appearance-notice");
+const theme = byId("theme");
 let appearance;
-let version = 0;
+let state;
+let appearanceOpen = false;
+let editingId = "";
+let draft;
 let saving = Promise.resolve();
 
 const presetColorLabels = {
@@ -177,6 +185,8 @@ const imageControls = [
 
 function paint(next) {
   appearance = paintAppearance(next);
+  setTheme(appearance.theme);
+  theme.value = appearance.theme;
   for (const [key, input, output, fallback, scope] of colorInputs) {
     const value = settingsFor(scope)[key];
     input.value = value ?? input.defaultValue;
@@ -228,9 +238,35 @@ function paint(next) {
   for (const render of imageControls) render();
 }
 
-function preview(patch) {
-  version += 1;
-  paint(mergeAppearance(appearance, patch));
+function editedPreset() {
+  return findAppearancePreset(state.library, editingId || draft?.id) ?? state.active;
+}
+
+function render() {
+  if (!state) return;
+  if (!appearanceOpen) {
+    setTheme(paintAppearance(state.active.appearance).theme);
+    return;
+  }
+  const preset = editedPreset();
+  const preview = draft?.id === preset.id ? draft : null;
+  paint(preview?.appearance ?? preset.appearance);
+  renderPresetControls(state, preset, preview);
+  theme.disabled = false;
+  for (const fieldset of document.querySelectorAll("[data-appearance-controls]")) fieldset.disabled = false;
+}
+
+export function showAppearancePage(open) {
+  if (open === appearanceOpen) return;
+  appearanceOpen = open;
+  editingId = "";
+  render();
+}
+
+function preview(patch, id = editedPreset().id) {
+  if (!appearanceOpen || id !== editedPreset().id) return;
+  draft = { id, appearance: mergeAppearance(appearance, patch) };
+  render();
 }
 
 function showError(message, target = notice) {
@@ -238,34 +274,54 @@ function showError(message, target = notice) {
   target.hidden = false;
 }
 
-function save(patch, target = notice) {
-  preview(patch);
-  const edit = version;
-  notice.hidden = true;
-  target.hidden = true;
-  saving = saving.then(async () => {
-    const saved = await saveAppearance(patch);
-    if (edit === version) paint(saved);
-  }).catch(async () => {
-    showError("Couldn’t save the appearance settings.", target);
-    const saved = await readAppearance().catch(() => null);
-    if (saved !== null && edit === version) paint(saved);
+function enqueue(operation) {
+  const result = saving.then(operation);
+  saving = result.catch(() => {});
+  return result;
+}
+
+function commit(action, target = notice, nextId, writtenDraft) {
+  notice.hidden = target.hidden = true;
+  return enqueue(async () => {
+    try {
+      await changeAppearance(action);
+      if (nextId !== undefined) editingId = nextId;
+      if (draft === writtenDraft) draft = undefined;
+      await refreshAppearance();
+      return true;
+    } catch (error) {
+      if (draft === writtenDraft) draft = undefined;
+      render();
+      showError(error?.message || "Couldn’t save the appearance settings.", target);
+      return false;
+    }
   });
-  return saving;
+}
+
+function save(patch, target = notice, id = editedPreset().id) {
+  preview(patch, id);
+  return commit({ type: "update", id, patch }, target, undefined, draft?.id === id ? draft : undefined);
+}
+
+function selectPreset(id) {
+  draft = undefined;
+  if (state.library.mode === "manual") {
+    return commit({ type: "assign", role: "manualId", id }, notice, "");
+  }
+  editingId = id === state.active.id ? "" : id;
+  render();
 }
 
 export function afterAppearanceSaves(operation, refresh = false) {
-  const edit = version;
-  const result = saving.then(async () => {
+  return enqueue(async () => {
     const response = await operation();
     if (refresh) {
-      const saved = await readAppearance();
-      if (edit === version) paint(saved);
+      draft = undefined;
+      editingId = "";
+      await refreshAppearance();
     }
     return response;
   });
-  saving = result.catch(() => {});
-  return result;
 }
 
 async function prepareImage(file) {
@@ -306,16 +362,17 @@ function bindImageInput(id, key, { removePatch = {}, focusAfterRemove, scope } =
     const file = input.files[0];
     input.value = "";
     if (!file || loading) return;
+    const presetId = editedPreset().id;
     loading = true;
-    paint(appearance);
+    render();
     error.hidden = true;
     try {
-      await save(inScope({ [key]: await prepareImage(file) }, scope), error);
+      await save(inScope({ [key]: await prepareImage(file) }, scope), error, presetId);
     } catch (failure) {
       showError(failure.message, error);
     } finally {
       loading = false;
-      paint(appearance);
+      render();
     }
   });
 
@@ -344,6 +401,7 @@ for (const { mode, scope } of backgrounds) {
 }
 byId("reset-colors").addEventListener("click", () => save(defaultColors));
 byId("reset-popup-colors").addEventListener("click", () => save(inScope(defaultColors, popupScope)));
+theme.addEventListener("change", () => save({ theme: theme.value }));
 for (const { key, input, reset, color, scope } of optionalColors) {
   reset.addEventListener("click", () => save(inScope({ [key]: null }, scope)));
   input.addEventListener("focus", () => {
@@ -353,7 +411,8 @@ for (const { key, input, reset, color, scope } of optionalColors) {
   });
 }
 
-loadAppearance().then(saved => {
-  paint(saved);
-  for (const fieldset of document.querySelectorAll("[data-appearance-controls]")) fieldset.disabled = false;
-}).catch(() => showError("Couldn’t load the appearance settings. Try reopening the dashboard."));
+const renderPresetControls = bindAppearancePresetControls(selectPreset, commit);
+const refreshAppearance = watchAppearance(next => {
+  state = next;
+  render();
+}, () => showError("Couldn’t load the appearance settings. Try reopening the dashboard."));

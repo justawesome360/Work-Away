@@ -1,5 +1,6 @@
 import { summarize } from "./analytics.js";
-import { loadAppearance } from "./appearance.js";
+import { paintAppearance } from "./appearance.js";
+import { watchAppearance } from "./appearance-runtime.js";
 import { localDay, offsetDay } from "./tracking.js";
 import { backupIsDue, byId, duration, element, overrideAction, send, setTheme, siteMark, timerStatus } from "./view.js";
 import { readPreferences } from "./preferences.js";
@@ -17,7 +18,6 @@ let observedAt;
 function paint(data) {
   preferences = readPreferences(data.preferences);
   observedAt = data.observedAt ?? Date.now();
-  setTheme(preferences.theme);
   const { totals, sites } = summarize(data.sessions);
   byId("work-total").textContent = duration(totals.work, true);
   byId("pause-total").textContent = duration(totals.pause, true);
@@ -131,6 +131,7 @@ for (const button of rangeButtons) {
   });
 }
 
-loadAppearance().catch(error => console.warn("Couldn’t load popup appearance", error));
+watchAppearance(({ active }) => setTheme(paintAppearance(active.appearance).theme),
+  error => console.warn("Couldn’t load popup appearance", error));
 update();
 setInterval(update, 2000);

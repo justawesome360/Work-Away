@@ -2,10 +2,10 @@ import { activityBuckets, categoryKey, matchesBucket, PHASE_LABELS, summarize, w
 import { activityScale, bucketName, renderActivityChart } from "./activity-chart.js";
 import { isDay, localDay, offsetDay, phaseOf } from "./tracking.js";
 import { readPreferences, sessionCategory } from "./preferences.js";
-import { backupIsDue, byId, calendarTime, dateLabel, download, duration, element, exportCsv, overrideAction, rangeLabel, send, setTheme, siteMark, symbol, timeLabel, timerStatus } from "./view.js";
+import { backupIsDue, byId, calendarTime, dateLabel, download, duration, element, exportCsv, overrideAction, rangeLabel, send, siteMark, symbol, timeLabel, timerStatus } from "./view.js";
 import { bindReportingSettings } from "./dashboard-settings.js";
 import { bindEntryEditor } from "./entry-editor.js";
-import { afterAppearanceSaves } from "./appearance-settings.js";
+import { afterAppearanceSaves, showAppearancePage } from "./appearance-settings.js";
 import { tabDetails } from "./timeline-tab-details.js";
 import { bindGraphs } from "./report-graphs.js";
 import { bindChartGrouping, createChartGroups } from "./chart-grouping.js";
@@ -84,6 +84,7 @@ function showPage() {
   exportButton.hidden = isPreferences;
   byId("range-bar").hidden = isPreferences;
   byId("period-label").textContent = preferencesDescriptions[page] ?? rangeLabel(from, to);
+  showAppearancePage(page === "appearance");
   renderRangeControls();
   renderCurrentPage();
   if (settingsSection) focusSettingsSection(settingsSection);
@@ -104,9 +105,7 @@ function renderCurrentPage() {
 }
 
 function renderPreferences() {
-  setTheme(preferences.theme);
   byId("cutoff").value = String(preferences.idleMinutes);
-  byId("theme").value = preferences.theme;
   showTabTitles.checked = preferences.showTabTitles;
   if (chartFilter?.needsTabTitles && !preferences.showTabTitles) chartFilter = null;
   toggle.querySelector(".icon").textContent = preferences.paused ? "play_arrow" : "pause";
@@ -575,16 +574,6 @@ toggle.addEventListener("click", async () => {
 byId("cutoff-form").addEventListener("submit", event => {
   event.preventDefault();
   applyPreferences({ idleMinutes: byId("cutoff").valueAsNumber }, "Idle cutoff saved. It applies to the next break.");
-});
-byId("theme").addEventListener("change", async event => {
-  const control = event.currentTarget;
-  control.disabled = true;
-  try {
-    await applyPreferences({ theme: control.value });
-  } finally {
-    control.value = preferences.theme;
-    control.disabled = false;
-  }
 });
 byId("exclude-form").addEventListener("submit", async event => {
   event.preventDefault();

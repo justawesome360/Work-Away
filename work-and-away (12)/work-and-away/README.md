@@ -48,7 +48,13 @@ In **Settings → History**, use **Back up JSON** to download your sessions, cor
 
 ## Appearance
 
-Open **Appearance** in the sidebar, then choose **Light**, **Dark**, or **Match device (auto)** under **Theme and colors**. Match device changes the dashboard and toolbar popup when the system theme changes.
+Open **Appearance → Presets** to manage complete looks. Your current appearance starts as **Default**. **New preset** copies the selected look, including its images. Click a thumbnail to select it, then use **Rename** or edit its appearance controls below.
+
+- **Manual** applies the preset you click. A single preset works, and you can switch its theme directly under **Theme and colors**.
+- **Match device theme** lets you choose separate presets for the light and dark preferences reported by your browser. Click a thumbnail to preview and edit that preset while automatic switching continues.
+- **Set schedule** repeats your list of start times each day in local time. For example, set Sunrise at 6:30 AM, Daylight at 8 AM, Sunset at 6 PM, and Night at 9 PM. The last preset of the day continues until the first switch the next morning.
+
+Each preset has its own theme, colors, background, panels, sidebar, and toolbar popup appearance. Under **Theme and colors**, choose **Light**, **Dark**, or **Match device (auto)** for the preset's base theme. Use **Corner rounding** to set the panel radius from 0 to 48 px. Buttons and controls scale with it.
 
 The default uses Morning Mist accents, 50% panel transparency, and theme colors for the background and panels. Blur and glass start off. The sidebar and toolbar popup follow the dashboard appearance.
 
@@ -66,7 +72,7 @@ Under **Toolbar popup**, turn on **Sync with dashboard appearance** to use the d
 
 ## Transfer settings
 
-Open **Settings → About → Export settings** to download preferences, appearances, and uploaded images as JSON. On the other browser, use **Import settings** to apply the file. The backup reminder starts a new interval on import. Use **Settings → History** to move tracked sessions separately. About also shows your installed version and the [GitHub project](https://github.com/justawesome360/Work-Away).
+Open **Settings → About → Export settings** to download preferences, appearance presets, switch rules, and uploaded images as JSON. On the other browser, use **Import settings** to apply the file. Older settings files import as a single appearance preset. The backup reminder starts a new interval on import. Use **Settings → History** to move tracked sessions separately. About also shows your installed version and the [GitHub project](https://github.com/justawesome360/Work-Away).
 
 Settings also includes excluded domains. Use the toolbar popup or dashboard to pause or resume the tracker.
 

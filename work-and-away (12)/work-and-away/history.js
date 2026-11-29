@@ -1,4 +1,10 @@
-import { readColors } from "./palette.js";
+import { changeAppearanceLibrary, upgradeAppearance } from "./appearance-presets.js";
+
+let appearanceChannel;
+
+export function appearanceUpdates() {
+  return appearanceChannel ??= new BroadcastChannel("work-and-away-appearance");
+}
 
 let connection;
 
@@ -40,40 +46,32 @@ export async function readTracker() {
 
 export async function readAppearance() {
   const db = await database();
-  return requestResult(db.transaction("tracking").objectStore("tracking").get("appearance"));
+  const store = db.transaction("tracking").objectStore("tracking");
+  const [appearance, preferences] = await Promise.all([
+    requestResult(store.get("appearance")), requestResult(store.get("preferences")),
+  ]);
+  return upgradeAppearance(appearance, preferences?.theme);
 }
 
-export function popupOverrides(saved = {}) {
-  if (saved.popupAppearance) return saved.popupAppearance;
-  if (saved.popupBackground !== false) return {};
-  // The old popup wallpaper opt-out still used the dashboard palette.
-  const { accent, accent2, active, pause, idle } = saved;
-  return { accent, accent2, active, pause, idle };
-}
-
-export function mergeAppearance(current = {}, patch) {
-  // Save the resolved Active color before changing any colors in a legacy palette.
-  const next = { ...current, active: readColors(current).active, ...patch };
-  if (patch.popupAppearance || Object.hasOwn(patch, "popupSync")) {
-    const popup = popupOverrides(current);
-    next.popupAppearance = { ...popup, active: readColors(popup).active, ...patch.popupAppearance };
-  }
-  return next;
-}
-
-export async function saveAppearance(patch) {
+export async function changeAppearance(action) {
   const db = await database();
   const transaction = db.transaction("tracking", "readwrite");
   const saved = transactionDone(transaction);
   const store = transaction.objectStore("tracking");
-  const request = store.get("appearance");
-  let appearance;
-  request.onsuccess = () => {
-    appearance = mergeAppearance(request.result, patch);
-    store.put(appearance, "appearance");
+  const current = store.get("appearance");
+  const preferences = store.get("preferences");
+  let failure;
+  preferences.onsuccess = () => {
+    try {
+      const library = upgradeAppearance(current.result, preferences.result?.theme);
+      store.put(changeAppearanceLibrary(library, action), "appearance");
+    } catch (error) {
+      failure = error;
+      transaction.abort();
+    }
   };
-  await saved;
-  return appearance;
+  await saved.catch(error => { throw failure ?? error; });
+  appearanceUpdates().postMessage(null);
 }
 
 function transactionDone(transaction) {
@@ -97,6 +95,7 @@ export async function saveTracking({ state, changes }, preferences, appearance) 
   if (preferences) tracker.put(preferences, "preferences");
   if (appearance) tracker.put(appearance, "appearance");
   await saved;
+  if (appearance) appearanceUpdates().postMessage(null);
 }
 
 export async function sessionsForRange(from, to) {

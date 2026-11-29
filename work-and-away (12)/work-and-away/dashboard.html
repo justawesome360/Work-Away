@@ -7,6 +7,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="icons/32.png">
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="graphs.css">
+  <link rel="stylesheet" href="appearance-presets.css">
   <script type="module" src="dashboard.js"></script>
 </head>
 <body class="dashboard">
@@ -58,6 +59,7 @@
         <button class="button secondary small" type="button" data-settings-section="about-settings">About</button>
       </nav>
       <nav class="settings-nav" id="appearance-nav" aria-label="Jump to appearance controls" hidden>
+        <button class="button secondary small" type="button" data-settings-section="appearance-presets">Presets</button>
         <button class="button secondary small" type="button" data-settings-section="appearance-settings">Theme and colors</button>
         <button class="button secondary small" type="button" data-settings-section="dashboard-background-settings">Background</button>
         <button class="button secondary small" type="button" data-settings-section="dashboard-panel-settings">Panels</button>
@@ -297,11 +299,56 @@
 
     <section class="settings-grid" id="appearance-panel" hidden aria-label="Appearance options">
       <p id="appearance-notice" class="appearance-notice" role="status" hidden></p>
+      <section class="card settings-card" id="appearance-presets">
+        <header class="card-header">
+          <div class="settings-title"><span class="metric-icon icon" aria-hidden="true">dark_mode</span><h2>Appearance presets</h2></div>
+          <button class="button secondary small" type="button" id="preset-add" disabled><span class="icon" aria-hidden="true">add</span>New preset</button>
+        </header>
+        <fieldset class="preset-controls" id="preset-controls" disabled>
+          <div class="preset-gallery" id="preset-gallery" role="group" aria-label="Saved appearance presets"></div>
+          <div class="preset-actions">
+            <span id="preset-editing"></span>
+            <button class="button secondary small" id="preset-rename" type="button">Rename</button>
+            <button class="button secondary small" id="preset-delete" type="button">Delete</button>
+          </div>
+          <div class="settings-row">
+            <div><label for="preset-switch-mode">Switch presets</label><p class="field-help" id="preset-switch-help"></p></div>
+            <select id="preset-switch-mode" aria-describedby="preset-switch-help">
+              <option value="manual">Manual</option>
+              <option value="device">Match device theme</option>
+              <option value="schedule">Set schedule</option>
+            </select>
+          </div>
+          <div class="preset-device" id="preset-device-controls" hidden>
+            <label>Light device theme<select id="preset-light"></select></label>
+            <label>Dark device theme<select id="preset-dark"></select></label>
+          </div>
+          <div class="preset-schedule" id="preset-schedule-controls" hidden>
+            <p class="field-help">Switches repeat daily at your device’s local time.</p>
+            <ul class="preset-switch-list" id="preset-switch-list"></ul>
+            <p class="empty" id="preset-schedule-empty" hidden>Add a start time to begin scheduling.</p>
+            <form id="preset-switch-form" class="preset-switch-form">
+              <label>Start time<input type="time" id="preset-switch-time" step="60" required></label>
+              <label>Preset<select id="preset-switch-preset" required></select></label>
+              <div class="input-actions">
+                <button class="button secondary small" type="submit" id="preset-switch-save">Add switch</button>
+                <button class="button secondary small" type="button" id="preset-switch-cancel" hidden>Cancel</button>
+              </div>
+            </form>
+            <p id="preset-schedule-notice" class="appearance-notice" role="status" hidden></p>
+          </div>
+        </fieldset>
+      </section>
       <section class="card settings-card" id="appearance-settings">
         <header class="card-header"><div class="settings-title"><span class="metric-icon icon" aria-hidden="true">dark_mode</span><h2>Theme and colors</h2></div></header>
         <div class="settings-row">
           <label for="theme">Theme</label>
-          <select id="theme"><option value="system">Match device (auto)</option><option value="light">Light</option><option value="dark">Dark</option></select>
+          <select id="theme" disabled><option value="system">Match device (auto)</option><option value="light">Light</option><option value="dark">Dark</option></select>
+        </div>
+        <div class="range-control preset-corner-control">
+          <label for="corner-radius">Corner rounding</label>
+          <output for="corner-radius" id="corner-radius-value">17 px</output>
+          <input type="range" min="0" max="48" value="17" id="corner-radius" disabled>
         </div>
         <fieldset class="appearance-fields" id="color-controls" data-appearance-controls aria-labelledby="accent-options" disabled>
           <div class="appearance-heading">
@@ -848,7 +895,7 @@
           </div>
         </div>
         <div class="settings-row about-row">
-          <div><h3>Transfer settings</h3><p>Export your preferences and images to use in another browser. Importing applies the preferences from the file.</p></div>
+          <div><h3>Transfer settings</h3><p>Export preferences, appearance presets, and switch rules to use in another browser. Importing applies the settings from the file.</p></div>
           <div class="input-actions">
             <button class="button secondary" type="button" id="export-settings"><span class="icon" aria-hidden="true">download</span>Export settings</button>
             <button class="button secondary" type="button" id="import-settings"><span class="icon" aria-hidden="true">upload</span>Import settings</button>
@@ -859,6 +906,21 @@
       </section>
     </section>
   </main>
+
+  <dialog id="preset-name-dialog" aria-labelledby="preset-name-heading">
+    <form id="preset-name-form">
+      <header class="card-header"><h2 id="preset-name-heading">New preset</h2></header>
+      <div class="preset-name-field">
+        <label>Preset name<input type="text" id="preset-name" maxlength="80" required></label>
+        <p class="field-help" id="preset-name-help">Starts with a copy of the selected appearance.</p>
+      </div>
+      <p id="preset-name-notice" class="appearance-notice" role="status" hidden></p>
+      <div class="input-actions">
+        <button class="button primary" type="submit" id="preset-name-save">Create preset</button>
+        <button class="button secondary" type="button" id="preset-name-cancel">Cancel</button>
+      </div>
+    </form>
+  </dialog>
 
   <dialog id="date-dialog" aria-labelledby="date-title">
     <form id="date-form">
@@ -901,6 +963,26 @@
       </footer>
     </form>
   </dialog>
+  <template id="preset-thumbnail-template">
+    <span class="preset-thumbnail" aria-hidden="true">
+      <svg class="glass-color-filters" width="0" height="0" aria-hidden="true" focusable="false">
+        <defs>
+          <filter data-tint="background" color-interpolation-filters="sRGB"><feColorMatrix type="matrix"></feColorMatrix></filter>
+          <filter data-tint="sidebar" color-interpolation-filters="sRGB"><feColorMatrix type="matrix"></feColorMatrix></filter>
+          <filter data-tint="panel" color-interpolation-filters="sRGB"><feColorMatrix type="matrix"></feColorMatrix></filter>
+        </defs>
+      </svg>
+      <span class="wallpaper"></span>
+      <span class="background-glass"></span>
+      <span class="preset-mini-sidebar preset-mini-surface"><i></i><i></i><i></i></span>
+      <span class="preset-mini-panel preset-mini-surface">
+        <span class="preset-mini-toolbar"><i></i><i></i></span>
+        <span class="preset-mini-chart"><i></i><i></i><i></i><i></i><i></i><i></i></span>
+      </span>
+      <span class="preset-mini-colors"><i></i><i></i><i></i><i></i><i></i></span>
+    </span>
+  </template>
+
   <template id="chart-group-controls">
     <div class="graph-group-controls">
       <div class="segmented graph-switch graph-group-modes" role="group">

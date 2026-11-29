@@ -1,7 +1,9 @@
-import { popupOverrides, readAppearance } from "./history.js";
 import { colorKeys, hexColor, readColors } from "./palette.js";
+import { THEMES } from "./preferences.js";
 
 const panelLimits = { transparency: 100, blur: 28 };
+export const defaultCornerRadius = 17;
+export const maxCornerRadius = 48;
 
 export const glassStyles = {
   glossy: "Glossy",
@@ -14,6 +16,23 @@ export const glassStyles = {
 };
 
 const imageUrls = new WeakMap();
+
+function popupOverrides(saved) {
+  if (saved.popupAppearance) return saved.popupAppearance;
+  if (saved.popupBackground !== false) return {};
+  const { accent, accent2, active, pause, idle } = saved;
+  return { accent, accent2, active, pause, idle };
+}
+
+export function mergeAppearance(current, patch) {
+  // Resolve the Active color before editing an older palette.
+  const next = { ...current, active: readColors(current).active, ...patch };
+  if (patch.popupAppearance || Object.hasOwn(patch, "popupSync")) {
+    const popup = popupOverrides(current);
+    next.popupAppearance = { ...popup, active: readColors(popup).active, ...patch.popupAppearance };
+  }
+  return next;
+}
 
 function rgbChannels(hex) {
   return hex.slice(1).match(/../g).map(channel => parseInt(channel, 16));
@@ -161,8 +180,8 @@ function applySurface(surface, filterId, settings, appearance) {
   applyGlass(surface, filterId, settings);
 }
 
-function applyBackgroundGlass(appearance) {
-  applyGlass(document.querySelector(".background-glass"), "background-glass-tint", {
+function applyBackgroundGlass(appearance, surface, filterId) {
+  applyGlass(surface, filterId, {
     glass: appearance.backgroundGlass,
     style: appearance.backgroundGlassStyle,
     intensity: appearance.backgroundGlassIntensity,
@@ -190,9 +209,8 @@ function panelSettings(appearance) {
   };
 }
 
-function applyDashboard(appearance) {
-  const panels = panelSettings(appearance);
-  const sidebar = appearance.sidebarSync ? panels : {
+function sidebarSettings(appearance) {
+  return appearance.sidebarSync ? panelSettings(appearance) : {
     transparency: appearance.sidebarTransparency,
     blur: appearance.sidebarBlur,
     glass: appearance.sidebarGlass,
@@ -205,8 +223,6 @@ function applyDashboard(appearance) {
     color: appearance.sidebarColor,
     glassColor: appearance.sidebarGlassColor,
   };
-  applySurface(document.querySelector(".workspace"), "panel-glass-tint", panels, appearance);
-  applySurface(document.querySelector(".rail"), "sidebar-glass-tint", sidebar, appearance);
 }
 
 function readSurfaceAppearance(saved) {
@@ -244,6 +260,8 @@ function readSurfaceAppearance(saved) {
 export function readAppearanceSettings(saved = {}) {
   return {
     ...readSurfaceAppearance(saved),
+    theme: THEMES.includes(saved.theme) ? saved.theme : "system",
+    cornerRadius: numberSetting(saved.cornerRadius, maxCornerRadius, defaultCornerRadius),
     sidebarSync: typeof saved.sidebarSync === "boolean" ? saved.sidebarSync
       : !Object.keys(saved).some(key => key.startsWith("sidebar")),
     sidebarTransparency: numberSetting(saved.sidebarTransparency, panelLimits.transparency, 0),
@@ -267,17 +285,36 @@ export function paintAppearance(saved = {}) {
   const root = document.documentElement;
   const popup = root.classList.contains("popup-shell");
   const visible = popup && !appearance.popupSync ? appearance.popupAppearance : appearance;
-  applyColors(root, visible);
-  applyBackground(root, visible);
-  applyBackgroundGlass(visible);
+  applyAppearanceRoot(root, visible, appearance.cornerRadius);
+  applyBackgroundGlass(visible, document.querySelector(".background-glass"), "background-glass-tint");
   if (popup) {
     applySurface(document.querySelector(".popup-panels"), "popup-glass-tint", panelSettings(visible), visible);
   } else {
-    applyDashboard(appearance);
+    applySurface(document.querySelector(".workspace"), "panel-glass-tint", panelSettings(appearance), appearance);
+    applySurface(document.querySelector(".rail"), "sidebar-glass-tint", sidebarSettings(appearance), appearance);
   }
   return appearance;
 }
 
-export async function loadAppearance() {
-  return paintAppearance(await readAppearance());
+function applyAppearanceRoot(root, visible, radius) {
+  root.style.setProperty("--corner-scale", radius / defaultCornerRadius);
+  applyColors(root, visible);
+  applyBackground(root, visible);
+}
+
+export function paintPresetThumbnail(root, saved, scheme) {
+  const appearance = readAppearanceSettings(saved);
+  const tint = root.dataset.tintPrefix;
+  root.dataset.theme = appearance.theme === "system" ? scheme : appearance.theme;
+  applyAppearanceRoot(root, appearance, appearance.cornerRadius);
+  applyBackgroundGlass(appearance, root.querySelector(".background-glass"), tint + "-background");
+  applySurface(root.querySelector(".preset-mini-sidebar"), tint + "-sidebar", sidebarSettings(appearance), appearance);
+  applySurface(root.querySelector(".preset-mini-panel"), tint + "-panel", panelSettings(appearance), appearance);
+}
+
+export function releasePresetThumbnail(root) {
+  setImageProperty(root, "--wallpaper-image", null);
+  for (const surface of root.querySelectorAll(".preset-mini-surface, .background-glass")) {
+    setImageProperty(surface, "--glass-image", null);
+  }
 }

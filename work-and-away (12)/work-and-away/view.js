@@ -103,8 +103,11 @@ export async function send(type, fields) {
 let themePreference = "system";
 const mediaTheme = window.matchMedia("(prefers-color-scheme: dark)");
 
+export const deviceTheme = () => mediaTheme.matches ? "dark" : "light";
+export const onDeviceThemeChange = listener => mediaTheme.addEventListener("change", listener);
+
 function paintTheme() {
-  const theme = themePreference === "system" ? mediaTheme.matches ? "dark" : "light" : themePreference;
+  const theme = themePreference === "system" ? deviceTheme() : themePreference;
   document.documentElement.dataset.theme = theme;
 }
 

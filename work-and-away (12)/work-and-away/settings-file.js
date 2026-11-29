@@ -1,4 +1,5 @@
 import { readAppearanceSettings } from "./appearance.js";
+import { upgradeAppearance, validateAppearanceLibrary } from "./appearance-presets.js";
 import { readPreferences } from "./preferences.js";
 import { localDay } from "./tracking.js";
 
@@ -15,6 +16,14 @@ async function mapImages(appearance, convert) {
     settings[key] = settings[key] == null ? null : await convert(settings[key]);
   }
   return next;
+}
+
+async function mapPresets(library, transform) {
+  const presets = [];
+  for (const preset of library.presets) {
+    presets.push({ ...preset, appearance: await transform(preset.appearance) });
+  }
+  return { ...library, presets };
 }
 
 async function encodeImage({ name, image }) {
@@ -50,26 +59,31 @@ export async function makeSettingsFile(preferences, appearance) {
   portable.backupReminder = backupReminder && { days: backupReminder.days, time: backupReminder.time };
   return {
     format,
-    version: 1,
+    version: 2,
     preferences: portable,
-    appearance: await mapImages(readAppearanceSettings(appearance), encodeImage),
+    appearance: await mapPresets(upgradeAppearance(appearance, saved.theme),
+      settings => mapImages(readAppearanceSettings(settings), encodeImage)),
   };
 }
 
 export async function readSettingsFile(file, at, current) {
-  if (file?.format !== format || file.version !== 1 || !objectRecord(file.preferences)
-    || !objectRecord(file.appearance) || !objectRecord(file.appearance.popupAppearance)) {
+  if (file?.format !== format || ![1, 2].includes(file.version) || !objectRecord(file.preferences)
+    || !objectRecord(file.appearance) || (file.version === 1 && !objectRecord(file.appearance.popupAppearance))) {
     throw new Error("Choose a settings JSON file exported from Work & Away.");
   }
   const { backupReminder: reminder, showTabTitles } = file.preferences;
+  const preferences = readPreferences({
+    ...file.preferences,
+    paused: current.paused,
+    showTabTitles: typeof showTabTitles === "boolean" ? showTabTitles : current.showTabTitles,
+    overrideUntil: 0,
+    backupReminder: reminder && { ...reminder, since: localDay(at) },
+  });
+  const decode = async settings => readAppearanceSettings(await mapImages(settings, decodeImage));
   return {
-    preferences: readPreferences({
-      ...file.preferences,
-      paused: current.paused,
-      showTabTitles: typeof showTabTitles === "boolean" ? showTabTitles : current.showTabTitles,
-      overrideUntil: 0,
-      backupReminder: reminder && { ...reminder, since: localDay(at) },
-    }),
-    appearance: readAppearanceSettings(await mapImages(file.appearance, decodeImage)),
+    preferences,
+    appearance: file.version === 1
+      ? upgradeAppearance(await decode(file.appearance), preferences.theme)
+      : await mapPresets(validateAppearanceLibrary(file.appearance), decode),
   };
 }

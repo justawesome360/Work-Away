@@ -1,0 +1,192 @@
+import { paintPresetThumbnail, releasePresetThumbnail } from "./appearance.js";
+import { findAppearancePreset } from "./appearance-presets.js";
+import { byId, element, symbol } from "./view.js";
+
+const clock = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit", timeZone: "UTC" });
+const switchLabel = time => clock.format(new Date(`2000-01-01T${time}:00Z`));
+
+function setOptions(select, library, preferred) {
+  const value = findAppearancePreset(library, preferred) ? preferred : library.manualId;
+  const options = document.createDocumentFragment();
+  for (const preset of library.presets) options.append(new Option(preset.name, preset.id));
+  select.replaceChildren(options);
+  select.value = value;
+}
+
+export function bindAppearancePresetControls(selectPreset, commit) {
+  const gallery = byId("preset-gallery");
+  const thumbnailTemplate = byId("preset-thumbnail-template");
+  const add = byId("preset-add");
+  const rename = byId("preset-rename");
+  const remove = byId("preset-delete");
+  const mode = byId("preset-switch-mode");
+  const light = byId("preset-light");
+  const dark = byId("preset-dark");
+  const switchList = byId("preset-switch-list");
+  const switchTime = byId("preset-switch-time");
+  const switchPreset = byId("preset-switch-preset");
+  const switchSave = byId("preset-switch-save");
+  const switchCancel = byId("preset-switch-cancel");
+  const scheduleNotice = byId("preset-schedule-notice");
+  const dialog = byId("preset-name-dialog");
+  const name = byId("preset-name");
+  const nameSave = byId("preset-name-save");
+  const nameCancel = byId("preset-name-cancel");
+  const nameNotice = byId("preset-name-notice");
+  const cards = new Map();
+  let library;
+  let edited;
+  let naming;
+  let previousTime;
+
+  function createCard(id) {
+    const button = element("button", "preset-card");
+    button.type = "button";
+    const preview = thumbnailTemplate.content.firstElementChild.cloneNode(true);
+    preview.id = `appearance-preview-${id}`;
+    preview.dataset.tintPrefix = `appearance-tint-${id}`;
+    for (const filter of preview.querySelectorAll("[data-tint]")) filter.id = preview.dataset.tintPrefix + "-" + filter.dataset.tint;
+    const label = element("span", "preset-card-label");
+    const title = element("span", "preset-card-name");
+    const status = element("span", "preset-card-active", "In use");
+    label.append(title, status);
+    button.append(preview, label);
+    button.addEventListener("click", () => selectPreset(id));
+    gallery.append(button);
+    return { button, preview, title, status };
+  }
+
+  function renderCards(state, draft) {
+    const ids = new Set(state.library.presets.map(preset => preset.id));
+    for (const [id, card] of cards) {
+      if (ids.has(id)) continue;
+      releasePresetThumbnail(card.preview);
+      card.button.remove();
+      cards.delete(id);
+    }
+    for (const preset of state.library.presets) {
+      const card = cards.get(preset.id) ?? createCard(preset.id);
+      cards.set(preset.id, card);
+      const appearance = draft?.id === preset.id ? draft.appearance : preset.appearance;
+      if (card.appearance !== appearance || card.scheme !== state.scheme) {
+        paintPresetThumbnail(card.preview, appearance, state.scheme);
+        card.appearance = appearance;
+        card.scheme = state.scheme;
+      }
+      card.title.textContent = preset.name;
+      card.status.hidden = preset.id !== state.active.id;
+      card.button.setAttribute("aria-pressed", String(preset.id === edited.id));
+    }
+  }
+
+  function openName(action) {
+    naming = { type: action, id: edited.id };
+    const creating = action === "create";
+    name.value = creating ? "" : edited.name;
+    nameNotice.hidden = true;
+    byId("preset-name-heading").textContent = creating ? "New preset" : "Rename preset";
+    byId("preset-name-help").hidden = !creating;
+    nameSave.textContent = creating ? "Create preset" : "Rename preset";
+    dialog.showModal();
+    name.select();
+  }
+
+  function resetSwitchForm() {
+    previousTime = undefined;
+    switchTime.value = "";
+    switchPreset.value = edited.id;
+    switchSave.textContent = "Add switch";
+    switchCancel.hidden = true;
+    scheduleNotice.hidden = true;
+  }
+
+  function editSwitch(entry) {
+    previousTime = entry.time;
+    switchTime.value = entry.time;
+    switchPreset.value = entry.presetId;
+    switchSave.textContent = "Save switch";
+    switchCancel.hidden = false;
+    scheduleNotice.hidden = true;
+    switchTime.focus();
+  }
+
+  function renderSwitches() {
+    const names = new Map(library.presets.map(preset => [preset.id, preset.name]));
+    switchList.replaceChildren(...library.schedule.map(entry => {
+      const row = element("li", "preset-switch-row");
+      const time = switchLabel(entry.time);
+      const actions = element("span", "input-actions");
+      const edit = element("button", "icon-button subtle");
+      const remove = element("button", "icon-button subtle");
+      for (const [button, icon, label] of [[edit, "edit", "Edit"], [remove, "close", "Remove"]]) {
+        button.type = "button";
+        button.title = `${label} switch at ${time}`;
+        button.setAttribute("aria-label", button.title);
+        button.append(symbol(icon));
+      }
+      edit.addEventListener("click", () => editSwitch(entry));
+      remove.addEventListener("click", async () => {
+        if (await commit({ type: "remove-switch", time: entry.time }, scheduleNotice) && previousTime === entry.time) resetSwitchForm();
+      });
+      actions.append(edit, remove);
+      row.append(element("span", "preset-switch-time", time), element("span", "preset-card-name", names.get(entry.presetId)), actions);
+      return row;
+    }));
+    byId("preset-schedule-empty").hidden = library.schedule.length > 0;
+  }
+
+  add.addEventListener("click", () => openName("create"));
+  rename.addEventListener("click", () => openName("rename"));
+  remove.addEventListener("click", () => {
+    if (window.confirm(`Delete “${edited.name}” and its scheduled switches?`)) commit({ type: "delete", id: edited.id });
+  });
+  nameCancel.addEventListener("click", () => dialog.close());
+  byId("preset-name-form").addEventListener("submit", async event => {
+    event.preventDefault();
+    const creating = naming.type === "create";
+    const id = creating ? crypto.randomUUID() : naming.id;
+    const action = { type: naming.type, id, sourceId: naming.id, name: name.value };
+    nameSave.disabled = nameCancel.disabled = true;
+    try {
+      if (await commit(action, nameNotice, creating ? id : undefined)) dialog.close();
+    } finally {
+      nameSave.disabled = nameCancel.disabled = false;
+    }
+  });
+  mode.addEventListener("change", () => commit({ type: "mode", mode: mode.value }, undefined, ""));
+  light.addEventListener("change", () => commit({ type: "assign", role: "lightId", id: light.value }));
+  dark.addEventListener("change", () => commit({ type: "assign", role: "darkId", id: dark.value }));
+  switchCancel.addEventListener("click", resetSwitchForm);
+  byId("preset-switch-form").addEventListener("submit", async event => {
+    event.preventDefault();
+    const action = { type: "schedule", time: switchTime.value, presetId: switchPreset.value, previousTime };
+    switchSave.disabled = true;
+    try {
+      if (await commit(action, scheduleNotice)) resetSwitchForm();
+    } finally {
+      switchSave.disabled = false;
+    }
+  });
+
+  return (state, selected, draft) => {
+    edited = selected;
+    add.disabled = byId("preset-controls").disabled = false;
+    remove.disabled = state.library.presets.length === 1;
+    renderCards(state, draft);
+    byId("preset-editing").textContent = `Editing ${edited.name}`;
+    if (library !== state.library) {
+      library = state.library;
+      setOptions(light, library, library.lightId);
+      setOptions(dark, library, library.darkId);
+      setOptions(switchPreset, library, switchPreset.value || edited.id);
+      renderSwitches();
+    }
+    mode.value = library.mode;
+    light.value = library.lightId;
+    dark.value = library.darkId;
+    byId("preset-device-controls").hidden = library.mode !== "device";
+    byId("preset-schedule-controls").hidden = library.mode !== "schedule";
+    byId("preset-switch-help").textContent = library.mode === "manual"
+      ? "Click a preset to use it." : "Click a preset to preview and edit it.";
+  };
+}
