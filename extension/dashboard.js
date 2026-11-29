@@ -5,7 +5,7 @@ import { readPreferences, sessionCategory } from "./preferences.js";
 import { backupIsDue, byId, calendarTime, dateLabel, download, duration, element, exportCsv, overrideAction, rangeLabel, send, siteMark, symbol, timeLabel, timerStatus } from "./view.js";
 import { bindReportingSettings } from "./dashboard-settings.js";
 import { bindEntryEditor } from "./entry-editor.js";
-import { afterAppearanceSaves, showAppearancePage } from "./appearance-settings.js";
+import { afterAppearanceSaves, showPresetEditor } from "./appearance-settings.js";
 import { tabDetails } from "./timeline-tab-details.js";
 import { bindGraphs } from "./report-graphs.js";
 import { bindWorkflowSettings, feedback } from "./workflow-settings.js";
@@ -15,8 +15,12 @@ import { bindFocusTimer } from "./focus-ui.js";
 import { bindChartGrouping, createChartGroups } from "./chart-grouping.js";
 
 const PAGE_SIZE = 30;
-const headings = { overview: "Overview", timeline: "Timeline", graphs: "Graphs", calendar: "Calendar", appearance: "Appearance", settings: "Settings" };
-const preferencesDescriptions = { appearance: "Theme, colors, and display options", settings: "Tracking, reporting, and history" };
+const headings = { overview: "Overview", timeline: "Timeline", graphs: "Graphs", calendar: "Calendar", appearance: "Appearance", layout: "Layout", settings: "Settings" };
+const preferencesDescriptions = {
+  appearance: "Themes, colors, and glass finishes",
+  layout: "Customize the dashboard layout for each preset",
+  settings: "Tracking, reporting, and history",
+};
 const pagePanels = Object.fromEntries(Object.keys(headings).map(name => [name, byId(`${name}-panel`)]));
 const sectionPages = new Map(Object.entries(pagePanels).flatMap(([name, panel]) =>
   Array.from(panel.querySelectorAll("[data-page-section]"), section => [section.id, name])));
@@ -121,7 +125,7 @@ function showPage() {
   for (const control of [exportButton, byId("range-bar"), byId("open-day-note"), byId("open-timesheet")]) control.hidden = !showRange;
   byId("period-label").textContent = preferencesDescriptions[page] ?? (page === "calendar" ? "" : rangeLabel(from, to));
   calendar.show(page === "calendar");
-  showAppearancePage(page === "appearance");
+  showPresetEditor(page);
   renderRangeControls();
   renderCurrentPage();
   if (previousPage === "graphs" && page === "timeline" && !sectionPage) {
@@ -610,8 +614,8 @@ function renderPageContents() {
 }
 
 function focusPageSection(section) {
-  if (page === "appearance") {
-    const bar = byId("preset-save-bar");
+  const bar = byId("preset-save-bar");
+  if (!bar.hidden) {
     section.style.setProperty("--section-scroll-margin", `${bar.offsetHeight + 22}px`);
   }
   section.scrollIntoView({ block: "start" });

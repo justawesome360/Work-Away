@@ -43,6 +43,7 @@
         </svg>
         Appearance
       </a>
+      <a href="#layout" data-page="layout"><span class="icon layout-icon" aria-hidden="true"></span>Layout</a>
       <a href="#settings" data-page="settings"><span class="icon" aria-hidden="true">settings</span>Settings</a>
     </nav>
     <nav class="page-contents" id="page-contents" aria-labelledby="page-contents-title" hidden>
@@ -360,19 +361,23 @@
       </div>
     </section>
 
-    <section class="settings-grid" id="appearance-panel" hidden aria-label="Appearance options">
-      <p id="appearance-notice" class="appearance-notice" role="status" hidden></p>
-      <div class="card preset-save-bar" id="preset-save-bar">
-        <div class="preset-save-label">
-          <strong id="preset-editing">Appearance preset</strong>
-          <p class="field-help" id="preset-save-status" role="status"></p>
-        </div>
-        <div class="input-actions">
-          <button class="button primary small" id="preset-save" type="button" disabled>Save preset</button>
-          <button class="button secondary small" id="preset-discard" type="button" disabled>Discard changes</button>
-        </div>
-        <p id="preset-save-notice" class="appearance-notice" role="status" hidden></p>
+    <div class="card preset-save-bar" id="preset-save-bar" hidden>
+      <div class="preset-save-label">
+        <strong id="preset-editing">Appearance preset</strong>
+        <label class="layout-preset-picker" id="layout-preset-picker" hidden>
+          Preset to edit<select id="layout-preset" disabled></select>
+        </label>
+        <p class="field-help" id="preset-save-status" role="status"></p>
       </div>
+      <div class="input-actions">
+        <button class="button primary small" id="preset-save" type="button" disabled>Save preset</button>
+        <button class="button secondary small" id="preset-discard" type="button" disabled>Discard changes</button>
+      </div>
+      <p id="appearance-notice" class="appearance-notice" role="status" hidden></p>
+      <p id="preset-save-notice" class="appearance-notice" role="status" hidden></p>
+    </div>
+
+    <section class="settings-grid" id="appearance-panel" hidden aria-label="Appearance options">
       <section class="card settings-card" id="appearance-presets" data-page-section="Presets">
         <header class="card-header">
           <div class="settings-title"><span class="metric-icon icon" aria-hidden="true">dark_mode</span><h2>Appearance presets</h2></div>
@@ -652,40 +657,6 @@
             </div>
             <p class="field-help" id="glass-transparency-help">100% hides the finish. Panel transparency controls how much wallpaper shows behind the cards.</p>
           </div>
-        </fieldset>
-      </section>
-
-      <section class="card settings-card" id="appearance-layout-settings" data-page-section="Layout and charts">
-        <header class="card-header"><h2>Layout and charts</h2></header>
-        <fieldset class="appearance-fields editable-rows" data-appearance-controls aria-label="Dashboard layout and charts" disabled>
-          <h3>Overview widgets</h3>
-          <p class="field-help">Choose which cards appear on Overview and move them into the order you want.</p>
-          <ol id="custom-widgets" class="settings-list"></ol>
-          <h3>Individual panel style</h3>
-          <div class="form-fields">
-            <label>Panel<select id="custom-panel"></select></label>
-            <label>Panel color<input id="custom-panel-color" type="color" value="#ffffff"></label>
-            <label>Panel transparency (%)<input id="custom-panel-transparency" type="range" min="0" max="100"><output id="custom-panel-transparency-value"></output></label>
-          </div>
-          <div class="input-actions"><button class="button secondary small" type="button" id="reset-panel-style">Use preset panel style</button></div>
-          <h3>Graph style</h3>
-          <div class="form-fields">
-            <label>Line width (px)<input id="custom-chart-stroke" type="range" min="1" max="8" value="3"><output id="custom-chart-stroke-value"></output></label>
-            <label>Bars<select id="custom-chart-bars"><option value="rounded">Rounded</option><option value="square">Square</option></select></label>
-            <label>Legend<select id="custom-chart-legend"><option value="auto">Automatic</option><option value="below">Below chart</option><option value="side">Beside chart</option></select></label>
-          </div>
-          <label class="appearance-toggle"><input id="custom-chart-gridlines" type="checkbox" checked>Show gridlines</label>
-          <h3>Website icons</h3>
-          <div class="form-fields">
-            <label>Website<input id="custom-icon-site" placeholder="example.com"></label>
-            <label>Emoji<input id="custom-icon-emoji" placeholder="🌿" maxlength="24"></label>
-            <label>Image<input id="custom-icon-file" type="file" accept="image/*"></label>
-          </div>
-          <div class="input-actions">
-            <button type="button" class="button secondary small" id="add-site-icon">Add or replace icon</button>
-            <span id="icon-feedback" class="save-feedback" role="status"></span>
-          </div>
-          <ul id="custom-icons" class="settings-list"></ul>
         </fieldset>
       </section>
 
@@ -980,6 +951,53 @@
         </fieldset>
       </section>
 
+    </section>
+
+    <section class="settings-grid" id="layout-panel" hidden aria-label="Layout settings">
+      <section class="card settings-card" id="appearance-layout-settings" data-page-section="Overview widgets">
+        <header class="card-header"><h2 id="layout-widgets-title">Overview widgets</h2></header>
+        <fieldset class="appearance-fields editable-rows" data-appearance-controls aria-labelledby="layout-widgets-title" disabled>
+          <p class="field-help">Choose which cards appear on Overview and move them into the order you want.</p>
+          <ol id="custom-widgets" class="settings-list"></ol>
+        </fieldset>
+      </section>
+      <section class="card settings-card" id="layout-panel-style" data-page-section="Individual panel style">
+        <header class="card-header"><h2 id="layout-panel-style-title">Individual panel style</h2></header>
+        <fieldset class="appearance-fields editable-rows" data-appearance-controls aria-labelledby="layout-panel-style-title" disabled>
+          <div class="form-fields">
+            <label>Panel<select id="custom-panel"></select></label>
+            <label>Panel color<input id="custom-panel-color" type="color" value="#ffffff"></label>
+            <label>Panel transparency (%)<input id="custom-panel-transparency" type="range" min="0" max="100"><output id="custom-panel-transparency-value"></output></label>
+          </div>
+          <div class="input-actions"><button class="button secondary small" type="button" id="reset-panel-style">Use preset panel style</button></div>
+        </fieldset>
+      </section>
+      <section class="card settings-card" id="layout-graphs" data-page-section="Graph style">
+        <header class="card-header"><h2 id="layout-graphs-title">Graph style</h2></header>
+        <fieldset class="appearance-fields editable-rows" data-appearance-controls aria-labelledby="layout-graphs-title" disabled>
+          <div class="form-fields">
+            <label>Line width (px)<input id="custom-chart-stroke" type="range" min="1" max="8" value="3"><output id="custom-chart-stroke-value"></output></label>
+            <label>Bars<select id="custom-chart-bars"><option value="rounded">Rounded</option><option value="square">Square</option></select></label>
+            <label>Legend<select id="custom-chart-legend"><option value="auto">Automatic</option><option value="below">Below chart</option><option value="side">Beside chart</option></select></label>
+          </div>
+          <label class="appearance-toggle"><input id="custom-chart-gridlines" type="checkbox" checked>Show gridlines</label>
+        </fieldset>
+      </section>
+      <section class="card settings-card" id="layout-site-icons" data-page-section="Website icons">
+        <header class="card-header"><h2 id="layout-site-icons-title">Website icons</h2></header>
+        <fieldset class="appearance-fields editable-rows" data-appearance-controls aria-labelledby="layout-site-icons-title" disabled>
+          <div class="form-fields">
+            <label>Website<input id="custom-icon-site" placeholder="example.com"></label>
+            <label>Emoji<input id="custom-icon-emoji" placeholder="🌿" maxlength="24"></label>
+            <label>Image<input id="custom-icon-file" type="file" accept="image/*"></label>
+          </div>
+          <div class="input-actions">
+            <button type="button" class="button secondary small" id="add-site-icon">Add or replace icon</button>
+            <span id="icon-feedback" class="save-feedback" role="status"></span>
+          </div>
+          <ul id="custom-icons" class="settings-list"></ul>
+        </fieldset>
+      </section>
     </section>
 
     <section class="settings-grid" id="settings-panel" hidden aria-label="Preferences">

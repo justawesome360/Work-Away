@@ -104,6 +104,7 @@ const toggles = [
   ...surfaceScopes.map(([prefix, scope]) => ["backgroundGlass", byId(`${prefix}background-glass-enabled`), scope]),
 ];
 const notice = byId("appearance-notice");
+const presetSaveBar = byId("preset-save-bar");
 const theme = byId("theme");
 const cornerRadius = byId("corner-radius");
 const saveButton = byId("preset-save");
@@ -115,7 +116,7 @@ const imageLoads = new Map();
 const previewPresets = new Map();
 let appearance;
 let state;
-let appearanceOpen = false;
+let editorOpen = false;
 let editingId = "";
 let bundledPreview;
 let loadingTheme;
@@ -286,7 +287,7 @@ function render() {
   if (!state) return;
   if (drafts.size || imageLoads.size) window.addEventListener("beforeunload", confirmUnsaved);
   else window.removeEventListener("beforeunload", confirmUnsaved);
-  if (!appearanceOpen) {
+  if (!editorOpen) {
     setTheme(paintAppearance(state.active.appearance).theme);
     return;
   }
@@ -306,9 +307,14 @@ function render() {
   for (const fieldset of document.querySelectorAll("[data-appearance-controls]")) fieldset.disabled = savingPreset;
 }
 
-export function showAppearancePage(open) {
-  if (open === appearanceOpen) return;
-  appearanceOpen = open;
+export function showPresetEditor(page) {
+  const layoutOpen = page === "layout";
+  const open = page === "appearance" || layoutOpen;
+  byId("layout-preset-picker").hidden = !layoutOpen;
+  byId("preset-editing").hidden = layoutOpen;
+  if (open === editorOpen) return;
+  editorOpen = open;
+  presetSaveBar.hidden = !open;
   if (!open) {
     closeBundledPreview();
     if (!drafts.has(editingId) && !preparingImage(editingId)) editingId = "";
@@ -412,17 +418,22 @@ discardButton.addEventListener("click", () => {
   render();
 });
 
+function editPreset(id) {
+  if (!findAppearancePreset(state.library, id)) return;
+  closeBundledPreview();
+  editingId = id;
+  notice.hidden = saveNotice.hidden = true;
+  render();
+}
+
 function selectPreset(id, target = notice) {
+  if (state.library.mode !== "manual") return editPreset(id);
   saveNotice.hidden = true;
   if (bundledPreview || loadingTheme) {
     closeBundledPreview();
     render();
   }
-  if (state.library.mode === "manual") {
-    return commit({ type: "assign", role: "manualId", id }, target, id);
-  }
-  editingId = id;
-  render();
+  return commit({ type: "assign", role: "manualId", id }, target, id);
 }
 
 async function selectBundledTheme(theme, target) {
@@ -600,7 +611,7 @@ presetFile.addEventListener("change", async () => {
 });
 
 const renderAppearanceOptions = bindAppearanceOptions(preview, prepareForPreset);
-const renderPresetControls = bindAppearancePresetControls(selectPreset, selectBundledTheme, commit);
+const renderPresetControls = bindAppearancePresetControls({ selectPreset, selectBundledTheme, editPreset, commit });
 const refreshAppearance = watchAppearance(next => {
   state = next;
   const ids = new Set([...state.library.presets.map(preset => preset.id), ...previewPresets.keys()]);

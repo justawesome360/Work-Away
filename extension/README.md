@@ -80,9 +80,11 @@ Under **Sidebar appearance**, give the sidebar its own color, transparency, blur
 
 Under **Toolbar popup**, turn on **Sync with dashboard appearance** to use the dashboard’s background, palette, and panel effects in the toolbar menu. With sync off, choose a separate background or image, accents, panel color, outline, transparency, blur, and glass finish. Saving with sync on keeps your custom popup settings for later. The gear in the popup opens these controls directly.
 
-### Layout, charts, and custom colors
+In **Appearance**, change the bundled font, text size, and spacing.
 
-In **Appearance**, change the bundled font, text size, and spacing. Under **Layout and charts**, reorder or hide Overview widgets, show an activity mix or active-time trend, style individual cards, customize graph gridlines, line width, bar shape, and legend placement, or assign an emoji or image to a website. Each preset keeps its own choices.
+## Layout
+
+Open **Layout** from the sidebar. Choose the **Preset to edit**, then reorder or hide Overview widgets, style individual cards, customize graphs, or assign an emoji or image to a website. **Save preset** stores those choices with the selected preset.
 
 Choose **Slideshow** in the background settings to rotate through up to 24 local images. Adjust how long each photo is shown and how it fades. With an image or slideshow selected, **Suggest colors from image** samples the image locally. Apply the suggested colors, then adjust the swatches before saving. The extra glass finishes include brushed metal, glossy plastic, and retro pixel. Panel outlines have separate controls for width, glow strength, spread, and pulse. Pulse and slideshow fades respect your device’s reduced-motion setting.
 

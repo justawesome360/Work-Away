@@ -115,10 +115,14 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px 12px;
+  max-width: 880px;
+  margin-bottom: calc(14px * var(--layout-density, 1));
   padding: 9px 13px;
   background: var(--surface);
 }
 .preset-save-label { flex: 1 1 135px; min-width: 0; overflow-wrap: anywhere; }
+.layout-preset-picker { display: grid; gap: 3px; max-width: 17rem; margin-bottom: 3px; font-weight: 640; }
+.layout-preset-picker select { min-width: 0; width: 100%; font-weight: 450; }
 .preset-save-bar > .appearance-notice { flex: 1 0 100%; }
 .preset-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; margin-block: 10px 12px; }
 .preset-reorder { display: flex; gap: 4px; }
