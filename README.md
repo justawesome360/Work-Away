@@ -7,8 +7,6 @@ Since this isn't on the Chrome Web Store **YET**, you can load it manually in ab
 4. Turn on **Developer mode**.
 5. Click **Load unpacked** and select the extracted **extension** folder. It contains `manifest.json`.
 
-To update an existing installation, copy the **contents** of the new `extension` folder into the same folder your browser already loads, then click **Reload** on the existing extension card. This keeps your existing history.
-
 For more details, see the [Work & Away guide](extension/README.md) and the optional [Linux desktop tracking and self-hosted sync setup](companion/README.md).
 
 <img width="3780" height="1703" alt="Screenshot_20261129_112746" src="https://github.com/user-attachments/assets/d6c66e00-5a99-4e4d-be1b-d8c47b6f6f5c" />
