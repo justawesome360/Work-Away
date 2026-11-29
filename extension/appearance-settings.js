@@ -31,14 +31,18 @@ const optionalColors = [
   ["panelColor", "panel-color", "reset-panel-color", "--surface-base"],
   ["sidebarColor", "sidebar-color", "reset-sidebar-color", "--rail-base"],
   ["glassColor", "glass-color", "reset-glass-color"],
+  ["glassColor2", "glass-color-2", "reset-glass-color-2"],
   ["sidebarGlassColor", "sidebar-glass-color", "reset-sidebar-glass-color"],
+  ["sidebarGlassColor2", "sidebar-glass-color-2", "reset-sidebar-glass-color-2"],
   ["accent2", "popup-accent-2-color", "reset-popup-accent-2", null, popupScope],
   ["canvasColor", "popup-canvas-color", "reset-popup-canvas", "--canvas-base", popupScope],
   ["panelColor", "popup-panel-color", "reset-popup-panel-color", "--surface-base", popupScope],
   ["glassColor", "popup-glass-color", "reset-popup-glass-color", null, popupScope],
+  ["glassColor2", "popup-glass-color-2", "reset-popup-glass-color-2", null, popupScope],
   ...surfaceScopes.flatMap(([prefix, scope]) => [
     ["panelOutlineColor", `${prefix}panel-outline-color`, `reset-${prefix}panel-outline-color`, null, scope],
     ["backgroundGlassColor", `${prefix}background-glass-color`, `reset-${prefix}background-glass-color`, null, scope],
+    ["backgroundGlassColor2", `${prefix}background-glass-color-2`, `reset-${prefix}background-glass-color-2`, null, scope],
   ]),
 ].map(([key, input, reset, color, scope]) => ({ key, input: byId(input), reset: byId(reset), color, scope }));
 const colorInputs = [

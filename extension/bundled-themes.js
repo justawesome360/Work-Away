@@ -1,18 +1,23 @@
 import { colorPresets, presetColors } from "./palette.js";
 
 function makeTheme(id, name, appearance, { wallpaper, variant } = {}) {
-  const { glassStyle = "glossy", panelBlur = 5, glassBlur = 1 } = appearance;
+  const {
+    glassPanels = false, glassStyle = "glossy", panelBlur = 0, glassBlur = 0,
+    glassColor = null, glassColor2 = null,
+  } = appearance;
   const panels = {
     panelTransparency: 50, panelBlur,
-    glassPanels: true, glassStyle, glassIntensity: 100, glassTransparency: 0, glassBlur,
+    glassPanels, glassStyle, glassIntensity: 100, glassTransparency: 0, glassBlur,
+    glassColor, glassColor2,
   };
   return {
     id: `bundled-${id}`, name, wallpaper, variant,
     appearance: {
       theme: "light", sidebarSync: true, ...appearance, ...panels,
       sidebarTransparency: panels.panelTransparency, sidebarBlur: panelBlur,
-      sidebarGlass: true, sidebarGlassStyle: glassStyle, sidebarGlassIntensity: panels.glassIntensity,
+      sidebarGlass: glassPanels, sidebarGlassStyle: glassStyle, sidebarGlassIntensity: panels.glassIntensity,
       sidebarGlassTransparency: panels.glassTransparency, sidebarGlassBlur: glassBlur,
+      sidebarGlassColor: glassColor, sidebarGlassColor2: glassColor2,
       popupAppearance: { ...panels },
     },
   };
@@ -33,31 +38,28 @@ const monochrome = [
   }),
   neutral("light-gray", "Light Gray", ["#535353", "#dadada", "#505050", "#808080", "#b4b4b4"], {
     canvasColor: "#e2e2e2", panelColor: "#f2f2f2", panelOutlineColor: "#c5c5c5", cornerRadius: 12,
-    glassStyle: "fluted", panelBlur: 6,
   }),
   neutral("silver", "Silver", ["#3a3a3a", "#c8c8c8", "#4a4a4a", "#777777", "#a5a5a5"], {
     canvasColor: "#bbbbbb", panelColor: "#e3e3e3", panelOutlineColor: "#8d8d8d", cornerRadius: 7,
-    glassStyle: "metal", panelBlur: 4, glassBlur: 0,
   }),
   neutral("high-contrast-white", "High Contrast White", ["#0a0a0a", "#e0e0e0", "#111111", "#575757", "#909090"], {
     canvasColor: "#ffffff", panelColor: "#ffffff", panelOutlineColor: "#0a0a0a",
-    outlineWidth: 2, cornerRadius: 0, textSize: 110, chartBars: "square", panelBlur: 2, glassBlur: 0,
+    outlineWidth: 2, cornerRadius: 0, textSize: 110, chartBars: "square",
   }),
   neutral("black", "Black", ["#d9d9d9", "#474747", "#e3e3e3", "#8c8c8c", "#555555"], {
     theme: "dark", canvasColor: "#000000", panelColor: "#141414", sidebarSync: false,
-    sidebarColor: "#090909", panelOutlineColor: "#3a3a3a", cornerRadius: 16, glassStyle: "aero", panelBlur: 8,
+    sidebarColor: "#090909", panelOutlineColor: "#3a3a3a", cornerRadius: 16,
   }),
   neutral("dark-gray", "Dark Gray", ["#cccccc", "#545454", "#e0e0e0", "#9e9e9e", "#737373"], {
     theme: "dark", canvasColor: "#2c2c2c", panelColor: "#414141", panelOutlineColor: "#676767", cornerRadius: 12,
-    glassStyle: "wire", panelBlur: 8,
   }),
   neutral("graphite", "Graphite", ["#e4e4e4", "#686868", "#d3d3d3", "#9e9e9e", "#737373"], {
     theme: "dark", canvasColor: "#232323", panelColor: "#414141", panelOutlineColor: "#888888",
-    cornerRadius: 7, glassStyle: "metal", panelBlur: 7,
+    cornerRadius: 7,
   }),
   neutral("high-contrast", "High Contrast Black", ["#ffffff", "#f2f2f2", "#ffffff", "#a9a9a9", "#656565"], {
     theme: "dark", canvasColor: "#000000", panelColor: "#000000", panelOutlineColor: "#f0f0f0",
-    outlineWidth: 2, cornerRadius: 0, textSize: 110, chartBars: "square", panelBlur: 2, glassBlur: 0,
+    outlineWidth: 2, cornerRadius: 0, textSize: 110, chartBars: "square",
   }),
 ];
 
@@ -74,14 +76,13 @@ const rainbow = hues.flatMap(([hue, brightPanel, softPanel], index) =>
       ...presetColors(row, index), canvasColor, panelColor: vibrant ? brightPanel : softPanel,
       panelOutlineStyle: vibrant ? "outline" : "off",
       cornerRadius: vibrant ? 13 : 21,
-      glassStyle: vibrant ? "plastic" : "fluted",
-      panelBlur: vibrant ? 5 : 11, glassBlur: vibrant ? 1 : 2,
     }, { variant: `${style} ${hue}` });
   }));
 
 function illustrated(id, name, swatches, appearance) {
   return makeTheme(id, name, {
-    ...colors(...swatches), backgroundMode: "image", overlay: 5, ...appearance,
+    ...colors(...swatches), backgroundMode: "image", overlay: 5,
+    glassPanels: true, panelBlur: 5, glassBlur: 1, ...appearance,
   }, { wallpaper: id });
 }
 
@@ -166,9 +167,11 @@ const aero = [
     theme: "dark", canvasColor: "#102343", panelColor: "#172742", panelOutlineColor: "#7895c7",
     glassStyle: "space", panelBlur: 9, cornerRadius: 20,
   }),
-  illustrated("helvetica-aqua", "Helvetica Aqua Aero", ["#1f879e", "#c3f3f5", "#248fa5", "#776baf", "#569ea3"], {
-    canvasColor: "#acf1f0", panelColor: "#ebfcff", panelOutlineColor: "#a5e4ee",
-    glassStyle: "rain", panelBlur: 10, cornerRadius: 28,
+  illustrated("lime-circuit", "Lime Circuit", ["#d0ff62", "#38583d", "#b1f528", "#57dace", "#a3b282"], {
+    theme: "dark", canvasColor: "#0e1b13", panelColor: "#142117", panelOutlineColor: "#95d444",
+    panelOutlineStyle: "glow", glowStrength: 65, glowSpread: 10,
+    glassStyle: "circuit", panelBlur: 8, glassBlur: 0, glassColor: "#244021", glassColor2: "#caff4b",
+    cornerRadius: 10, typeface: "mono", chartBars: "square",
   }),
   illustrated("frutiger-metro", "Frutiger Metro", ["#d64582", "#f2c952", "#b72867", "#298c92", "#7a65ac"], {
     canvasColor: "#efac9c", panelColor: "#fff4e8", panelOutlineColor: "#ba4a7c",

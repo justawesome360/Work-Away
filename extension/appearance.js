@@ -153,20 +153,27 @@ function applySurfaceColor(surface, color, appearance) {
   }
 }
 
-function applyGlassTint(surface, filterId, color) {
-  surface.toggleAttribute("data-glass-tint", Boolean(color));
-  surface.style.setProperty("--glass-tint-filter", color ? `url("#${filterId}")` : "");
-  if (!color) return;
+function applyGlassTint(surface, filterId, active, color1, color2) {
+  const highlight = color2 ?? color1;
+  const tinted = active && Boolean(highlight);
+  surface.toggleAttribute("data-glass-tint", tinted);
+  surface.style.setProperty("--glass-tint-filter", tinted ? `url("#${filterId}")` : "");
+  if (!tinted) return;
 
-  // Map brightness into the chosen color while preserving the finish's alpha.
+  // Map the pattern's tones between the selected colors, preserving its alpha.
   const luminanceWeights = [.2126, .7152, .0722];
-  const rows = rgbChannels(color).map(channel =>
-    luminanceWeights.map(weight => (weight * channel / 255).toFixed(6)).join(" ") + " 0 0");
+  const shadows = color1 && color2 ? rgbChannels(color1) : [0, 0, 0];
+  const rows = rgbChannels(highlight).map((channel, index) => {
+    const shadow = shadows[index] / 255;
+    const spread = channel / 255 - shadow;
+    const weights = luminanceWeights.map(weight => (weight * spread).toFixed(6));
+    return [...weights, 0, shadow.toFixed(6)].join(" ");
+  });
   const matrix = document.getElementById(filterId).firstElementChild;
   matrix.setAttribute("values", [...rows, "0 0 0 1 0"].join(" "));
 }
 
-function applyGlass(surface, filterId, { glass, style, intensity, glassTransparency, saturation, glassBlur, image, glassColor }) {
+function applyGlass(surface, filterId, { glass, style, intensity, glassTransparency, saturation, glassBlur, image, glassColor, glassColor2 }) {
   const glassActive = glass && intensity > 0;
   surface.toggleAttribute("data-glass-panels", glassActive);
   surface.dataset.glassStyle = style === "custom" && !image ? "glossy" : style;
@@ -176,7 +183,7 @@ function applyGlass(surface, filterId, { glass, style, intensity, glassTranspare
   surface.style.setProperty("--glass-blur-filter", glassBlur ? `blur(${glassBlur}px)` : "");
   surface.style.setProperty("--glass-blur-clip", glassBlur ? "inset(0 round var(--glass-radius, var(--radius)))" : "");
   setImageProperty(surface, "--glass-image", glassActive && style === "custom" ? image : null);
-  applyGlassTint(surface, filterId, glassActive ? glassColor : null);
+  applyGlassTint(surface, filterId, glassActive, glassColor, glassColor2);
 }
 
 function applySurface(surface, filterId, settings, appearance) {
@@ -205,6 +212,7 @@ function applyBackgroundGlass(appearance, surface, filterId) {
     glassBlur: appearance.backgroundGlassBlur,
     image: appearance.backgroundGlassImage,
     glassColor: appearance.backgroundGlassColor,
+    glassColor2: appearance.backgroundGlassColor2,
   });
 }
 
@@ -227,6 +235,7 @@ function panelSettings(appearance) {
     glowSpread: appearance.glowSpread,
     glowPulse: appearance.glowPulse,
     glassColor: appearance.glassColor,
+    glassColor2: appearance.glassColor2,
   };
 }
 
@@ -243,6 +252,7 @@ function sidebarSettings(appearance) {
     image: appearance.sidebarGlassImage,
     color: appearance.sidebarColor,
     glassColor: appearance.sidebarGlassColor,
+    glassColor2: appearance.sidebarGlassColor2,
   };
 }
 
@@ -265,6 +275,7 @@ function readSurfaceAppearance(saved) {
     backgroundGlassBlur: numberSetting(saved.backgroundGlassBlur, panelLimits.blur, 0),
     backgroundGlassImage: imageRecord(saved.backgroundGlassImage),
     backgroundGlassColor: hexColor(saved.backgroundGlassColor, null),
+    backgroundGlassColor2: hexColor(saved.backgroundGlassColor2, null),
     panelTransparency: numberSetting(saved.panelTransparency, panelLimits.transparency, 50),
     panelBlur: numberSetting(saved.panelBlur, panelLimits.blur, 0),
     panelColor: hexColor(saved.panelColor, null),
@@ -278,6 +289,7 @@ function readSurfaceAppearance(saved) {
     glassBlur: numberSetting(saved.glassBlur, panelLimits.blur, 0),
     glassImage: imageRecord(saved.glassImage),
     glassColor: hexColor(saved.glassColor, null),
+    glassColor2: hexColor(saved.glassColor2, null),
   };
 }
 
@@ -300,6 +312,7 @@ export function readAppearanceSettings(saved = {}) {
     sidebarGlassBlur: numberSetting(saved.sidebarGlassBlur, panelLimits.blur, 0),
     sidebarGlassImage: imageRecord(saved.sidebarGlassImage),
     sidebarGlassColor: hexColor(saved.sidebarGlassColor, null),
+    sidebarGlassColor2: hexColor(saved.sidebarGlassColor2, null),
     popupSync: typeof saved.popupSync === "boolean" ? saved.popupSync : saved.popupBackground !== false,
     popupAppearance: readSurfaceAppearance(popupOverrides(saved)),
   };
