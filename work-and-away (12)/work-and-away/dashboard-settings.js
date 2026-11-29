@@ -81,6 +81,7 @@ export function bindReportingSettings(apply) {
         const item = element("li");
         const edit = element("button", "text-link rule-site", site);
         edit.type = "button";
+        edit.title = site;
         edit.setAttribute("aria-label", "Edit category for " + site);
         edit.addEventListener("click", () => {
           byId("category-site").value = site;

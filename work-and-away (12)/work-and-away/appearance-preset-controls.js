@@ -19,6 +19,8 @@ export function bindAppearancePresetControls(selectPreset, commit) {
   const add = byId("preset-add");
   const rename = byId("preset-rename");
   const remove = byId("preset-delete");
+  const moveEarlier = byId("preset-move-earlier");
+  const moveLater = byId("preset-move-later");
   const mode = byId("preset-switch-mode");
   const light = byId("preset-light");
   const dark = byId("preset-dark");
@@ -52,7 +54,6 @@ export function bindAppearancePresetControls(selectPreset, commit) {
     label.append(title, status);
     button.append(preview, label);
     button.addEventListener("click", () => selectPreset(id));
-    gallery.append(button);
     return { button, preview, title, status };
   }
 
@@ -64,9 +65,12 @@ export function bindAppearancePresetControls(selectPreset, commit) {
       card.button.remove();
       cards.delete(id);
     }
+    let position = gallery.firstElementChild;
     for (const preset of state.library.presets) {
       const card = cards.get(preset.id) ?? createCard(preset.id);
       cards.set(preset.id, card);
+      if (card.button !== position) gallery.insertBefore(card.button, position);
+      position = card.button.nextElementSibling;
       const appearance = draft?.id === preset.id ? draft.appearance : preset.appearance;
       if (card.appearance !== appearance || card.scheme !== state.scheme) {
         paintPresetThumbnail(card.preview, appearance, state.scheme);
@@ -137,6 +141,8 @@ export function bindAppearancePresetControls(selectPreset, commit) {
 
   add.addEventListener("click", () => openName("create"));
   rename.addEventListener("click", () => openName("rename"));
+  moveEarlier.addEventListener("click", () => commit({ type: "move", id: edited.id, offset: -1 }));
+  moveLater.addEventListener("click", () => commit({ type: "move", id: edited.id, offset: 1 }));
   remove.addEventListener("click", () => {
     if (window.confirm(`Delete “${edited.name}” and its scheduled switches?`)) commit({ type: "delete", id: edited.id });
   });
@@ -172,6 +178,9 @@ export function bindAppearancePresetControls(selectPreset, commit) {
     edited = selected;
     add.disabled = byId("preset-controls").disabled = false;
     remove.disabled = state.library.presets.length === 1;
+    const position = state.library.presets.findIndex(preset => preset.id === edited.id);
+    moveEarlier.disabled = position === 0;
+    moveLater.disabled = position === state.library.presets.length - 1;
     renderCards(state, draft);
     byId("preset-editing").textContent = `Editing ${edited.name}`;
     if (library !== state.library) {

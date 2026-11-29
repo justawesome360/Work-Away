@@ -122,7 +122,9 @@ function renderPreferences() {
     cross.ariaHidden = "true";
     remove.append(cross);
     remove.addEventListener("click", () => applyPreferences({ removeHost: site }, `${site} is eligible for tracking again.`));
-    item.append(element("span", "", site), remove);
+    const name = element("span", "", site);
+    name.title = site;
+    item.append(name, remove);
     return item;
   });
   byId("excluded-domains").replaceChildren(...chips);
@@ -135,6 +137,7 @@ function renderLiveStatus(data) {
   const action = overrideAction(data);
   byId("live-status").hidden = data.status === "browser-page" && !action;
   byId("live-label").textContent = label;
+  byId("live-label").title = label;
   byId("live-detail").textContent = detail;
   byId("live-detail").hidden = !detail;
   byId("live-dot").dataset.status = data.status;
@@ -348,14 +351,20 @@ function sessionRow(row, editable = false) {
   }
   if (content.firstElementChild) content.firstElementChild.ariaHidden = "true";
   const details = element("div", "session-text");
-  details.append(element("strong", "session-name", name));
+  const sessionName = element("strong", "session-name", name);
+  sessionName.title = name;
+  details.append(sessionName);
   const meta = element("div", "session-meta");
   const category = sessionCategory(row, preferences.categories);
   if (editable && preferences.showTabTitles && row.tabTitle) {
     details.append(tabDetails(row, PHASE_LABELS[phase], category));
   }
   if (row.label && phase !== "work") meta.append(element("span", "", PHASE_LABELS[phase]));
-  if (row.label && row.site) meta.append(element("span", "", row.site));
+  if (row.label && row.site) {
+    const site = element("span", "", row.site);
+    site.title = row.site;
+    meta.append(site);
+  }
   if (category) meta.append(element("span", "category-tag", category));
   if (meta.childNodes.length) details.append(meta);
   if (row.note) {

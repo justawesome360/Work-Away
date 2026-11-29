@@ -30,7 +30,16 @@
       <a href="#overview" data-page="overview" aria-current="page"><span class="icon" aria-hidden="true">bar_chart</span>Overview</a>
       <a href="#timeline" data-page="timeline"><span class="icon" aria-hidden="true">history</span>Timeline</a>
       <a href="#graphs" data-page="graphs"><span class="icon" aria-hidden="true">monitoring</span>Graphs</a>
-      <a href="#appearance" data-page="appearance"><span class="icon" aria-hidden="true">dark_mode</span>Appearance</a>
+      <a href="#appearance" data-page="appearance">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">
+          <path d="M21 11.5A8.9 8.9 0 0 0 12 3a9 9 0 0 0 0 18h1.3a1.6 1.6 0 0 0 1.5-2.1l-.3-.8a1.6 1.6 0 0 1 1.5-2.1h1.8c2 0 3.2-1.8 3.2-4.5Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+          <circle cx="7.6" cy="12" r="1.25" fill="currentColor"/>
+          <circle cx="10.1" cy="7.9" r="1.25" fill="currentColor"/>
+          <circle cx="14.7" cy="7.8" r="1.25" fill="currentColor"/>
+          <circle cx="17.3" cy="11.4" r="1.25" fill="currentColor"/>
+        </svg>
+        Appearance
+      </a>
       <a href="#settings" data-page="settings"><span class="icon" aria-hidden="true">settings</span>Settings</a>
     </nav>
     <div class="rail-footer">
@@ -308,6 +317,10 @@
           <div class="preset-gallery" id="preset-gallery" role="group" aria-label="Saved appearance presets"></div>
           <div class="preset-actions">
             <span id="preset-editing"></span>
+            <div class="preset-reorder" role="group" aria-label="Reorder selected preset">
+              <button class="icon-button secondary" id="preset-move-earlier" type="button" title="Move preset earlier" aria-label="Move preset earlier" disabled><span class="icon" aria-hidden="true">chevron_left</span></button>
+              <button class="icon-button secondary" id="preset-move-later" type="button" title="Move preset later" aria-label="Move preset later" disabled><span class="icon" aria-hidden="true">chevron_right</span></button>
+            </div>
             <button class="button secondary small" id="preset-rename" type="button">Rename</button>
             <button class="button secondary small" id="preset-delete" type="button">Delete</button>
           </div>

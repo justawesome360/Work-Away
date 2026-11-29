@@ -87,6 +87,16 @@ export function changeAppearanceLibrary(library, action) {
       const name = presetName(action.name);
       return { ...library, presets: presets.map(item => item === preset ? { ...item, name } : item) };
     }
+    case "move": {
+      const index = presets.indexOf(requirePreset(library, action.id));
+      const { offset } = action;
+      if (offset !== -1 && offset !== 1) throw new Error("Choose a direction to move the preset.");
+      const next = index + offset;
+      if (next < 0 || next >= presets.length) return library;
+      const ordered = [...presets];
+      [ordered[index], ordered[next]] = [ordered[next], ordered[index]];
+      return { ...library, presets: ordered };
+    }
     case "update": {
       const preset = requirePreset(library, action.id);
       const appearance = mergeAppearance(preset.appearance, action.patch);

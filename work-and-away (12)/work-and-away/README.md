@@ -48,7 +48,7 @@ In **Settings → History**, use **Back up JSON** to download your sessions, cor
 
 ## Appearance
 
-Open **Appearance → Presets** to manage complete looks. Your current appearance starts as **Default**. **New preset** copies the selected look, including its images. Click a thumbnail to select it, then use **Rename** or edit its appearance controls below.
+Open **Appearance → Presets** to manage complete looks. Your current appearance starts as **Default**. **New preset** copies the selected look, including its images. Click a thumbnail to select it, then use **Rename** or edit its appearance controls below. Use the arrows to move the selected preset earlier or later in the saved order.
 
 - **Manual** applies the preset you click. A single preset works, and you can switch its theme directly under **Theme and colors**.
 - **Match device theme** lets you choose separate presets for the light and dark preferences reported by your browser. Click a thumbnail to preview and edit that preset while automatic switching continues.

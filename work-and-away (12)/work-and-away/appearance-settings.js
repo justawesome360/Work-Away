@@ -379,6 +379,7 @@ function bindImageInput(id, key, { removePatch = {}, focusAfterRemove, scope } =
   return () => {
     const image = settingsFor(scope)[key];
     name.textContent = image?.name ?? "No image selected";
+    name.title = image?.name ?? "";
     remove.hidden = !image;
     remove.disabled = loading;
     choose.disabled = loading;

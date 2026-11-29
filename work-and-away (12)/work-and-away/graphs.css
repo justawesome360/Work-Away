@@ -71,6 +71,10 @@
   color: var(--muted);
   font-size: 12px;
   overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
 }
 
 #mix-card { display: flex; flex-direction: column; }
@@ -122,13 +126,14 @@
   align-items: baseline;
 }
 .graph-legend-name { display: flex; align-items: center; gap: 5px; min-width: 0; font-weight: 600; }
-.graph-legend-label, .graph-rank-name {
+:is(.graph-legend-label, .graph-rank-name) { min-width: 0; }
+:is(.graph-legend-label, .graph-rank-name) > :is(span, small) {
+  display: block;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 .graph-legend-label small, .graph-rank-name small {
-  display: block;
   color: var(--muted);
   font-size: 11px;
   font-weight: 450;

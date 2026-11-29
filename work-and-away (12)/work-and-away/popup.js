@@ -46,7 +46,9 @@ function paint(data) {
     const item = element("li");
     const details = element("div", "domain-details");
     const line = element("div", "domain-line");
-    line.append(element("strong", "domain-name", site), element("span", "duration", duration(elapsed, true)));
+    const name = element("strong", "domain-name", site);
+    name.title = site;
+    line.append(name, element("span", "duration", duration(elapsed, true)));
     const meter = element("progress");
     meter.max = totals.work;
     meter.value = elapsed;

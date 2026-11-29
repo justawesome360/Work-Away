@@ -31,8 +31,12 @@ function chartButton(className, description, select) {
 }
 
 function inspect(button, readout, text) {
-  button.addEventListener("pointerenter", () => { readout.textContent = text; });
-  button.addEventListener("focus", () => { readout.textContent = text; });
+  function show() {
+    readout.textContent = text;
+    readout.title = text;
+  }
+  button.addEventListener("pointerenter", show);
+  button.addEventListener("focus", show);
 }
 
 function enableArrowKeys(container, buttons, columns, first = 0) {
@@ -90,7 +94,8 @@ function swatch(color) {
 function legendRow({ name, elapsed, color }, total, subtitle) {
   const line = element("span", "graph-legend-line");
   const label = element("span", "graph-legend-name");
-  const text = element("span", "graph-legend-label", name);
+  const text = element("span", "graph-legend-label");
+  text.append(element("span", "", name));
   if (subtitle) text.append(element("small", "", subtitle));
   label.append(swatch(color), text);
   line.append(label, element("span", "graph-legend-value", duration(elapsed, true)),
@@ -335,7 +340,8 @@ function renderRankings(mode, report, select) {
     const share = percent.format(elapsed / total);
     const button = chartButton("graph-rank-button", describeActivity(group, mode, total),
       () => select(activitySelection(mode, group)));
-    const title = element("span", "graph-rank-name", name);
+    const title = element("span", "graph-rank-name");
+    title.append(element("span", "", name));
     if (mode === "titles") title.append(element("small", "", site));
     const text = element("span", "graph-rank-line");
     text.append(title, element("span", "graph-legend-value", duration(elapsed, true)),
