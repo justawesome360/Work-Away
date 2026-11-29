@@ -11,7 +11,7 @@ To update an existing installation, copy the **contents** of the new `extension`
 
 For more details, see the [Work & Away guide](extension/README.md) and the optional [Linux desktop tracking and self-hosted sync setup](companion/README.md).
 
-<img width="1883" height="963" alt="image" src="https://github.com/user-attachments/assets/60ddd605-ef1e-4853-8a38-11dc4e05cc17" />
+<img width="3780" height="1703" alt="Screenshot_20261129_112746" src="https://github.com/user-attachments/assets/d6c66e00-5a99-4e4d-be1b-d8c47b6f6f5c" />
 
 **DISCLAIMERS**
 
