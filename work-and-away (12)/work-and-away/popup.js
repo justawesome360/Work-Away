@@ -101,11 +101,10 @@ async function changeTracking(patch) {
 toggle.addEventListener("click", () => changeTracking({ paused: !preferences.paused }));
 override.addEventListener("click", () => changeTracking({ override: preferences.overrideUntil <= observedAt }));
 
-async function openPage(page, section) {
+async function openPage(page) {
   try {
     const url = new URL(chrome.runtime.getURL("dashboard.html"));
-    if (period === "week" && page !== "settings") url.searchParams.set("range", period);
-    if (section) url.searchParams.set("settings", section);
+    if (period === "week" && (page === "overview" || page === "timeline")) url.searchParams.set("range", period);
     url.hash = page;
     await chrome.tabs.create({ url: url.href });
     window.close();
@@ -116,8 +115,8 @@ async function openPage(page, section) {
 
 byId("open-dashboard").addEventListener("click", () => openPage("overview"));
 byId("open-timeline").addEventListener("click", () => openPage("timeline"));
-byId("settings-link").addEventListener("click", () => openPage("settings", "popup"));
-byId("open-backup").addEventListener("click", () => openPage("settings", "history"));
+byId("settings-link").addEventListener("click", () => openPage("popup-settings"));
+byId("open-backup").addEventListener("click", () => openPage("history-settings"));
 for (const button of rangeButtons) {
   button.addEventListener("click", () => {
     if (period === button.dataset.popupRange) return;

@@ -11,7 +11,8 @@ import { bindGraphs } from "./report-graphs.js";
 import { bindChartGrouping, createChartGroups } from "./chart-grouping.js";
 
 const PAGE_SIZE = 30;
-const headings = { overview: "Overview", timeline: "Timeline", graphs: "Graphs", settings: "Settings" };
+const headings = { overview: "Overview", timeline: "Timeline", graphs: "Graphs", appearance: "Appearance", settings: "Settings" };
+const preferencesDescriptions = { appearance: "Theme, colors, and display options", settings: "Tracking, reporting, and history" };
 const presets = { today: 1, week: 7, month: 30 };
 const chartPhases = ["work", "pause", "idle"];
 const domainSearch = byId("search");
@@ -60,10 +61,10 @@ function showPage() {
   const previousPage = page;
   const route = location.hash.slice(1) || "overview";
   const target = byId(route);
-  const settingsSection = target?.matches("#settings-panel > .settings-card") ? target : null;
-  const nextPage = settingsSection ? "settings" : route;
+  const settingsSection = target?.matches(":is(#appearance-panel, #settings-panel) > .settings-card") ? target : null;
+  const nextPage = settingsSection ? settingsSection.parentElement.id.replace(/-panel$/, "") : route;
   if (Object.hasOwn(headings, nextPage)) page = nextPage;
-  if (previousPage !== page || route === "settings") window.scrollTo(0, 0);
+  if (previousPage !== page || Object.hasOwn(preferencesDescriptions, route)) window.scrollTo(0, 0);
   if (previousPage !== page) {
     byId("report-notice").hidden = true;
     document.querySelector(".tab-details:popover-open")?.hidePopover();
@@ -75,13 +76,14 @@ function showPage() {
     if (page === name) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   }
-  const isSettings = page === "settings";
+  const isPreferences = Object.hasOwn(preferencesDescriptions, page);
   byId("main").dataset.page = page;
-  byId("page-header").classList.toggle("card", isSettings);
-  byId("settings-nav").hidden = !isSettings;
-  exportButton.hidden = isSettings;
-  byId("range-bar").hidden = isSettings;
-  byId("period-label").textContent = isSettings ? "Tracking, appearance, and history" : rangeLabel(from, to);
+  byId("page-header").classList.toggle("card", isPreferences);
+  byId("settings-nav").hidden = page !== "settings";
+  byId("appearance-nav").hidden = page !== "appearance";
+  exportButton.hidden = isPreferences;
+  byId("range-bar").hidden = isPreferences;
+  byId("period-label").textContent = preferencesDescriptions[page] ?? rangeLabel(from, to);
   renderRangeControls();
   renderCurrentPage();
   if (settingsSection) focusSettingsSection(settingsSection);
@@ -574,7 +576,16 @@ byId("cutoff-form").addEventListener("submit", event => {
   event.preventDefault();
   applyPreferences({ idleMinutes: byId("cutoff").valueAsNumber }, "Idle cutoff saved. It applies to the next break.");
 });
-byId("theme").addEventListener("change", () => applyPreferences({ theme: byId("theme").value }));
+byId("theme").addEventListener("change", async event => {
+  const control = event.currentTarget;
+  control.disabled = true;
+  try {
+    await applyPreferences({ theme: control.value });
+  } finally {
+    control.value = preferences.theme;
+    control.disabled = false;
+  }
+});
 byId("exclude-form").addEventListener("submit", async event => {
   event.preventDefault();
   if (await applyPreferences({ addHost: byId("excluded-host").value }, "Excluded website saved.")) {
@@ -654,15 +665,18 @@ document.addEventListener("visibilitychange", () => {
   }
 });
 const locationParameters = new URLSearchParams(location.search);
+const shortcut = locationParameters.get("settings");
+if (location.hash === "#settings" && ["history", "popup"].includes(shortcut)) {
+  const url = new URL(location.href);
+  url.searchParams.delete("settings");
+  url.hash = `${shortcut}-settings`;
+  history.replaceState(null, "", url);
+}
 if (locationParameters.get("range") === "week") {
   choosePreset("week");
 } else {
   showPage();
   load();
-  const shortcut = locationParameters.get("settings");
-  if (location.hash === "#settings" && ["history", "popup"].includes(shortcut)) {
-    requestAnimationFrame(() => focusSettingsSection(byId(`${shortcut}-settings`)));
-  }
 }
 setInterval(refreshStatus, 2000);
 setInterval(() => {

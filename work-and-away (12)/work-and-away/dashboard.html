@@ -29,6 +29,7 @@
       <a href="#overview" data-page="overview" aria-current="page"><span class="icon" aria-hidden="true">bar_chart</span>Overview</a>
       <a href="#timeline" data-page="timeline"><span class="icon" aria-hidden="true">history</span>Timeline</a>
       <a href="#graphs" data-page="graphs"><span class="icon" aria-hidden="true">monitoring</span>Graphs</a>
+      <a href="#appearance" data-page="appearance"><span class="icon" aria-hidden="true">dark_mode</span>Appearance</a>
       <a href="#settings" data-page="settings"><span class="icon" aria-hidden="true">settings</span>Settings</a>
     </nav>
     <div class="rail-footer">
@@ -54,9 +55,14 @@
         <button class="button secondary small" type="button" data-settings-section="tracking-settings">Tracking</button>
         <button class="button secondary small" type="button" data-settings-section="reporting-settings">Reporting</button>
         <button class="button secondary small" type="button" data-settings-section="history-settings">History</button>
-        <button class="button secondary small" type="button" data-settings-section="appearance-settings">Appearance</button>
-        <button class="button secondary small" type="button" data-settings-section="popup-settings">Toolbar popup</button>
         <button class="button secondary small" type="button" data-settings-section="about-settings">About</button>
+      </nav>
+      <nav class="settings-nav" id="appearance-nav" aria-label="Jump to appearance controls" hidden>
+        <button class="button secondary small" type="button" data-settings-section="appearance-settings">Theme and colors</button>
+        <button class="button secondary small" type="button" data-settings-section="dashboard-background-settings">Background</button>
+        <button class="button secondary small" type="button" data-settings-section="dashboard-panel-settings">Panels</button>
+        <button class="button secondary small" type="button" data-settings-section="sidebar-appearance-settings">Sidebar</button>
+        <button class="button secondary small" type="button" data-settings-section="popup-settings">Toolbar popup</button>
       </nav>
     </header>
     <p class="alert" id="report-error" role="alert" hidden></p>
@@ -289,14 +295,13 @@
       </div>
     </section>
 
-    <section class="settings-grid" id="settings-panel" hidden aria-label="Preferences">
-      <p class="notice" id="settings-notice" role="status" hidden></p>
+    <section class="settings-grid" id="appearance-panel" hidden aria-label="Appearance options">
       <p id="appearance-notice" class="appearance-notice" role="status" hidden></p>
       <section class="card settings-card" id="appearance-settings">
-        <header class="card-header"><div class="settings-title"><span class="metric-icon icon" aria-hidden="true">dark_mode</span><h2>Appearance</h2></div></header>
+        <header class="card-header"><div class="settings-title"><span class="metric-icon icon" aria-hidden="true">dark_mode</span><h2>Theme and colors</h2></div></header>
         <div class="settings-row">
           <label for="theme">Theme</label>
-          <select id="theme"><option value="system">Match device</option><option value="light">Light</option><option value="dark">Dark</option></select>
+          <select id="theme"><option value="system">Match device (auto)</option><option value="light">Light</option><option value="dark">Dark</option></select>
         </div>
         <fieldset class="appearance-fields" id="color-controls" data-appearance-controls aria-labelledby="accent-options" disabled>
           <div class="appearance-heading">
@@ -334,7 +339,7 @@
         </fieldset>
       </section>
 
-      <section class="card settings-card">
+      <section class="card settings-card" id="dashboard-background-settings">
         <header class="card-header">
           <div class="settings-title"><span class="metric-icon icon" aria-hidden="true">upload</span><h2 id="background-title">Dashboard background</h2></div>
         </header>
@@ -386,7 +391,7 @@
         </fieldset>
       </section>
 
-      <section class="card settings-card">
+      <section class="card settings-card" id="dashboard-panel-settings">
         <header class="card-header">
           <div class="settings-title"><span class="metric-icon icon" aria-hidden="true">settings</span><h2 id="panel-style-title">Dashboard panels</h2></div>
         </header>
@@ -460,7 +465,7 @@
         </fieldset>
       </section>
 
-      <section class="card settings-card">
+      <section class="card settings-card" id="sidebar-appearance-settings">
         <header class="card-header">
           <div class="settings-title"><span class="metric-icon icon" aria-hidden="true">settings</span><h2 id="sidebar-appearance-title">Sidebar appearance</h2></div>
         </header>
@@ -702,6 +707,10 @@
         </fieldset>
       </section>
 
+    </section>
+
+    <section class="settings-grid" id="settings-panel" hidden aria-label="Preferences">
+      <p class="notice" id="settings-notice" role="status" hidden></p>
       <section class="card settings-card" id="tracking-settings">
         <header class="card-header"><div class="settings-title"><span class="metric-icon icon" aria-hidden="true">schedule</span><h2>Tracking</h2></div></header>
         <form id="cutoff-form" class="settings-row">

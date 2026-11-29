@@ -218,7 +218,7 @@ function readSurfaceAppearance(saved) {
     background,
     backgroundMode: ["solid", "image"].includes(saved.backgroundMode)
       ? saved.backgroundMode : background ? "image" : "solid",
-    canvasColor: optionalColor(saved.canvasColor, "#bddcff"),
+    canvasColor: optionalColor(saved.canvasColor, null),
     backgroundGlass: saved.backgroundGlass === true,
     backgroundGlassStyle: glassStyle(saved.backgroundGlassStyle),
     backgroundGlassIntensity: numberSetting(saved.backgroundGlassIntensity, 100, 50),

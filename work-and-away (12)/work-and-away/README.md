@@ -48,9 +48,11 @@ In **Settings → History**, use **Back up JSON** to download your sessions, cor
 
 ## Appearance
 
-The default appearance follows the device theme and uses Morning Mist accents, a solid `#BDDCFF` background, 50% panel transparency, and theme-colored panels. Blur and glass start off. The sidebar and toolbar popup follow the dashboard.
+Open **Appearance** in the sidebar, then choose **Light**, **Dark**, or **Match device (auto)** under **Theme and colors**. Match device changes the dashboard and toolbar popup when the system theme changes.
 
-In **Settings → Appearance**, each vibrant or pastel preset sets both accents to the selected color. **Active**, **Short idle**, and **Long idle** use the next three colors in the same row, wrapping back to the start. For example, High Tide uses Grape Soda purple for Active. Choose any of the five colors individually to customize the palette. Active controls the active-time series and progress bars. **Accent 2** controls secondary buttons, settings icons, borders, and appearance controls. Choose Light, Dark, or Match device to set the sidebar and other interface surfaces.
+The default uses Morning Mist accents, 50% panel transparency, and theme colors for the background and panels. Blur and glass start off. The sidebar and toolbar popup follow the dashboard appearance.
+
+Each vibrant or pastel preset sets both accents to the selected color. **Active**, **Short idle**, and **Long idle** use the next three colors in the same row, wrapping back to the start. For example, High Tide uses Grape Soda purple for Active. Choose any of the five colors individually to customize the palette. Active controls the active-time series and progress bars. **Accent 2** controls secondary buttons, settings icons, borders, and appearance controls.
 
 Under **Dashboard background**, choose **Solid color** to pick a preset, use a custom color, or follow the theme color. The background and accent preset lists use the same names. Switch to **Image** to upload a photo and adjust its blur and overlay. Switching between solid color and image keeps both choices in your browser profile.
 

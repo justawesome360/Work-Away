@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Work & Away",
   "description": "Track browser work and breaks, edit your local timeline, organize websites, and set work goals.",
-  "version": "2.11.2",
+  "version": "2.12.0",
   "minimum_chrome_version": "120",
   "permissions": ["alarms", "idle", "storage", "tabs"],
   "incognito": "not_allowed",
