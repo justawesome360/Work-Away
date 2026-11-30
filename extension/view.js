@@ -57,6 +57,7 @@ export function timerStatus(data) {
     locked: "Device locked",
     unfocused: "Browser out of focus",
     manual: "Tracking paused",
+    "offline-work": "Clocked in offline",
     excluded: "This website is excluded",
     "browser-page": "Open a website to start tracking",
     private: "Private window",

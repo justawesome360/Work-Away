@@ -10,7 +10,7 @@ To update an existing installation, copy the contents of the new `extension` fol
 
 ## How the timer counts
 
-- **Active work** is time on a website in the focused browser window.
+- **Active work** includes time on a website in the focused browser window and time logged with the offline clock.
 - **Short idle** is the full length of a break shorter than your cutoff. It has its own total.
 - **Not working / Idle** records the entire break when it reaches the cutoff. You can review those periods in the timeline and CSV.
 
@@ -25,6 +25,14 @@ Entries from version 1 carry forward as Active work because they were saved as s
 Use the arrows beside the date to browse one day at a time. Select the date label to return to Today, or choose 7 days, 30 days, or a custom range. Overview shows Active, Short Idle, Long Idle, and Total. Total adds Active and Short Idle. Each checkbox in the activity chart controls one series. Click an activity bar or a website to filter the timeline. CSV export follows the date range and any timeline filters. CSV timestamps use UTC.
 
 Use **Show dashboard** at the top of the toolbar popup. The popup also shows activity and top sites for today or the past seven days and provides shortcuts to the timeline and settings.
+
+## Clock in for offline work
+
+Select **Clock in** in the toolbar popup or under **Overview → Offline clock**. Add a title and description, or leave them blank to use the defaults. The clock keeps running when you close the popup or restart the browser. **Clock out** saves an editable Active work entry in Timeline. Automatic tracking resumes under your usual tracking settings.
+
+Open **Settings → Offline clock** to choose a reminder interval. When it’s due, choose **Clock out** or **Stay clocked in** to restart the full interval. Allow desktop notifications for a prompt while the browser is running. The toolbar badge and offline clock also show when a check-in is due.
+
+Turn on **Clock out when I return to the browser** to end the session when you focus a website, switch to a web tab, or resume input on a focused website after inactivity. The setting is off by default.
 
 ## Explore your activity
 

@@ -47,6 +47,8 @@ function weekGrid(from, sessions, notes, openDay, openEntry, openNote) {
       const block = element("button", `calendar-session ${phase}`, label);
       block.type = "button";
       block.title = `${label} · ${timeLabel(row.start)} – ${timeLabel(row.end)} · ${duration(row.end - row.start, true)}`;
+      if (row.inProgress) block.title += " · Clocked in";
+      block.disabled = row.inProgress === true;
       block.setAttribute("aria-label", block.title);
       block.style.top = `${(row.start - start) / span * 100}%`;
       block.style.height = `${(row.end - row.start) / span * 100}%`;

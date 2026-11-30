@@ -120,6 +120,8 @@ export function readPreferences(saved = {}) {
     rules: readRules(saved.rules),
     scopedGoals: readScopedGoals(saved.scopedGoals),
     desktopEnabled: saved.desktopEnabled === true,
+    offlineReminderMinutes: lengthInMinutes(saved.offlineReminderMinutes, 1440),
+    offlineAutoStop: saved.offlineAutoStop === true,
     dailyGoal: lengthInMinutes(saved.dailyGoal, 1440),
     weeklyGoal: lengthInMinutes(saved.weeklyGoal, 10080),
   };
@@ -162,6 +164,9 @@ export function changePreferences(current, patch, at = Date.now()) {
   }
   if (patch.override === true && next.schedule) next.overrideUntil = at + 3_600_000;
   if (patch.override === false) next.overrideUntil = 0;
+  if (patch.offlineReminderMinutes !== undefined && next.offlineReminderMinutes !== patch.offlineReminderMinutes) {
+    throw new Error("Enter a reminder from 0 to 1,440 minutes.");
+  }
   if (patch.backupReminder !== undefined) {
     next.backupReminder = patch.backupReminder === null
       ? null : readReminder({ ...patch.backupReminder, since: localDay(at) });

@@ -7,6 +7,7 @@ export const widgets = {
   "short-idle": "Short Idle",
   "long-idle": "Long Idle",
   total: "Total",
+  "offline-clock": "Offline clock",
   activity: "Activity chart",
   websites: "Top websites",
   categories: "Work by category",
@@ -32,6 +33,7 @@ export const styledPanels = {
   "graph-breakdown": "Graphs · Active time breakdown",
   "popup-header": "Toolbar · Dashboard shortcut",
   "popup-status": "Toolbar · Tracking status",
+  "popup-clock": "Toolbar · Offline clock",
   "popup-summary": "Toolbar · Activity",
   "popup-websites": "Toolbar · Top websites",
 };

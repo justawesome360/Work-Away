@@ -41,7 +41,7 @@ export function readEdit(value) {
   };
 }
 
-function removeRanges(row, ranges) {
+export function removeRanges(row, ranges) {
   const fragments = [];
   let start = row.start;
   for (const range of ranges) {

@@ -10,6 +10,7 @@ import { breakTypeAt, labelsFor, matchesHost } from "./organize.js";
 import { readDayNotes } from "./day-notes.js";
 import { scopedGoalProgress } from "./scoped-goals.js";
 import { FOCUS_ALARM, changeFocus, focusStatus, sendReminder, tickFocus } from "./focus-timer.js";
+import { OFFLINE_ALARM, offlineEntries, offlineReminderDue, offlineReminderId, resetOfflineReminder, returnedToBrowser, startOfflineClock, syncOfflineReminder } from "./offline-clock.js";
 import { desktopState, updateDesktop } from "./desktop-connection.js";
 import { SYNC_ALARM, configureSync, exchangeHistory, recordSync, syncSetup, syncStatus } from "./sync.js";
 
@@ -89,12 +90,12 @@ function trackingStatus(front, idle, settings, open) {
   return front.status;
 }
 
-async function transition(observation, prior, settings) {
+async function transition(observation, prior, settings, offlineClock = prior?.offlineClock) {
   const { at, idle, idleEvent, desktopApp } = observation;
   const front = settings.desktopEnabled && desktopApp && observation.front.status === "unfocused"
     ? { status: "tracking", site: "", app: desktopApp } : observation.front;
   const { open } = trackingWindow(at, settings.schedule, settings.overrideUntil);
-  const status = trackingStatus(front, idleEvent ?? idle, settings, open);
+  const status = offlineClock ? "offline-work" : trackingStatus(front, idleEvent ?? idle, settings, open);
   const current = { at, site: front.site, status, pauseMinutes: settings.idleMinutes, breakTiers: settings.breakTiers };
   const titlesAllowed = settings.showTabTitles && !settings.titlePrivacy.some(site => matchesHost(front.site, site));
   if (status === "tracking") {
@@ -115,10 +116,11 @@ async function transition(observation, prior, settings) {
     current.quietSince = await lastInputTime(observation, prior.checkedAt);
   }
   const update = advance(prior, current, browserId);
+  if (offlineClock) update.state.offlineClock = offlineClock;
   return { state: update.state, changes: [...earlier, ...update.changes] };
 }
 
-function withObservation({ windowId, idleEvent } = {}, task) {
+function withObservation({ windowId, idleEvent, activity } = {}, task) {
   // Capture the window when the event arrives and serialize all writes in event order.
   const at = Date.now();
   const desktopApp = desktopState().app;
@@ -128,22 +130,70 @@ function withObservation({ windowId, idleEvent } = {}, task) {
     await initialize();
     const { front, idle, error } = await observed;
     if (error) throw error;
-    return task({ at, front, idle, idleEvent, desktopApp });
+    return task({ at, front, idle, idleEvent, desktopApp, activity });
   });
 }
 
 async function checkpoint(observation) {
+  const clock = previous?.offlineClock;
+  if (clock && preferences.offlineAutoStop && await returnedToBrowser(observation, clock)) {
+    return stopOfflineClock(observation, clock);
+  }
   const update = await transition(observation, previous, preferences);
-  await saveTracking(update);
+  await persistCheckpoint(observation.at, update);
+}
+
+async function persistCheckpoint(at, update, updatedPreferences, appearance) {
+  const before = previous?.offlineClock;
+  const clock = update.state.offlineClock;
+  const notify = offlineReminderDue(clock, at) && !clock.reminded;
+  if (notify) update.state.offlineClock = { ...clock, reminded: true };
+  await saveTracking(update, updatedPreferences, appearance);
   previous = update.state;
-  await updateIndicators(observation.at);
-  await tickFocus(observation.at);
+  if (updatedPreferences) preferences = updatedPreferences;
+  await syncOfflineReminder(before, previous.offlineClock, notify)
+    .catch(error => console.warn("Offline clock reminder:", error));
+  await updateIndicators(at);
+  await tickFocus(at);
   await updateDesktop(preferences.desktopEnabled, refresh);
+}
+
+async function stopOfflineClock(observation, clock) {
+  const update = await transition(observation, previous, preferences, null);
+  update.edits = offlineEntries(clock, observation.at, await allEdits()).map(readEdit);
+  await persistCheckpoint(observation.at, update);
+}
+
+function changeOfflineClock(action, notificationId) {
+  return withObservation(undefined, async observation => {
+    const { at } = observation;
+    let clock = previous?.offlineClock;
+    if (notificationId && offlineReminderId(clock) !== notificationId) return {};
+    if (action.type === "start") {
+      if (clock) throw new Error("You’re already clocked in.");
+      clock = startOfflineClock(action, preferences.offlineReminderMinutes, at);
+    } else {
+      if (!clock || (!notificationId && clock.id !== action.id)) {
+        throw new Error("The offline clock changed. Check its current state and try again.");
+      }
+      if (action.type === "stop") {
+        await stopOfflineClock(observation, clock);
+        return currentStatus(observation);
+      }
+      if (action.type !== "stay" || !offlineReminderDue(clock, at)
+        || (!notificationId && action.reminderAt !== clock.reminderAt)) {
+        throw new Error("This offline clock reminder is no longer due.");
+      }
+      clock = resetOfflineReminder(clock, preferences.offlineReminderMinutes, at);
+    }
+    await persistCheckpoint(at, await transition(observation, previous, preferences, clock));
+    return currentStatus(observation);
+  });
 }
 
 async function updateIndicators(at) {
   const dueAt = backupDueAt(preferences.backupReminder);
-  const due = dueAt !== null && at >= dueAt;
+  const due = (dueAt !== null && at >= dueAt) || offlineReminderDue(previous.offlineClock, at);
   if (chrome.action?.setBadgeText && badgeDue !== due) {
     await chrome.action.setBadgeText({ text: due ? "!" : "" });
     badgeDue = due;
@@ -170,6 +220,7 @@ function currentStatus(observation) {
     site: previous.quiet?.site ?? previous.visit?.site ?? observation.front.site,
     app: previous.visit?.app,
     focus: focusStatus(),
+    offlineClock: previous.offlineClock ?? null,
     desktop: desktopState(),
     breakType: previous.quiet && breakTypeAt(previous.quiet.tiers, at - previous.quiet.start),
     breakStarted: previous.quiet?.start,
@@ -181,12 +232,17 @@ function currentStatus(observation) {
   };
 }
 
+function timelineSessions(raw, edits, from, to, at) {
+  const running = offlineEntries(previous.offlineClock, at, edits, true);
+  return visibleSessions(raw, [...edits, ...running], from, to);
+}
+
 async function goalProgress(at, edits, from, to, sessions) {
   if (!preferences.dailyGoal && !preferences.weeklyGoal && !preferences.scopedGoals.length) return null;
   const today = localDay(at);
   const monday = preferences.weeklyGoal || preferences.scopedGoals.some(goal => goal.period === "week") ? weekStart(today) : today;
   const rows = from <= monday && to >= today ? sessions
-    : visibleSessions(await sessionsForRange(monday, today), edits ?? await allEdits(), monday, today);
+    : timelineSessions(await sessionsForRange(monday, today), edits ?? await allEdits(), monday, today, at);
   let daily = 0;
   let weekly = 0;
   for (const row of rows) {
@@ -202,7 +258,7 @@ function report(from, to) {
   return withObservation(undefined, async observation => {
     await checkpoint(observation);
     const [raw, edits, notes] = await Promise.all([sessionsForRange(from, to), allEdits(), readNotes()]);
-    const sessions = visibleSessions(raw, edits, from, to);
+    const sessions = timelineSessions(raw, edits, from, to, observation.at);
     return {
       ...currentStatus(observation),
       sessions,
@@ -214,12 +270,13 @@ function report(from, to) {
 
 async function storePreferences(observation, updated, appearance) {
   const before = await transition(observation, previous, preferences);
-  const after = await transition(observation, before.state, updated);
-  await saveTracking({ state: after.state, changes: [...before.changes, ...after.changes] }, updated, appearance);
-  preferences = updated;
-  previous = after.state;
-  await updateIndicators(observation.at);
-  await updateDesktop(preferences.desktopEnabled, refresh);
+  let clock = before.state.offlineClock;
+  if (clock && updated.offlineReminderMinutes !== preferences.offlineReminderMinutes) {
+    clock = resetOfflineReminder(clock, updated.offlineReminderMinutes, observation.at);
+  }
+  const after = await transition(observation, before.state, updated, clock);
+  await persistCheckpoint(observation.at,
+    { state: after.state, changes: [...before.changes, ...after.changes] }, updated, appearance);
   return currentStatus(observation);
 }
 
@@ -382,6 +439,8 @@ function handleMessage(message) {
       });
     case "focus":
       return enqueue(async () => ({ focus: await changeFocus(message.action ?? {}) }));
+    case "offline-clock":
+      return changeOfflineClock(message.action ?? {});
     case "sync-status":
       return syncStatus().then(sync => ({ sync }));
     case "sync-settings":
@@ -421,9 +480,9 @@ function handleMessage(message) {
   }
 }
 
-chrome.idle.onStateChanged.addListener(idleEvent => refresh({ idleEvent }));
-chrome.windows.onFocusChanged.addListener(windowId => refresh({ windowId }));
-chrome.tabs.onActivated.addListener(() => refresh());
+chrome.idle.onStateChanged.addListener(idleEvent => refresh({ idleEvent, activity: idleEvent === "active" ? "input" : undefined }));
+chrome.windows.onFocusChanged.addListener(windowId => refresh({ windowId, activity: "focus" }));
+chrome.tabs.onActivated.addListener(() => refresh({ activity: "tab" }));
 chrome.tabs.onUpdated.addListener((_id, change, tab) => {
   if (!tab.active) return;
   if (change.url) refresh();
@@ -443,8 +502,30 @@ chrome.alarms.onAlarm.addListener(alarm => {
     });
   }
   if (alarm.name === SCHEDULE_BOUNDARY) refresh();
+  if (alarm.name === OFFLINE_ALARM) refresh();
   if (alarm.name === FOCUS_ALARM) enqueue(() => tickFocus());
   if (alarm.name === SYNC_ALARM) runSync(true).catch(error => console.error("History sync:", error.message));
+});
+function onOfflineReminderButton(id, button) {
+  if (id.startsWith(OFFLINE_ALARM + "-") && (button === 0 || button === 1)) {
+    return changeOfflineClock({ type: button === 0 ? "stop" : "stay" }, id);
+  }
+}
+
+function onOfflineReminderClick(id) {
+  if (id.startsWith(OFFLINE_ALARM + "-")) {
+    return chrome.tabs.create({ url: chrome.runtime.getURL("dashboard.html#offline-clock") });
+  }
+}
+
+function bindOfflineNotifications() {
+  chrome.notifications?.onButtonClicked?.addListener(onOfflineReminderButton);
+  chrome.notifications?.onClicked?.addListener(onOfflineReminderClick);
+}
+
+bindOfflineNotifications();
+chrome.permissions.onAdded?.addListener(permissions => {
+  if (permissions.permissions?.includes("notifications")) bindOfflineNotifications();
 });
 chrome.permissions.onRemoved.addListener(() => refresh());
 chrome.runtime.onStartup.addListener(() => refresh());

@@ -36,6 +36,21 @@
       <button class="icon-button secondary" id="toggle" type="button" title="Pause tracking" aria-label="Pause tracking" disabled><span class="icon" aria-hidden="true">pause</span></button>
       <button class="icon-button subtle" id="settings-link" type="button" title="Popup appearance" aria-label="Open popup appearance"><span class="icon" aria-hidden="true">settings</span></button>
     </div>
+    <section class="card offline-clock-card" data-style-panel="popup-clock" aria-labelledby="offline-clock-heading">
+      <header class="offline-clock-header">
+        <div class="offline-clock-status">
+          <h2 id="offline-clock-heading">Offline clock</h2>
+          <p id="offline-clock-title" hidden></p>
+        </div>
+        <strong class="offline-clock-elapsed" id="offline-clock-elapsed" aria-label="Elapsed offline work" hidden></strong>
+        <button class="button primary small" type="button" id="offline-clock-action" disabled>Clock in</button>
+      </header>
+      <div class="offline-clock-reminder" id="offline-clock-reminder" hidden>
+        <p role="status">Still working offline?</p>
+        <button class="button secondary small" type="button" id="offline-clock-stay">Stay clocked in</button>
+      </div>
+      <p class="save-feedback" id="offline-clock-error" role="alert" hidden></p>
+    </section>
     <div class="card reminder-strip timer-strip" id="backup-due" hidden>
       <span class="icon" aria-hidden="true">schedule</span>
       <strong>History backup due</strong>
@@ -67,5 +82,18 @@
       <p class="empty" id="empty-sites" hidden>Websites will appear as you browse.</p>
     </section>
   </main>
+  <dialog id="clock-in-dialog" aria-labelledby="clock-in-heading">
+    <form id="clock-in-form">
+      <header class="card-header"><h2 id="clock-in-heading">Clock in for offline work</h2></header>
+      <label class="entry-notes">Title <small>Optional</small><input id="clock-in-title" maxlength="100" placeholder="Offline work" autofocus></label>
+      <label class="entry-notes">Description <small>Optional</small><textarea id="clock-in-description" rows="3" maxlength="1000" placeholder="Work away from the browser."></textarea></label>
+      <a class="text-link" href="#offline-clock-settings" id="offline-clock-settings-link">Reminder and auto clock-out settings</a>
+      <p class="alert" id="clock-in-error" role="alert" hidden></p>
+      <footer class="entry-actions">
+        <button class="button secondary" type="button" id="clock-in-cancel">Cancel</button>
+        <button class="button primary" type="submit" id="clock-in-save">Clock in</button>
+      </footer>
+    </form>
+  </dialog>
 </body>
 </html>

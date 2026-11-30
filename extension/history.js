@@ -81,9 +81,11 @@ function transactionDone(transaction) {
   });
 }
 
-export async function saveTracking({ state, changes }, preferences, appearance) {
+export async function saveTracking({ state, changes, edits = [] }, preferences, appearance) {
   const db = await database();
-  const transaction = db.transaction(["sessions", "tracking"], "readwrite");
+  const stores = ["sessions", "tracking"];
+  if (edits.length) stores.push("edits");
+  const transaction = db.transaction(stores, "readwrite");
   const saved = transactionDone(transaction);
   const sessions = transaction.objectStore("sessions");
   for (const session of changes) {
@@ -94,6 +96,10 @@ export async function saveTracking({ state, changes }, preferences, appearance) 
   tracker.put(state, "state");
   if (preferences) tracker.put(preferences, "preferences");
   if (appearance) tracker.put(appearance, "appearance");
+  if (edits.length) {
+    const entries = transaction.objectStore("edits");
+    for (const entry of edits) entries.put(entry);
+  }
   await saved;
   if (appearance) appearanceUpdates().postMessage(null);
 }

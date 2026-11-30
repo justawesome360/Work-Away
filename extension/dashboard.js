@@ -12,6 +12,7 @@ import { bindWorkflowSettings, feedback } from "./workflow-settings.js";
 import { bindCalendar } from "./calendar-view.js";
 import { bindWorkflows, bindExtraReports } from "./workflow-reports.js";
 import { bindFocusTimer } from "./focus-ui.js";
+import { bindOfflineClock } from "./offline-clock-ui.js";
 import { bindChartGrouping, createChartGroups } from "./chart-grouping.js";
 
 const PAGE_SIZE = 30;
@@ -69,6 +70,7 @@ const renderReportingSettings = bindReportingSettings(applyPreferences);
 const renderWorkflowSettings = bindWorkflowSettings(applyPreferences, load);
 const renderExtraReports = bindExtraReports(showTimeline);
 const renderFocus = bindFocusTimer(refreshStatus);
+const renderOfflineClock = bindOfflineClock(load);
 const renderGraphs = bindGraphs(showTimeline);
 const overviewChart = bindChartGrouping("overview-activity", renderChart, showTimeline);
 const openEntry = bindEntryEditor(async (entry, type, previousEntry) => {
@@ -154,6 +156,8 @@ function renderCurrentPage() {
 
 function renderPreferences() {
   byId("cutoff").value = String(preferences.idleMinutes);
+  byId("offline-reminder-minutes").value = preferences.offlineReminderMinutes;
+  byId("offline-auto-stop").checked = preferences.offlineAutoStop;
   showTabTitles.checked = preferences.showTabTitles;
   if (chartFilter?.needsTabTitles && !preferences.showTabTitles) chartFilter = null;
   toggle.querySelector(".icon").textContent = preferences.paused ? "play_arrow" : "pause";
@@ -183,6 +187,7 @@ function renderPreferences() {
 function renderLiveStatus(data) {
   liveStatus = data;
   renderFocus(data.focus);
+  renderOfflineClock(data);
   if (preferences.desktopEnabled && data.desktop) feedback("desktop-feedback", data.desktop.detail);
   const { label, detail } = timerStatus(data);
   const action = overrideAction(data);
@@ -240,8 +245,10 @@ async function refreshStatus() {
     const data = await send("status");
     if (token === request) {
       const breakEnded = liveStatus?.status === "break" && data.status !== "break";
+      const clockChanged = liveStatus?.offlineClock?.id !== data.offlineClock?.id;
       renderLiveStatus(data);
-      if (breakEnded && page === "overview") await load();
+      if (clockChanged && page === "calendar") await calendar.load();
+      else if (clockChanged || (breakEnded && page === "overview")) await load();
     }
   } catch {
     // Full report reloads surface connection errors in the dashboard.
@@ -431,6 +438,7 @@ function sessionRow(row, editable = false) {
     details.append(tabDetails(row, PHASE_LABELS[phase], category));
   }
   if ((row.label || row.breakType) && phase !== "work") meta.append(element("span", "", PHASE_LABELS[phase]));
+  if (row.inProgress) meta.append(element("span", "", "Clocked in"));
   if (row.label && row.site) {
     const site = element("span", "", row.site);
     site.title = row.site;
@@ -455,6 +463,8 @@ function sessionRow(row, editable = false) {
   );
   if (editable) {
     const cell = element("td", "session-edit");
+    tr.append(cell);
+    if (row.inProgress) return tr;
     const button = element("button", "icon-button subtle");
     button.type = "button";
     button.title = "Edit entry";
@@ -462,7 +472,6 @@ function sessionRow(row, editable = false) {
     button.append(symbol("edit"));
     button.addEventListener("click", () => openEntry(row, row.day));
     cell.append(button);
-    tr.append(cell);
   }
   return tr;
 }
@@ -709,6 +718,23 @@ byId("cutoff-form").addEventListener("submit", event => {
   event.preventDefault();
   applyPreferences({ idleMinutes: byId("cutoff").valueAsNumber }, "Idle cutoff saved. It applies to the next break.");
 });
+byId("offline-clock-settings-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  const save = byId("save-offline-settings");
+  const minutes = byId("offline-reminder-minutes").valueAsNumber;
+  const autoStop = byId("offline-auto-stop").checked;
+  save.disabled = true;
+  try {
+    const notify = minutes > 0 && await chrome.permissions.request({ permissions: ["notifications"] }).catch(() => false);
+    const message = minutes > 0 && !notify
+      ? "Settings saved. Reminders will appear in Work & Away."
+      : "Offline clock settings saved.";
+    await applyPreferences({ offlineReminderMinutes: minutes, offlineAutoStop: autoStop },
+      message, (note, error) => feedback("offline-settings-feedback", note, error));
+  } finally {
+    save.disabled = false;
+  }
+});
 byId("exclude-form").addEventListener("submit", async event => {
   event.preventDefault();
   if (await applyPreferences({ addHost: byId("excluded-host").value }, "Excluded website saved.")) {
@@ -804,5 +830,6 @@ if (locationParameters.get("range") === "week") {
 }
 setInterval(refreshStatus, 2000);
 setInterval(() => {
-  if (!document.hidden && page === "overview" && !dateDialog.open && liveStatus?.status === "tracking") load();
+  if (!document.hidden && page === "overview" && !dateDialog.open
+    && ["tracking", "offline-work"].includes(liveStatus?.status)) load();
 }, 30_000);
