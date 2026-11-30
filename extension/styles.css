@@ -65,7 +65,6 @@
   --glass-texture-tone: contrast(.75) brightness(1.08);
   --glass-crystal-tone: contrast(.1) brightness(1.83);
   --glass-highlight-alpha: .84;
-  --glass-tint-alpha: .3;
   --radius: calc(17px * var(--corner-scale, 1));
   font: calc(14px * var(--text-scale, 1))/1.45 var(--typeface, Geist, system-ui, sans-serif);
 }
@@ -89,7 +88,6 @@
   --panel-tone: brightness(.54);
   --panel-muted: #d8e1ef;
   --glass-highlight-alpha: .26;
-  --glass-tint-alpha: .18;
   --glass-texture-tone: brightness(.53) contrast(1.15);
   --glass-crystal-tone: brightness(1);
 }
@@ -126,7 +124,6 @@
   --idle-soft: color-mix(in srgb, var(--surface) 89%, var(--idle-color));
   --panel-tone: contrast(.4) brightness(1.2);
   --glass-highlight-alpha: .72;
-  --glass-tint-alpha: .26;
   --glass-texture-tone: contrast(.62) brightness(1.18);
   --glass-crystal-tone: contrast(.1) brightness(1.83);
   color: var(--ink);
@@ -138,7 +135,6 @@
   --control-neutral: #242a35;
   --panel-tone: brightness(.44);
   --glass-highlight-alpha: .23;
-  --glass-tint-alpha: .18;
   --glass-texture-tone: brightness(.45);
   --glass-crystal-tone: brightness(1);
   color-scheme: dark;
@@ -149,13 +145,18 @@
 }
 
 :is([data-glass-panels], .glass-sample) {
-  --glass-shine: rgb(255 255 255 / calc(var(--glass-highlight-alpha) * var(--glass-strength)));
-  --glass-spark: rgb(255 255 255 / calc(var(--glass-highlight-alpha) * var(--glass-strength) * .46));
+  --glass-shine: rgb(255 255 255 / var(--glass-highlight-alpha));
+  --glass-spark: rgb(255 255 255 / calc(var(--glass-highlight-alpha) * .46));
   --glass-rim: rgb(255 255 255 / calc(.64 * var(--glass-strength) * var(--glass-opacity)));
-  --glass-base-rim: rgb(var(--glass-rim-tone, 195 224 255) / calc(.16 * var(--glass-strength) * var(--glass-opacity)));
-  --glass-ice: rgb(132 219 251 / calc(var(--glass-tint-alpha) * var(--glass-strength)));
-  --glass-depth: rgb(32 52 97 / calc(.22 * var(--glass-strength)));
-  --glass-shadow: rgb(0 0 0 / calc(.13 * var(--glass-strength)));
+  --glass-base-rim: rgb(255 255 255 / calc(.16 * var(--glass-strength) * var(--glass-opacity)));
+  --glass-shadow: #0003;
+}
+
+:where([data-glass-panels], .glass-sample) {
+  --glass-pattern-size: initial;
+  --glass-pattern-mask: none;
+  --glass-pattern-opacity: 1;
+  --glass-pattern-tone: brightness(1);
 }
 
 [data-glass-panels] {
@@ -184,22 +185,25 @@
   --glass-pattern:
     linear-gradient(176deg, var(--glass-shine), transparent 16%),
     linear-gradient(145deg, var(--glass-shine), var(--glass-spark) 29%, transparent 61%),
+    linear-gradient(145deg, transparent 25%, var(--glass-shadow) 49%, transparent 68%),
     linear-gradient(to top, var(--glass-shadow), transparent 22%);
 }
 
 [data-glass-style="aero"] {
   --glass-pattern:
-    radial-gradient(ellipse 112% 121% at 37% -39%, var(--glass-shine) 0 46%, var(--glass-spark) 63%, transparent 66%),
-    radial-gradient(ellipse 112% 100% at 24% 131%, transparent 56%, var(--glass-spark) 58%, transparent 63%),
-    radial-gradient(ellipse 99% 97% at 88% 126%, var(--glass-ice) 10%, transparent 71%),
-    linear-gradient(to bottom, transparent 32%, var(--glass-depth) 50%, transparent 76%, var(--glass-ice));
+    radial-gradient(ellipse 112% 121% at 37% -39%, var(--glass-shine) 0 46%, var(--glass-spark) 61%, var(--glass-shadow) 64%, transparent 67%),
+    radial-gradient(ellipse 112% 100% at 24% 131%, transparent 52%, var(--glass-shadow) 55%, var(--glass-spark) 58%, transparent 63%),
+    radial-gradient(ellipse 99% 97% at 88% 126%, var(--glass-spark) 10%, transparent 71%);
 }
 
 :is([data-glass-style="water"], [data-glass-style="crystal"], [data-glass-style="space"], [data-glass-style="aurora"]) {
   --glass-pattern: var(--glass-pattern-image) var(--glass-pattern-position) / var(--glass-pattern-size, cover) no-repeat;
   --glass-pattern-mask: linear-gradient(135deg, #0005, #000a 48%, #000 88%);
-  --glass-pattern-opacity: var(--glass-strength);
-  --glass-rim-tone: 255 255 255;
+}
+
+[data-glass-style="rain"] {
+  --glass-pattern: url("assets/glass-rain.webp") center / var(--glass-pattern-size, 704px) auto repeat;
+  --glass-pattern-opacity: .68;
 }
 
 [data-glass-style="water"] {
@@ -227,7 +231,7 @@
 
 [data-glass-style="custom"] {
   --glass-pattern: var(--glass-image, none) center / cover no-repeat;
-  --glass-pattern-opacity: calc(.64 * var(--glass-strength));
+  --glass-pattern-opacity: .64;
   --glass-pattern-tone: var(--glass-texture-tone);
 }
 
@@ -392,10 +396,10 @@ a { color: inherit; text-decoration: none; }
   inset: 1px;
   z-index: -1;
   border-radius: inherit;
-  background: var(--glass-matte, none), var(--glass-pattern);
-  mask-image: var(--glass-pattern-mask, none);
-  opacity: calc(var(--glass-pattern-opacity, 1) * var(--glass-opacity));
-  filter: var(--glass-filter, saturate(var(--glass-chroma)) var(--glass-pattern-tone, brightness(1))) var(--glass-blur-filter, );
+  background: var(--glass-pattern);
+  mask-image: var(--glass-pattern-mask);
+  opacity: calc(var(--glass-pattern-opacity) * var(--glass-strength) * var(--glass-opacity));
+  filter: var(--glass-filter, saturate(var(--glass-chroma)) var(--glass-pattern-tone)) var(--glass-blur-filter, );
   clip-path: var(--glass-blur-clip, none);
   pointer-events: none;
 }
@@ -409,7 +413,7 @@ a { color: inherit; text-decoration: none; }
 :is(.workspace, .popup-panels)[data-glass-tint] :is(.card, .metric, .page-header, .range-bar)::after,
 :is(.rail, .background-glass, .preset-mini-surface)[data-glass-tint]::before,
 :is(.rail, .background-glass, .preset-mini-surface)[data-glass-tint]::after {
-  --glass-filter: var(--glass-pattern-tone, brightness(1)) var(--glass-tint-filter) saturate(var(--glass-chroma));
+  --glass-filter: var(--glass-tint-filter) saturate(var(--glass-chroma));
 }
 .page-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px; margin-bottom: 21px; }
 .page-header h1 { font-size: calc(clamp(29px, 4vw, 43px) * var(--text-scale, 1)); letter-spacing: -.055em; font-weight: 720; line-height: 1.08; }
@@ -442,6 +446,7 @@ a { color: inherit; text-decoration: none; }
   --work-glow: var(--accent-shade);
   --work-fill: linear-gradient(110deg, var(--accent-strong), var(--accent-color));
   background-image:
+    var(--work-matte, none),
     radial-gradient(ellipse at 111% 7%, color-mix(in srgb, var(--work-glow) 14%, transparent) 0 29%, transparent 30%),
     radial-gradient(ellipse at 103% 92%, color-mix(in srgb, var(--work-glow) 8%, transparent) 0 31%, transparent 32%),
     var(--work-fill);
@@ -455,7 +460,7 @@ a { color: inherit; text-decoration: none; }
   background-color: color-mix(in srgb, var(--work-tint) var(--panel-opacity), transparent);
 }
 .workspace[data-glass-panels]:not([data-translucent-panels], [data-panel-color]) .metric-work {
-  --glass-matte: linear-gradient(90deg, color-mix(in srgb, var(--accent-strong) calc(80% * var(--glass-strength)), transparent), transparent 74%);
+  --work-matte: linear-gradient(90deg, color-mix(in srgb, var(--accent-strong) calc(80% * var(--glass-strength) * var(--glass-opacity)), transparent), transparent 74%);
 }
 .metric-short {
   --pause-glow: color-mix(in srgb, var(--pause-soft) var(--panel-opacity), transparent);
@@ -719,7 +724,6 @@ dialog::backdrop { background: #0d0c26a2; }
   --glass-opacity: 1;
   --glass-chroma: 1;
   --glass-highlight-alpha: .58;
-  --glass-tint-alpha: .46;
   --glass-texture-tone: brightness(1);
   --glass-crystal-tone: brightness(1);
   position: relative;
@@ -729,15 +733,13 @@ dialog::backdrop { background: #0d0c26a2; }
   height: 34px;
   border: 1px solid var(--glass-base-rim);
   border-radius: calc(6px * var(--corner-scale, 1));
-  background: linear-gradient(155deg, #4a547b, #26394e 62%, #624d75);
+  background: #8c8c8c;
   box-shadow: inset 0 1px 0 var(--glass-rim);
-}
-.glass-sample:is([data-glass-style="water"], [data-glass-style="crystal"], [data-glass-style="space"], [data-glass-style="aurora"]) {
-  background: linear-gradient(155deg, #535353, #242424 64%, #383838);
 }
 .glass-sample:not([data-glass-style="crystal"]) { --glass-pattern-mask: none; }
 .glass-sample[data-glass-style="space"] { --glass-pattern-size: 245px auto; }
-.glass-sample .icon { color: #dbe7f8; font-size: calc(16px * var(--text-scale, 1)); }
+.glass-sample[data-glass-style="rain"] { --glass-pattern-size: 300px; }
+.glass-sample .icon { color: #fff; font-size: calc(16px * var(--text-scale, 1)); }
 .glass-sample[data-has-glass-image] .icon { display: none; }
 .field-help { color: var(--muted); font-size: calc(12px * var(--text-scale, 1)); }
 .appearance-notice { padding: 9px 12px; border: 1px solid var(--border); border-radius: calc(9px * var(--corner-scale, 1)); background: var(--surface); font-size: calc(13px * var(--text-scale, 1)); color: #a33c4a; }

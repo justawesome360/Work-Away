@@ -27,6 +27,15 @@ export const glassStyles = {
   custom: "Custom image",
 };
 
+// These textures store their detail in opacity. Use the faint parts and bright
+// cores of the same shape as the two ends of the tint range.
+const glassAlphaToneRanges = {
+  water: [.09, .42],
+  space: [.06, .34],
+  aurora: [.22, .62],
+};
+const preserveAlpha = "0 0 0 1 0";
+
 const imageUrls = new WeakMap();
 
 function popupOverrides(saved) {
@@ -153,24 +162,34 @@ function applySurfaceColor(surface, color, appearance) {
   }
 }
 
-function applyGlassTint(surface, filterId, active, color1, color2) {
+function applyGlassTint(surface, filterId, active, style, color1, color2) {
   const highlight = color2 ?? color1;
   const tinted = active && Boolean(highlight);
   surface.toggleAttribute("data-glass-tint", tinted);
   surface.style.setProperty("--glass-tint-filter", tinted ? `url("#${filterId}")` : "");
   if (!tinted) return;
 
-  // Map the pattern's tones between the selected colors, preserving its alpha.
-  const luminanceWeights = [.2126, .7152, .0722];
+  const [tone, tint] = document.getElementById(filterId).children;
+  let toneRow = ".2126 .7152 .0722 0 0";
+  const alphaRange = glassAlphaToneRanges[style];
+  if (alphaRange) {
+    const [low, high] = alphaRange;
+    const scale = 1 / (high - low);
+    toneRow = `0 0 0 ${scale.toFixed(6)} ${(-low * scale).toFixed(6)}`;
+  } else if (style === "custom") {
+    // Transparent images can have detail in both color and opacity.
+    toneRow = ".2126 .7152 .0722 .85 -.85";
+  }
+  tone.setAttribute("values", [toneRow, toneRow, toneRow, preserveAlpha].join(" "));
+
+  // Use the normalized pattern tone for both colors and leave the alpha intact.
   const shadows = color1 && color2 ? rgbChannels(color1) : [0, 0, 0];
   const rows = rgbChannels(highlight).map((channel, index) => {
     const shadow = shadows[index] / 255;
     const spread = channel / 255 - shadow;
-    const weights = luminanceWeights.map(weight => (weight * spread).toFixed(6));
-    return [...weights, 0, shadow.toFixed(6)].join(" ");
+    return `${spread.toFixed(6)} 0 0 0 ${shadow.toFixed(6)}`;
   });
-  const matrix = document.getElementById(filterId).firstElementChild;
-  matrix.setAttribute("values", [...rows, "0 0 0 1 0"].join(" "));
+  tint.setAttribute("values", [...rows, preserveAlpha].join(" "));
 }
 
 function applyGlass(surface, filterId, { glass, style, intensity, glassTransparency, saturation, glassBlur, image, glassColor, glassColor2 }) {
@@ -183,7 +202,7 @@ function applyGlass(surface, filterId, { glass, style, intensity, glassTranspare
   surface.style.setProperty("--glass-blur-filter", glassBlur ? `blur(${glassBlur}px)` : "");
   surface.style.setProperty("--glass-blur-clip", glassBlur ? "inset(0 round var(--glass-radius, var(--radius)))" : "");
   setImageProperty(surface, "--glass-image", glassActive && style === "custom" ? image : null);
-  applyGlassTint(surface, filterId, glassActive, glassColor, glassColor2);
+  applyGlassTint(surface, filterId, glassActive, surface.dataset.glassStyle, glassColor, glassColor2);
 }
 
 function applySurface(surface, filterId, settings, appearance) {

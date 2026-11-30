@@ -15,9 +15,9 @@
 <body class="dashboard">
   <svg class="glass-color-filters" width="0" height="0" aria-hidden="true" focusable="false">
     <defs>
-      <filter id="panel-glass-tint" color-interpolation-filters="sRGB"><feColorMatrix type="matrix"></feColorMatrix></filter>
-      <filter id="sidebar-glass-tint" color-interpolation-filters="sRGB"><feColorMatrix type="matrix"></feColorMatrix></filter>
-      <filter id="background-glass-tint" color-interpolation-filters="sRGB"><feColorMatrix type="matrix"></feColorMatrix></filter>
+      <filter id="panel-glass-tint" color-interpolation-filters="sRGB"><feColorMatrix type="matrix"></feColorMatrix><feColorMatrix type="matrix"></feColorMatrix></filter>
+      <filter id="sidebar-glass-tint" color-interpolation-filters="sRGB"><feColorMatrix type="matrix"></feColorMatrix><feColorMatrix type="matrix"></feColorMatrix></filter>
+      <filter id="background-glass-tint" color-interpolation-filters="sRGB"><feColorMatrix type="matrix"></feColorMatrix><feColorMatrix type="matrix"></feColorMatrix></filter>
     </defs>
   </svg>
   <div class="wallpaper" aria-hidden="true"></div>
@@ -631,14 +631,14 @@
             <div class="glass-colors">
               <div class="surface-color-row">
                 <label class="color-field">
-                  <input id="glass-color" type="color" value="#dce6ff" aria-label="Panel glass color 1">
+                  <input id="glass-color" type="color" value="#000000" aria-label="Panel glass color 1">
                   <span>Glass color 1 <output for="glass-color" id="glass-color-value">Original</output></span>
                 </label>
                 <button class="button secondary small" id="reset-glass-color" type="button" aria-label="Reset panel glass color 1">Reset color 1</button>
               </div>
               <div class="surface-color-row">
                 <label class="color-field">
-                  <input id="glass-color-2" type="color" value="#d9fff8" aria-label="Panel glass color 2">
+                  <input id="glass-color-2" type="color" value="#ffffff" aria-label="Panel glass color 2">
                   <span>Glass color 2 <output for="glass-color-2" id="glass-color-2-value">Original</output></span>
                 </label>
                 <button class="button secondary small" id="reset-glass-color-2" type="button" aria-label="Reset panel glass color 2">Reset color 2</button>
@@ -716,14 +716,14 @@
               <div class="glass-colors">
                 <div class="surface-color-row">
                   <label class="color-field">
-                    <input id="sidebar-glass-color" type="color" value="#dce6ff" aria-label="Sidebar glass color 1">
+                    <input id="sidebar-glass-color" type="color" value="#000000" aria-label="Sidebar glass color 1">
                     <span>Glass color 1 <output for="sidebar-glass-color" id="sidebar-glass-color-value">Original</output></span>
                   </label>
                   <button class="button secondary small" id="reset-sidebar-glass-color" type="button" aria-label="Reset sidebar glass color 1">Reset color 1</button>
                 </div>
                 <div class="surface-color-row">
                   <label class="color-field">
-                    <input id="sidebar-glass-color-2" type="color" value="#d9fff8" aria-label="Sidebar glass color 2">
+                    <input id="sidebar-glass-color-2" type="color" value="#ffffff" aria-label="Sidebar glass color 2">
                     <span>Glass color 2 <output for="sidebar-glass-color-2" id="sidebar-glass-color-2-value">Original</output></span>
                   </label>
                   <button class="button secondary small" id="reset-sidebar-glass-color-2" type="button" aria-label="Reset sidebar glass color 2">Reset color 2</button>
@@ -940,14 +940,14 @@
                   <div class="glass-colors">
                     <div class="surface-color-row">
                       <label class="color-field">
-                        <input id="popup-glass-color" type="color" value="#dce6ff" aria-label="Popup glass color 1">
+                        <input id="popup-glass-color" type="color" value="#000000" aria-label="Popup glass color 1">
                         <span>Glass color 1 <output for="popup-glass-color" id="popup-glass-color-value">Original</output></span>
                       </label>
                       <button class="button secondary small" id="reset-popup-glass-color" type="button" aria-label="Reset popup glass color 1">Reset color 1</button>
                     </div>
                     <div class="surface-color-row">
                       <label class="color-field">
-                        <input id="popup-glass-color-2" type="color" value="#d9fff8" aria-label="Popup glass color 2">
+                        <input id="popup-glass-color-2" type="color" value="#ffffff" aria-label="Popup glass color 2">
                         <span>Glass color 2 <output for="popup-glass-color-2" id="popup-glass-color-2-value">Original</output></span>
                       </label>
                       <button class="button secondary small" id="reset-popup-glass-color-2" type="button" aria-label="Reset popup glass color 2">Reset color 2</button>
@@ -1353,9 +1353,9 @@
     <span class="preset-thumbnail" aria-hidden="true">
       <svg class="glass-color-filters" width="0" height="0" aria-hidden="true" focusable="false">
         <defs>
-          <filter data-tint="background" color-interpolation-filters="sRGB"><feColorMatrix type="matrix"></feColorMatrix></filter>
-          <filter data-tint="sidebar" color-interpolation-filters="sRGB"><feColorMatrix type="matrix"></feColorMatrix></filter>
-          <filter data-tint="panel" color-interpolation-filters="sRGB"><feColorMatrix type="matrix"></feColorMatrix></filter>
+          <filter data-tint="background" color-interpolation-filters="sRGB"><feColorMatrix type="matrix"></feColorMatrix><feColorMatrix type="matrix"></feColorMatrix></filter>
+          <filter data-tint="sidebar" color-interpolation-filters="sRGB"><feColorMatrix type="matrix"></feColorMatrix><feColorMatrix type="matrix"></feColorMatrix></filter>
+          <filter data-tint="panel" color-interpolation-filters="sRGB"><feColorMatrix type="matrix"></feColorMatrix><feColorMatrix type="matrix"></feColorMatrix></filter>
         </defs>
       </svg>
       <span class="wallpaper"></span>
@@ -1409,14 +1409,14 @@
         <div class="glass-colors">
           <div class="surface-color-row">
             <label class="color-field">
-              <input id="background-glass-color" type="color" value="#dce6ff" aria-label="Background glass color 1">
+              <input id="background-glass-color" type="color" value="#000000" aria-label="Background glass color 1">
               <span>Glass color 1 <output for="background-glass-color" id="background-glass-color-value">Original</output></span>
             </label>
             <button class="button secondary small" id="reset-background-glass-color" type="button" aria-label="Reset background glass color 1">Reset color 1</button>
           </div>
           <div class="surface-color-row">
             <label class="color-field">
-              <input id="background-glass-color-2" type="color" value="#d9fff8" aria-label="Background glass color 2">
+              <input id="background-glass-color-2" type="color" value="#ffffff" aria-label="Background glass color 2">
               <span>Glass color 2 <output for="background-glass-color-2" id="background-glass-color-2-value">Original</output></span>
             </label>
             <button class="button secondary small" id="reset-background-glass-color-2" type="button" aria-label="Reset background glass color 2">Reset color 2</button>

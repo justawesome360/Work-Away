@@ -22,57 +22,41 @@
 }
 [data-glass-style="metal"] {
   --glass-pattern:
-    repeating-linear-gradient(0deg, #ffffff24 0 1px, #2c394817 1px 3px),
-    linear-gradient(116deg, #ffffff91 1%, #8695ad56 36%, #f4faffad 64%, #969cb84c 100%);
+    repeating-linear-gradient(0deg, #ffffff38 0 1px, #0003 1px 2px, transparent 2px 4px),
+    linear-gradient(116deg, #fff5, transparent 17%, #0003 36%, #fff7 64%, transparent 83%);
 }
 [data-glass-style="plastic"] {
   --glass-pattern:
-    radial-gradient(ellipse 120% 65% at 45% 3%, #ffffffb3 0%, #ffffff55 42%, transparent 45%),
-    linear-gradient(178deg, #a5d5ff3d, transparent 56%, #0e245845);
+    radial-gradient(ellipse 120% 65% at 45% 3%, var(--glass-shine) 0%, var(--glass-spark) 42%, #0003 44%, transparent 49%),
+    radial-gradient(ellipse 95% 34% at 55% 115%, transparent 50%, #0003 72%, #fff3 83%, transparent 98%);
 }
 [data-glass-style="pixel"] {
-  --glass-pattern:
-    conic-gradient(#e5f5ff45 25%, transparent 0 50%, #e5f5ff45 0 75%, transparent 0) 0 0 / 10px 10px,
-    linear-gradient(155deg, #ffffff47, #4a6aa95c);
-}
-:is([data-glass-style="fluted"], [data-glass-style="rain"], [data-glass-style="prism"], [data-glass-style="wire"], [data-glass-style="circuit"]) {
-  --glass-pattern-opacity: var(--glass-strength);
-  --glass-pattern-mask: none;
-  --glass-pattern-tone: brightness(1);
+  --glass-pattern: conic-gradient(#fff4 25%, #0002 0 50%, #fff4 0 75%, #0002 0) 0 0 / 10px 10px;
 }
 [data-glass-style="fluted"] {
   --glass-pattern:
     linear-gradient(175deg, var(--glass-spark), transparent 64%),
-    repeating-linear-gradient(90deg, #ffffff70 0 1px, #ffffff28 2px, transparent 5px 8px, #1c365b30 12px 14px);
-}
-[data-glass-style="rain"] {
-  --glass-pattern:
-    radial-gradient(ellipse 5px 7px at 13px 17px, #c8e8ff1c 35%, #132b5260 57%, #f5fdffb0 77%, transparent 100%) 0 0 / 49px 58px repeat,
-    radial-gradient(ellipse 3px 4px at 36px 25px, #f0faff70 36%, #23496f46 70%, transparent 100%) 0 0 / 57px 67px repeat,
-    radial-gradient(ellipse 2px 3px at 24px 43px, #e6faff7d 25%, #e6faff18 70%, transparent 100%) 3px 6px / 41px 53px repeat,
-    linear-gradient(155deg, #a8d6fc38, transparent 75%);
+    repeating-linear-gradient(90deg, #ffffff70 0 1px, #ffffff28 2px, transparent 5px 8px, #0004 12px 14px);
 }
 [data-glass-style="prism"] {
   --glass-pattern:
-    linear-gradient(126deg, #8d4fff66, #ff61c75e 21%, transparent 43%, #2cddfb63 63%, #fff29a45 83%, transparent),
-    linear-gradient(126deg, transparent 19%, #fff9 20%, transparent 24% 62%, #f9ffff87 64%, transparent 69%),
+    linear-gradient(126deg, transparent 6%, #0003 18%, #fff6 19%, #fff2 30%, transparent 42%),
+    linear-gradient(126deg, transparent 49%, #0003 62%, #fff7 63%, #fff3 76%, transparent 90%),
     radial-gradient(ellipse at 82% 4%, var(--glass-spark), transparent 70%);
 }
 [data-glass-style="wire"] {
   --glass-pattern:
-    repeating-linear-gradient(45deg, #152b4659 0 1px, #f0f7ff5c 1px 2px, transparent 2px 18px),
-    repeating-linear-gradient(135deg, #152b4659 0 1px, #f0f7ff5c 1px 2px, transparent 2px 18px),
-    linear-gradient(155deg, #d3e6fb3b, transparent 74%);
+    repeating-linear-gradient(45deg, #0006 0 1px, #ffffff5c 1px 2px, transparent 2px 18px),
+    repeating-linear-gradient(135deg, #0006 0 1px, #ffffff5c 1px 2px, transparent 2px 18px);
 }
 [data-glass-style="circuit"] {
   --glass-pattern:
-    radial-gradient(circle at 9px 9px, #a1fff2b3 0 1px, transparent 2px) 0 0 / 56px 38px repeat,
-    radial-gradient(circle at 36px 28px, #fa8effa6 0 1px, transparent 2px) 0 0 / 56px 38px repeat,
-    linear-gradient(to bottom, transparent 8px, #4cffee55 8px 9px, transparent 9px) 9px 0 / 27px 38px repeat-y,
-    linear-gradient(to bottom, transparent 27px, #ea55ff55 27px 28px, transparent 28px) 36px 0 / 20px 38px repeat-y,
-    repeating-linear-gradient(90deg, transparent 0 8px, #6cdded36 8px 9px, transparent 9px 35px, #9b85ff36 35px 36px, transparent 36px 56px),
-    repeating-linear-gradient(to bottom, transparent 0 8px, #4cffee26 8px 9px, transparent 9px 27px, #ea55ff26 27px 28px, transparent 28px 38px),
-    linear-gradient(135deg, #28236457, transparent 72%);
+    radial-gradient(circle at 9px 9px, #fff9 0 1px, transparent 2px) 0 0 / 56px 38px repeat,
+    radial-gradient(circle at 36px 28px, #000a 0 1px, transparent 2px) 0 0 / 56px 38px repeat,
+    linear-gradient(to bottom, transparent 8px, #fff5 8px 9px, transparent 9px) 9px 0 / 27px 38px repeat-y,
+    linear-gradient(to bottom, transparent 27px, #0006 27px 28px, transparent 28px) 36px 0 / 20px 38px repeat-y,
+    repeating-linear-gradient(90deg, transparent 0 8px, #fff3 8px 9px, transparent 9px 35px, #0004 35px 36px, transparent 36px 56px),
+    repeating-linear-gradient(to bottom, transparent 0 8px, #fff2 8px 9px, transparent 9px 27px, #0003 27px 28px, transparent 28px 38px);
 }
 @property --glow-pulse-factor {
   syntax: "<number>";
