@@ -6,12 +6,11 @@ export function focusStatus() {
   return state ?? defaults;
 }
 
-export async function sendReminder(id, title, message, options = {}) {
+export async function sendReminder(id, title, message) {
   if (!chrome.notifications || !await chrome.permissions.contains({ permissions: ["notifications"] })) return false;
   try {
     await chrome.notifications.create(id, {
       type: "basic", iconUrl: chrome.runtime.getURL("icons/128.png"), title, message,
-      ...options,
     });
     return true;
   } catch {

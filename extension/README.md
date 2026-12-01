@@ -30,7 +30,7 @@ Use **Show dashboard** at the top of the toolbar popup. The popup also shows act
 
 Select **Clock in** in the toolbar popup or under **Overview → Offline clock**. Add a title and description, or leave them blank to use the defaults. Work & Away saves your start time. When you **Clock out**, it uses the two timestamps to save an editable Active work entry in Timeline. You can shut down the computer between those actions. Automatic tracking resumes under your usual tracking settings.
 
-Set a reminder in minutes in the **Clock in** window. Each session starts with a blank reminder field. When a reminder is due, choose **Clock out** or **Stay clocked in** to restart that session’s interval. Allow desktop notifications for a prompt while the browser is running. If the reminder comes due while the browser is closed, it appears when you return.
+Set a reminder in minutes in the **Clock in** window. Turn on your computer’s sound to hear the chime. If the reminder comes due while the browser is closed, the chime plays when you reopen it. Open the offline clock to **Clock out** or choose **Stay clocked in** to restart that session’s interval.
 
 In **Settings → Offline clock**, turn on **Clock out when I return to the browser** to end the session when you focus a website, switch to a web tab, or resume input on a focused website after inactivity. The setting is off by default.
 

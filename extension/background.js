@@ -11,7 +11,7 @@ import { readDayNotes } from "./day-notes.js";
 import { scopedGoalProgress } from "./scoped-goals.js";
 import { FOCUS_ALARM, changeFocus, focusStatus, sendReminder, tickFocus } from "./focus-timer.js";
 import {
-  OFFLINE_ALARM, offlineEntries, offlineReminderDue, offlineReminderId, resetOfflineReminder,
+  OFFLINE_ALARM, offlineEntries, offlineReminderDue, resetOfflineReminder,
   restoreOfflineClock, returnedToBrowser, startOfflineClock, syncOfflineReminder,
 } from "./offline-clock.js";
 import { desktopState, updateDesktop } from "./desktop-connection.js";
@@ -154,22 +154,21 @@ async function checkpoint(observation) {
   if (!clock.reminded && offlineReminderDue(clock, at)) {
     return persistCheckpoint(at, { state: previous, changes: [] });
   }
-  await updateServices(at, clock);
+  await updateServices(at);
 }
 
 async function persistCheckpoint(at, update, updatedPreferences, appearance) {
-  const before = previous?.offlineClock;
   const clock = update.state.offlineClock;
-  const notify = offlineReminderDue(clock, at) && !clock.reminded;
-  if (notify) update.state = { ...update.state, offlineClock: { ...clock, reminded: true } };
+  const ring = offlineReminderDue(clock, at) && !clock.reminded;
+  if (ring) update.state = { ...update.state, offlineClock: { ...clock, reminded: true } };
   await saveTracking(update, updatedPreferences, appearance);
   previous = update.state;
   if (updatedPreferences) preferences = updatedPreferences;
-  await updateServices(at, before, notify);
+  await updateServices(at, ring);
 }
 
-async function updateServices(at, before, notify = false) {
-  await syncOfflineReminder(before, previous.offlineClock, notify)
+async function updateServices(at, ring = false) {
+  await syncOfflineReminder(previous.offlineClock, ring)
     .catch(error => console.warn("Offline clock reminder:", error));
   await updateIndicators(at);
   await tickFocus(at);
@@ -182,17 +181,16 @@ async function stopOfflineClock(observation, clock) {
   await persistCheckpoint(observation.at, update);
 }
 
-function changeOfflineClock(action, notificationId) {
+function changeOfflineClock(action) {
   return withObservation(undefined, async observation => {
     const { at } = observation;
     const clock = previous?.offlineClock;
-    if (notificationId && offlineReminderId(clock) !== notificationId) return {};
     if (action.type === "start") {
       if (clock) throw new Error("You’re already clocked in.");
       const started = startOfflineClock(action, at);
       await persistCheckpoint(at, await transition(observation, previous, preferences, started));
     } else {
-      if (!clock || (!notificationId && clock.id !== action.id)) {
+      if (!clock || clock.id !== action.id) {
         throw new Error("The offline clock changed. Check its current state and try again.");
       }
       if (action.type === "stop") {
@@ -200,7 +198,7 @@ function changeOfflineClock(action, notificationId) {
         return currentStatus(observation);
       }
       if (action.type !== "stay" || !offlineReminderDue(clock, at)
-        || (!notificationId && action.reminderAt !== clock.reminderAt)) {
+        || action.reminderAt !== clock.reminderAt) {
         throw new Error("This offline clock reminder is no longer due.");
       }
       const state = { ...previous, offlineClock: resetOfflineReminder(clock, at) };
@@ -212,7 +210,7 @@ function changeOfflineClock(action, notificationId) {
 
 async function updateIndicators(at) {
   const dueAt = backupDueAt(preferences.backupReminder);
-  const due = (dueAt !== null && at >= dueAt) || offlineReminderDue(previous.offlineClock, at);
+  const due = dueAt !== null && at >= dueAt;
   if (chrome.action?.setBadgeText && badgeDue !== due) {
     await chrome.action.setBadgeText({ text: due ? "!" : "" });
     badgeDue = due;
@@ -519,27 +517,6 @@ chrome.alarms.onAlarm.addListener(alarm => {
   if (alarm.name === OFFLINE_ALARM) refresh();
   if (alarm.name === FOCUS_ALARM) enqueue(() => tickFocus());
   if (alarm.name === SYNC_ALARM) runSync(true).catch(error => console.error("History sync:", error.message));
-});
-function onOfflineReminderButton(id, button) {
-  if (id.startsWith(OFFLINE_ALARM + "-") && (button === 0 || button === 1)) {
-    return changeOfflineClock({ type: button === 0 ? "stop" : "stay" }, id);
-  }
-}
-
-function onOfflineReminderClick(id) {
-  if (id.startsWith(OFFLINE_ALARM + "-")) {
-    return chrome.tabs.create({ url: chrome.runtime.getURL("dashboard.html#offline-clock") });
-  }
-}
-
-function bindOfflineNotifications() {
-  chrome.notifications?.onButtonClicked?.addListener(onOfflineReminderButton);
-  chrome.notifications?.onClicked?.addListener(onOfflineReminderClick);
-}
-
-bindOfflineNotifications();
-chrome.permissions.onAdded?.addListener(permissions => {
-  if (permissions.permissions?.includes("notifications")) bindOfflineNotifications();
 });
 chrome.permissions.onRemoved.addListener(() => refresh());
 chrome.runtime.onStartup.addListener(() => refresh());

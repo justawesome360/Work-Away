@@ -48,16 +48,9 @@ export function bindOfflineClock(refresh, openSettings) {
     feedback.hidden = formError.hidden = true;
     paint();
     try {
-      const response = send("offline-clock", { action });
-      const permission = action.type === "start" && action.reminderMinutes > 0
-        ? chrome.permissions.request({ permissions: ["notifications"] }).catch(() => false) : null;
-      receive(await response);
+      receive(await send("offline-clock", { action }));
       if (action.type === "start") dialog.close();
       await refresh();
-      if (permission && !await permission) {
-        feedback.textContent = "Your reminder will appear in Work & Away.";
-        feedback.hidden = false;
-      }
     } catch (failure) {
       const output = dialog.open ? formError : feedback;
       output.textContent = failure.message;

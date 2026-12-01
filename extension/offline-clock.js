@@ -1,9 +1,9 @@
-import { sendReminder } from "./focus-timer.js";
 import { shortText } from "./organize.js";
 import { overlaps, removeRanges } from "./sessions.js";
 
 export const OFFLINE_ALARM = "offline-clock-reminder";
 const CLOCK_IN_GRACE_MS = 3000;
+const CHIME_PAGE = "offline-chime.html";
 let alarmAt;
 
 function validReminderMinutes(minutes) {
@@ -48,34 +48,37 @@ export function offlineReminderDue(clock, at) {
   return Boolean(clock?.reminderAt && at >= clock.reminderAt);
 }
 
-export function offlineReminderId(clock) {
-  return clock?.reminderAt ? `${OFFLINE_ALARM}-${clock.id}-${clock.reminderAt}` : "";
-}
-
 export async function returnedToBrowser({ at, front, idle, idleEvent, activity }, clock) {
   if (!activity || at - clock.start < CLOCK_IN_GRACE_MS || front.status !== "tracking"
     || (idleEvent ?? idle) !== "active") return false;
-  // Replying to a reminder can wake the device while a site is still focused.
+  // Leave an overdue check-in open when the user wakes the device.
   if (activity === "input" && offlineReminderDue(clock, at)) return false;
   if (!chrome.runtime.getContexts) return true;
   return chrome.runtime.getContexts({ contextTypes: ["POPUP"] }).then(popups => !popups.length, () => false);
 }
 
-export async function syncOfflineReminder(before, clock, notify) {
-  const previousId = offlineReminderId(before);
-  const id = offlineReminderId(clock);
+async function playChime() {
+  const contexts = await chrome.runtime.getContexts({
+    contextTypes: ["OFFSCREEN_DOCUMENT"],
+    documentUrls: [chrome.runtime.getURL(CHIME_PAGE)],
+  });
+  if (!contexts.length) {
+    await chrome.offscreen.createDocument({
+      url: CHIME_PAGE,
+      reasons: ["AUDIO_PLAYBACK"],
+      justification: "Play the offline reminder chime while the popup is closed.",
+    });
+  }
+  const reply = await chrome.runtime.sendMessage({ target: "offline-chime" });
+  if (!reply?.ok) throw new Error(reply?.error || "Couldn’t play the offline reminder chime.");
+}
+
+export async function syncOfflineReminder(clock, ring) {
   const next = clock && !clock.reminded ? clock.reminderAt : 0;
   if (next !== alarmAt) {
     if (next) await chrome.alarms.create(OFFLINE_ALARM, { when: next });
     else await chrome.alarms.clear(OFFLINE_ALARM);
     alarmAt = next;
   }
-  if (previousId && previousId !== id && before.reminded) await chrome.notifications?.clear?.(previousId);
-  if (notify) {
-    await sendReminder(id, "Still working offline?",
-      "Clock out if you’re done, or stay clocked in to restart the reminder.", {
-        buttons: [{ title: "Clock out" }, { title: "Stay clocked in" }],
-        requireInteraction: true,
-      });
-  }
+  if (ring) await playChime();
 }
