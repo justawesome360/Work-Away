@@ -87,6 +87,7 @@ export async function readSettingsFile(file, at, current) {
     ...file.preferences,
     paused: current.paused,
     desktopEnabled: current.desktopEnabled,
+    idleMaxMinutes: file.preferences.idleMaxMinutes ?? current.idleMaxMinutes,
     showTabTitles: typeof showTabTitles === "boolean" ? showTabTitles : current.showTabTitles,
     offlineAutoStop: file.preferences.offlineAutoStop ?? current.offlineAutoStop,
     overrideUntil: 0,

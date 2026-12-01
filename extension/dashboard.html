@@ -118,7 +118,7 @@
         <section class="metric metric-long" id="overview-long-idle" data-page-section="Long Idle" data-widget="long-idle" aria-labelledby="long-label">
           <div class="metric-heading"><span class="metric-icon icon" aria-hidden="true">schedule</span><h2 id="long-label">Long Idle</h2></div>
           <strong class="metric-number" id="idle-total">—</strong>
-          <p>Breaks at or above your idle cutoff</p>
+          <p>Recorded breaks at or above your idle cutoff</p>
         </section>
         <section class="metric" id="overview-total" data-page-section="Total" data-widget="total" aria-labelledby="total-label">
           <div class="metric-heading"><span class="metric-icon icon" aria-hidden="true">add</span><h2 id="total-label">Total</h2></div>
@@ -1052,14 +1052,18 @@
       <p class="notice" id="settings-notice" role="status" hidden></p>
       <section class="card settings-card" id="tracking-settings" data-page-section="Tracking">
         <header class="card-header"><div class="settings-title"><span class="metric-icon icon" aria-hidden="true">schedule</span><h2>Tracking</h2></div></header>
-        <form id="cutoff-form" class="settings-row">
+        <form id="cutoff-form" class="settings-block">
           <div>
-            <label for="cutoff">Idle cutoff</label>
-            <p>Breaks under this length go into Short idle. Breaks that reach it go entirely into Not working.</p>
+            <h3>Idle logging</h3>
+            <p>Gaps shorter than the cutoff count as Short idle. Long idle starts at the cutoff.</p>
           </div>
+          <div class="form-fields">
+            <label>Idle cutoff (minutes)<input id="cutoff" type="number" inputmode="numeric" min="0" max="60" step="1" value="5" required></label>
+            <label>Maximum idle gap (minutes)<input id="idle-max" type="number" inputmode="numeric" min="0" step="1" value="0" aria-describedby="idle-max-help" required></label>
+          </div>
+          <p id="idle-max-help">Gaps at or above the maximum are skipped in full. Enter 0 for no maximum.</p>
           <div class="input-actions">
-            <div class="amount-field"><input id="cutoff" type="number" inputmode="numeric" min="0" max="60" step="1" value="5" required><span>min</span></div>
-            <button class="button primary" type="submit">Save</button>
+            <button class="button primary" type="submit">Save idle limits</button>
           </div>
         </form>
         <div class="settings-row exclusions">

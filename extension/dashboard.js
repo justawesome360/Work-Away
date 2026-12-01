@@ -156,6 +156,7 @@ function renderCurrentPage() {
 
 function renderPreferences() {
   byId("cutoff").value = String(preferences.idleMinutes);
+  byId("idle-max").value = String(preferences.idleMaxMinutes);
   byId("offline-auto-stop").checked = preferences.offlineAutoStop;
   showTabTitles.checked = preferences.showTabTitles;
   if (chartFilter?.needsTabTitles && !preferences.showTabTitles) chartFilter = null;
@@ -713,7 +714,10 @@ toggle.addEventListener("click", async () => {
 });
 byId("cutoff-form").addEventListener("submit", event => {
   event.preventDefault();
-  applyPreferences({ idleMinutes: byId("cutoff").valueAsNumber }, "Idle cutoff saved. It applies to the next break.");
+  applyPreferences({
+    idleMinutes: byId("cutoff").valueAsNumber,
+    idleMaxMinutes: byId("idle-max").valueAsNumber,
+  }, "Idle limits saved for the next gap.");
 });
 byId("offline-clock-settings-form").addEventListener("submit", async event => {
   event.preventDefault();

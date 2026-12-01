@@ -105,7 +105,10 @@ async function transition(observation, prior, settings, offlineClock) {
     ? { status: "tracking", site: "", app: desktopApp } : observation.front;
   const { open } = trackingWindow(at, settings.schedule, settings.overrideUntil);
   const status = offlineClock ? "offline-work" : trackingStatus(front, idleEvent ?? idle, settings, open);
-  const current = { at, site: front.site, status, pauseMinutes: settings.idleMinutes, breakTiers: settings.breakTiers };
+  const current = {
+    at, site: front.site, status, pauseMinutes: settings.idleMinutes,
+    idleMaxMinutes: settings.idleMaxMinutes, breakTiers: settings.breakTiers,
+  };
   const titlesAllowed = settings.showTabTitles && !settings.titlePrivacy.some(site => matchesHost(front.site, site));
   if (status === "tracking") {
     if (titlesAllowed) current.tabTitle = readTabTitle(front.tabTitle);
@@ -242,6 +245,7 @@ function currentStatus(observation) {
     breakType: previous.quiet && breakTypeAt(previous.quiet.tiers, at - previous.quiet.start),
     breakStarted: previous.quiet?.start,
     pauseUntil: previous.quiet?.until,
+    breakSkipAt: previous.quiet?.skipAt,
     observedAt: at,
     nextStart: window.nextStart,
     backupNextAt: backupDueAt(preferences.backupReminder),

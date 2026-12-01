@@ -100,9 +100,12 @@ function readScopedGoals(value) {
 }
 
 export function readPreferences(saved = {}) {
+  const idleMinutes = Number.isInteger(saved.idleMinutes) && saved.idleMinutes >= 0
+    && saved.idleMinutes <= MAX_PAUSE_MINUTES ? saved.idleMinutes : defaults.idleMinutes;
+  const idleMaxMinutes = lengthInMinutes(saved.idleMaxMinutes, Math.floor(Number.MAX_SAFE_INTEGER / 60_000));
   return {
-    idleMinutes: Number.isInteger(saved.idleMinutes) && saved.idleMinutes >= 0
-      && saved.idleMinutes <= MAX_PAUSE_MINUTES ? saved.idleMinutes : defaults.idleMinutes,
+    idleMinutes,
+    idleMaxMinutes: idleMaxMinutes >= idleMinutes ? idleMaxMinutes : 0,
     theme: THEMES.includes(saved.theme) ? saved.theme : defaults.theme,
     paused: saved.paused === true,
     excluded: Array.isArray(saved.excluded)
@@ -139,6 +142,9 @@ export function changePreferences(current, patch, at = Date.now()) {
     overrideUntil: current.overrideUntil,
     backupReminder: current.backupReminder,
   });
+  if ((patch.idleMaxMinutes ?? current.idleMaxMinutes ?? 0) !== next.idleMaxMinutes) {
+    throw new Error("Enter a whole-minute maximum at least as large as the idle cutoff, or 0 for no maximum.");
+  }
   if (patch.addHost !== undefined) {
     const site = hostFromInput(patch.addHost);
     if (!site) throw new Error("Enter a website such as example.com.");

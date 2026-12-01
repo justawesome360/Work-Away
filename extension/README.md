@@ -12,9 +12,9 @@ To update an existing installation, copy the contents of the new `extension` fol
 
 - **Active work** includes time on a website in the focused browser window and time logged with the offline clock.
 - **Short idle** is the full length of a break shorter than your cutoff. It has its own total.
-- **Not working / Idle** records the entire break when it reaches the cutoff. You can review those periods in the timeline and CSV.
+- **Not working / Idle** records breaks at or above the cutoff and below the optional maximum. You can review those periods in the timeline and CSV.
 
-At the default five minutes, a three-minute break goes to Short idle and a seven-minute break appears as seven minutes of Not working. A break remains in progress until you return. Then its entire duration is classified and added to the appropriate total. **Settings → Tracking → Idle cutoff** changes the cutoff for the next break. Set it to zero to classify every detected break as Not working.
+At the default five minutes, a three-minute break goes to Short idle and a seven-minute break appears as seven minutes of Not working. **Settings → Tracking → Idle logging** applies your limits to the next break. Set the **Maximum idle gap** in minutes to skip any gap that reaches it. The whole gap stays out of the timeline and totals. A maximum of 0 leaves the duration unlimited.
 
 The browser reports inactivity after about 15 seconds. Once it does, the timer estimates the break from the last input, including those first seconds. Shorter pauses remain in Active work. Switching away from Vivaldi starts a break, even if you continue using another desktop or app. Returning to an active Vivaldi website ends the break. Screen lock also starts a break. If the browser restarts, an unfinished break is closed at its last saved observation so offline time is not guessed.
 

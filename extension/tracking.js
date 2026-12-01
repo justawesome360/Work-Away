@@ -61,6 +61,7 @@ function clearProvisional(changes, quiet, checkedAt) {
 }
 
 function finishQuiet(changes, quiet, end) {
+  if (end >= (quiet.skipAt ?? Infinity)) return;
   const kind = end < quiet.until ? "pause" : "idle";
   const breakType = breakTypeAt(quiet.tiers, end - quiet.start);
   const { site, start, id } = quiet;
@@ -68,7 +69,7 @@ function finishQuiet(changes, quiet, end) {
 }
 
 export function advance(previous, sample, browserId) {
-  const { at, site, tabTitle, status, quietSince, pauseMinutes, labels, breakTiers } = sample;
+  const { at, site, tabTitle, status, quietSince, pauseMinutes, idleMaxMinutes, labels, breakTiers } = sample;
   const sameSession = previous?.browserId === browserId && at >= previous.checkedAt;
   const prior = sameSession && (previous.quiet || canContinue(previous, browserId, at))
     ? previous : null;
@@ -93,6 +94,7 @@ export function advance(previous, sample, browserId) {
     const start = Math.max(earlierVisits[0]?.start ?? working.start, Math.min(quietSince ?? at, at));
     quiet = {
       start, until: start + pauseMinutes * 60_000, site: working.site,
+      ...(idleMaxMinutes ? { skipAt: start + idleMaxMinutes * 60_000 } : {}),
       id: crypto.randomUUID(), pending: true, ...(breakTiers?.length ? { tiers: breakTiers } : {}),
     };
     for (const visit of earlierVisits) {

@@ -64,6 +64,9 @@ export function timerStatus(data) {
   };
   if (data.status === "break") {
     const at = data.observedAt ?? Date.now();
+    if (at >= (data.breakSkipAt ?? Infinity)) {
+      return { label: "Idle maximum reached", detail: "This gap will be skipped." };
+    }
     const elapsed = Number.isFinite(data.breakStarted) ? " · " + duration(Math.max(0, at - data.breakStarted), true) : "";
     const phase = data.breakType || (at < data.pauseUntil ? "Short idle" : "Long idle");
     return { label: "Break in progress" + elapsed, detail: phase + " if you return now" };
