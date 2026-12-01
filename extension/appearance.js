@@ -1,7 +1,6 @@
-import { colorKeys, hexColor, readColors } from "./palette.js";
+import { colorKeys, contrastInk, hexColor, luminance, readColors, rgbChannels } from "./palette.js";
 import { imageRecord } from "./image-assets.js";
-import { paintTypography, readCustomization, readSurfaceCustomization } from "./customization.js";
-import { applySiteIcons } from "./site-icons.js";
+import { paintTypography, readSurfaceCustomization } from "./customization.js";
 import { THEMES } from "./preferences.js";
 
 const panelLimits = { transparency: 100, blur: 28 };
@@ -55,20 +54,8 @@ export function mergeAppearance(current, patch) {
   return next;
 }
 
-function rgbChannels(hex) {
-  return hex.slice(1).match(/../g).map(channel => parseInt(channel, 16));
-}
-
 function blend(color, target, amount) {
   return color.map((value, index) => Math.round(value * (1 - amount) + target[index] * amount));
-}
-
-function luminance(color) {
-  const [red, green, blue] = color.map(value => {
-    const channel = value / 255;
-    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
 }
 
 function colorForSurface(color, surface, target) {
@@ -79,10 +66,6 @@ function colorForSurface(color, surface, target) {
     const ratio = (Math.max(light, surfaceLight) + 0.05) / (Math.min(light, surfaceLight) + 0.05);
     if (ratio >= 4.5) return `rgb(${candidate.join(" ")})`;
   }
-}
-
-function contrastInk(color) {
-  return luminance(color) < .179 ? "#fff" : "#000";
 }
 
 function applyButtonContrast(root, name, color) {
@@ -315,7 +298,6 @@ function readSurfaceAppearance(saved) {
 export function readAppearanceSettings(saved = {}) {
   return {
     ...readSurfaceAppearance(saved),
-    ...readCustomization(saved),
     theme: THEMES.includes(saved.theme) ? saved.theme : "system",
     cornerRadius: numberSetting(saved.cornerRadius, maxCornerRadius, defaultCornerRadius),
     sidebarSync: typeof saved.sidebarSync === "boolean" ? saved.sidebarSync
@@ -345,15 +327,12 @@ export function paintAppearance(saved = {}) {
   applyAppearanceRoot(root, visible, appearance.cornerRadius);
   paintTypography(root, visible);
   applySlideshow(document.querySelector("body > .wallpaper"), visible);
-  applySiteIcons(appearance.siteIcons);
-  applyPanelOverrides(appearance);
   applyBackgroundGlass(visible, document.querySelector(".background-glass"), "background-glass-tint");
   if (popup) {
     applySurface(document.querySelector(".popup-panels"), "popup-glass-tint", panelSettings(visible), visible);
   } else {
     applySurface(document.querySelector(".workspace"), "panel-glass-tint", panelSettings(appearance), appearance);
     applySurface(document.querySelector(".rail"), "sidebar-glass-tint", sidebarSettings(appearance), appearance);
-    applyDashboardLayout(root, appearance);
   }
   return appearance;
 }
@@ -368,7 +347,6 @@ export function paintPresetThumbnail(root, saved, scheme) {
   const appearance = readAppearanceSettings(saved);
   const tint = root.dataset.tintPrefix;
   root.dataset.theme = appearance.theme === "system" ? scheme : appearance.theme;
-  root.dataset.chartBars = appearance.chartBars;
   applyAppearanceRoot(root, appearance, appearance.cornerRadius);
   applyBackgroundGlass(appearance, root.querySelector(".background-glass"), tint + "-background");
   applySurface(root.querySelector(".preset-mini-sidebar"), tint + "-sidebar", sidebarSettings(appearance), appearance);
@@ -424,36 +402,3 @@ function applySlideshow(wallpaper, settings) {
   slideshow = { key, timer, layers };
 }
 
-function applyDashboardLayout(root, appearance) {
-  root.dataset.chartGridlines = appearance.chartGridlines ? "on" : "off";
-  root.dataset.chartBars = appearance.chartBars;
-  root.dataset.chartLegend = appearance.chartLegend;
-  root.style.setProperty("--chart-half-stroke", `${appearance.chartStroke / 2}px`);
-  const overview = document.getElementById("overview-panel");
-  if (!overview) return;
-  const panels = new Map([...overview.querySelectorAll("[data-widget]")].map(panel => [panel.dataset.widget, panel]));
-  const before = [...panels.keys()].join("/");
-  const after = appearance.widgetOrder.filter(key => panels.has(key)).join("/");
-  let changed = before !== after;
-  for (const id of appearance.widgetOrder) {
-    const panel = panels.get(id);
-    if (!panel) continue;
-    const hidden = appearance.hiddenWidgets.includes(id);
-    if (panel.hasAttribute("data-widget-hidden") !== hidden) changed = true;
-    panel.toggleAttribute("data-widget-hidden", hidden);
-    if (before !== after) overview.append(panel);
-  }
-  if (changed) document.dispatchEvent(new Event("widget-layout"));
-}
-
-function applyPanelOverrides(appearance) {
-  for (const panel of document.querySelectorAll("[data-widget], [data-style-panel]")) {
-    const override = appearance.panelOverrides[panel.dataset.widget ?? panel.dataset.stylePanel];
-    panel.toggleAttribute("data-panel-override", Boolean(override));
-    panel.style.setProperty("--widget-color", override?.color ?? "");
-    panel.style.setProperty("--widget-opacity", override?.transparency == null ? "" : `${100 - override.transparency}%`);
-    const ink = override?.color ? contrastInk(rgbChannels(override.color)) : "";
-    panel.style.setProperty("--ink", ink);
-    panel.style.setProperty("--widget-muted", ink ? `color-mix(in srgb, ${ink} 78%, ${override.color})` : "");
-  }
-}

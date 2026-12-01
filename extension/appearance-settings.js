@@ -5,10 +5,11 @@ import { watchAppearance } from "./appearance-runtime.js";
 import { colorKeys, colorPresets, defaultColors, presetColors } from "./palette.js";
 import { changeAppearance } from "./history.js";
 import { bindAppearanceOptions } from "./appearance-options.js";
+import { updateDraft } from "./customization.js";
 import { prepareImage } from "./image-assets.js";
 import { makePresetFile, readPresetFile } from "./settings-file.js";
 import { loadBundledAppearance } from "./bundled-themes.js";
-import { byId, download, element, setTheme } from "./view.js";
+import { byId, deviceTheme, download, element, setTheme } from "./view.js";
 
 const popupScope = "popupAppearance";
 const inScope = (patch, scope) => scope ? { [scope]: patch } : patch;
@@ -292,7 +293,9 @@ function render() {
   if (drafts.size || imageLoads.size) window.addEventListener("beforeunload", confirmUnsaved);
   else window.removeEventListener("beforeunload", confirmUnsaved);
   if (!editorOpen) {
-    setTheme(paintAppearance(state.active.appearance).theme);
+    appearance = paintAppearance(state.active.appearance);
+    setTheme(appearance.theme);
+    document.dispatchEvent(new Event("appearance-painted"));
     return;
   }
   const preset = editedPreset();
@@ -312,10 +315,7 @@ function render() {
 }
 
 export function showPresetEditor(page) {
-  const layoutOpen = page === "layout";
-  const open = page === "appearance" || layoutOpen;
-  byId("layout-preset-picker").hidden = !layoutOpen;
-  byId("preset-editing").hidden = layoutOpen;
+  const open = page === "appearance";
   if (open === editorOpen) return;
   editorOpen = open;
   presetSaveBar.hidden = !open;
@@ -326,13 +326,8 @@ export function showPresetEditor(page) {
   render();
 }
 
-function updateDraft(current, saved, edits) {
-  const draft = { ...current };
-  for (const [key, value] of Object.entries(edits)) {
-    if (value === saved[key] || (value && typeof value === "object" && JSON.stringify(value) === JSON.stringify(saved[key]))) delete draft[key];
-    else draft[key] = value;
-  }
-  return draft;
+export function currentAppearance() {
+  return appearance ?? readAppearanceSettings();
 }
 
 function preview(patch, id = editedPreset().id) {
@@ -377,7 +372,7 @@ function commit(action, target = notice, nextId) {
   notice.hidden = target.hidden = true;
   return enqueue(async () => {
     try {
-      await changeAppearance(action);
+      await changeAppearance(action, deviceTheme());
       if (nextId !== undefined) editingId = nextId;
       await refreshAppearance();
       return true;
@@ -615,7 +610,7 @@ presetFile.addEventListener("change", async () => {
 });
 
 const renderAppearanceOptions = bindAppearanceOptions(preview, prepareForPreset);
-const renderPresetControls = bindAppearancePresetControls({ selectPreset, selectBundledTheme, editPreset, commit });
+const renderPresetControls = bindAppearancePresetControls({ selectPreset, selectBundledTheme, commit });
 const refreshAppearance = watchAppearance(next => {
   state = next;
   const ids = new Set([...state.library.presets.map(preset => preset.id), ...previewPresets.keys()]);

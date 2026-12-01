@@ -73,7 +73,7 @@ function readWidgets(saved) {
   return { widgetOrder: order, hiddenWidgets: ids.filter(id => hidden.includes(id)), panelOverrides };
 }
 
-export function readCustomization(saved) {
+export function readLayout(saved = {}) {
   return {
     ...readWidgets(saved),
     chartGridlines: saved.chartGridlines !== false,
@@ -82,6 +82,15 @@ export function readCustomization(saved) {
     chartLegend: ["auto", "below", "side"].includes(saved.chartLegend) ? saved.chartLegend : "auto",
     siteIcons: readSiteIcons(saved.siteIcons),
   };
+}
+
+export function updateDraft(current, saved, edits) {
+  const draft = { ...current };
+  for (const [key, value] of Object.entries(edits)) {
+    if (value === saved[key] || (value && typeof value === "object" && JSON.stringify(value) === JSON.stringify(saved[key]))) delete draft[key];
+    else draft[key] = value;
+  }
+  return draft;
 }
 
 export function readSurfaceCustomization(saved) {

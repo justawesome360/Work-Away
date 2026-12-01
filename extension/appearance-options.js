@@ -19,11 +19,8 @@ function listItem(label, actions) {
   return row;
 }
 
-export function bindAppearanceOptions(stage, prepare) {
+function bindInputs(settingsFor, stage) {
   const controls = [];
-  let appearance;
-  const scopeFor = prefix => prefix ? appearance.popupAppearance : appearance;
-  const patchSurface = (patch, prefix) => prefix ? { popupAppearance: patch } : patch;
 
   function input(prefix, id, key, type, min, max) {
     const field = byId(prefix + "custom-" + id);
@@ -36,15 +33,23 @@ export function bindAppearanceOptions(stage, prepare) {
         if (!Number.isFinite(field.valueAsNumber)) return;
         value = Math.max(min, Math.min(max, Math.round(field.valueAsNumber)));
       }
-      stage(patchSurface({ [key]: value }, prefix));
+      stage({ [key]: value }, prefix);
     });
     controls.push(() => {
-      const value = scopeFor(prefix)[key];
+      const value = settingsFor(prefix)[key];
       if (type === "check") field.checked = value;
       else field.value = value;
       if (output) output.value = value;
     });
   }
+  return { controls, input };
+}
+
+export function bindAppearanceOptions(stage, prepare) {
+  let appearance;
+  const scopeFor = prefix => prefix ? appearance.popupAppearance : appearance;
+  const patchSurface = (patch, prefix) => prefix ? { popupAppearance: patch } : patch;
+  const { controls, input } = bindInputs(scopeFor, (patch, prefix) => stage(patchSurface(patch, prefix)));
 
   for (const prefix of ["", "popup-"]) {
     input(prefix, "typeface", "typeface");
@@ -154,6 +159,16 @@ export function bindAppearanceOptions(stage, prepare) {
     });
   }
 
+  return next => {
+    appearance = next;
+    for (const render of controls) render();
+  };
+}
+
+export function bindLayoutOptions(stage, prepare) {
+  let layout;
+  let appearance;
+  const { controls, input } = bindInputs(() => layout, patch => stage(patch));
   input("", "chart-stroke", "chartStroke", "number", 1, 8);
   input("", "chart-bars", "chartBars");
   input("", "chart-legend", "chartLegend");
@@ -165,23 +180,24 @@ export function bindAppearanceOptions(stage, prepare) {
   const opacity = byId("custom-panel-transparency");
   const reset = byId("reset-panel-style");
   const surface = () => panel.value.startsWith("popup-") && !appearance.popupSync ? appearance.popupAppearance : appearance;
-  const selected = () => appearance.panelOverrides[panel.value];
+  const selected = () => layout.panelOverrides[panel.value];
   const paintPanel = () => {
     const settings = selected();
-    color.value = settings?.color ?? surface().panelColor ?? "#ffffff";
+    const fallbackColor = document.documentElement.dataset.theme === "dark" ? "#1b202a" : "#ffffff";
+    color.value = settings?.color ?? surface().panelColor ?? fallbackColor;
     opacity.value = settings?.transparency ?? surface().panelTransparency;
     byId("custom-panel-transparency-value").value = opacity.value + "%";
     reset.disabled = !settings;
   };
   panel.addEventListener("change", paintPanel);
   color.addEventListener("input", () => {
-    stage({ panelOverrides: { ...appearance.panelOverrides, [panel.value]: { ...selected(), color: color.value } } });
+    stage({ panelOverrides: { ...layout.panelOverrides, [panel.value]: { ...selected(), color: color.value } } });
   });
   opacity.addEventListener("input", () => {
-    stage({ panelOverrides: { ...appearance.panelOverrides, [panel.value]: { ...selected(), transparency: opacity.valueAsNumber } } });
+    stage({ panelOverrides: { ...layout.panelOverrides, [panel.value]: { ...selected(), transparency: opacity.valueAsNumber } } });
   });
   reset.addEventListener("click", () => {
-    const panels = { ...appearance.panelOverrides };
+    const panels = { ...layout.panelOverrides };
     delete panels[panel.value];
     stage({ panelOverrides: panels });
   });
@@ -189,7 +205,7 @@ export function bindAppearanceOptions(stage, prepare) {
 
   let lastWidgets;
   controls.push(() => {
-    const { widgetOrder, hiddenWidgets } = appearance;
+    const { widgetOrder, hiddenWidgets } = layout;
     const key = JSON.stringify([widgetOrder, hiddenWidgets]);
     if (lastWidgets === key) return;
     lastWidgets = key;
@@ -231,7 +247,7 @@ export function bindAppearanceOptions(stage, prepare) {
       iconFeedback.textContent = "Enter a website and choose an emoji or image.";
       return;
     }
-    const others = appearance.siteIcons.filter(entry => entry.site !== host);
+    const others = layout.siteIcons.filter(entry => entry.site !== host);
     if (others.length >= 150) {
       iconFeedback.textContent = "Keep up to 150 website icons.";
       return;
@@ -239,7 +255,7 @@ export function bindAppearanceOptions(stage, prepare) {
     save.disabled = true;
     iconFeedback.textContent = "";
     try {
-      await prepare("site-icon", async () => ({ siteIcons: [...others, {
+      await prepare(async () => ({ siteIcons: [...others, {
         site: host, emoji: glyph, image: source ? await prepareImage(source, 128) : null,
       }] }));
       site.value = emoji.value = file.value = "";
@@ -250,17 +266,18 @@ export function bindAppearanceOptions(stage, prepare) {
     }
   });
   controls.push(() => {
-    const key = JSON.stringify(appearance.siteIcons.map(icon => [icon.site, icon.emoji, icon.image?.id]));
+    const key = JSON.stringify(layout.siteIcons.map(icon => [icon.site, icon.emoji, icon.image?.id]));
     if (lastIcons === key) return;
     lastIcons = key;
-    byId("custom-icons").replaceChildren(...appearance.siteIcons.map(({ site, emoji, image }) =>
+    byId("custom-icons").replaceChildren(...layout.siteIcons.map(({ site, emoji, image }) =>
       listItem(site + " · " + (image?.name ?? emoji), [button("Remove", () => stage({
-        siteIcons: appearance.siteIcons.filter(icon => icon.site !== site),
+        siteIcons: layout.siteIcons.filter(icon => icon.site !== site),
       }))])));
   });
 
-  return next => {
-    appearance = next;
+  return (next, surfaceAppearance) => {
+    layout = next;
+    appearance = surfaceAppearance;
     for (const render of controls) render();
   };
 }

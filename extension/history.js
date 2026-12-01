@@ -1,9 +1,15 @@
 import { changeAppearanceLibrary, upgradeAppearance } from "./appearance-presets.js";
+import { changeLayoutLibrary, detachLegacyLayouts, migrateLayouts } from "./layout-presets.js";
 
 let appearanceChannel;
+let layoutChannel;
 
 export function appearanceUpdates() {
   return appearanceChannel ??= new BroadcastChannel("work-and-away-appearance");
+}
+
+export function layoutUpdates() {
+  return layoutChannel ??= new BroadcastChannel("work-and-away-layout");
 }
 
 let connection;
@@ -53,25 +59,58 @@ export async function readAppearance() {
   return upgradeAppearance(appearance, preferences?.theme);
 }
 
-export async function changeAppearance(action) {
+async function updatePersonalization(scheme, change) {
   const db = await database();
   const transaction = db.transaction("tracking", "readwrite");
   const saved = transactionDone(transaction);
   const store = transaction.objectStore("tracking");
   const current = store.get("appearance");
   const preferences = store.get("preferences");
+  const layoutRecord = store.get("layouts");
   let failure;
-  preferences.onsuccess = () => {
+  let result;
+  layoutRecord.onsuccess = () => {
     try {
-      const library = upgradeAppearance(current.result, preferences.result?.theme);
-      store.put(changeAppearanceLibrary(library, action), "appearance");
+      let appearance = upgradeAppearance(current.result, preferences.result?.theme);
+      let layouts = layoutRecord.result;
+      if (!layouts) {
+        layouts = migrateLayouts(appearance, scheme);
+        store.put(layouts, "layouts");
+        const detached = detachLegacyLayouts(appearance);
+        if (appearance !== detached) store.put(detached, "appearance");
+        appearance = detached;
+      }
+      result = { appearance, layouts };
+      change?.(store, result);
     } catch (error) {
       failure = error;
       transaction.abort();
     }
   };
   await saved.catch(error => { throw failure ?? error; });
+  return result;
+}
+
+export function readPersonalization(scheme) {
+  return updatePersonalization(scheme);
+}
+
+export async function readLayouts(scheme) {
+  const db = await database();
+  const existing = await requestResult(db.transaction("tracking").objectStore("tracking").get("layouts"));
+  return existing ?? (await readPersonalization(scheme)).layouts;
+}
+
+export async function changeAppearance(action, scheme) {
+  await updatePersonalization(scheme, (store, { appearance }) =>
+    store.put(changeAppearanceLibrary(appearance, action), "appearance"));
   appearanceUpdates().postMessage(null);
+}
+
+export async function changeLayout(action, scheme) {
+  await updatePersonalization(scheme, (store, { layouts }) =>
+    store.put(changeLayoutLibrary(layouts, action), "layouts"));
+  layoutUpdates().postMessage(null);
 }
 
 function transactionDone(transaction) {
@@ -81,7 +120,7 @@ function transactionDone(transaction) {
   });
 }
 
-export async function saveTracking({ state, changes, edits = [] }, preferences, appearance) {
+export async function saveTracking({ state, changes, edits = [] }, preferences, personalization) {
   const db = await database();
   const stores = ["sessions", "tracking"];
   if (edits.length) stores.push("edits");
@@ -95,13 +134,19 @@ export async function saveTracking({ state, changes, edits = [] }, preferences, 
   const tracker = transaction.objectStore("tracking");
   tracker.put(state, "state");
   if (preferences) tracker.put(preferences, "preferences");
-  if (appearance) tracker.put(appearance, "appearance");
+  if (personalization) {
+    tracker.put(personalization.appearance, "appearance");
+    tracker.put(personalization.layouts, "layouts");
+  }
   if (edits.length) {
     const entries = transaction.objectStore("edits");
     for (const entry of edits) entries.put(entry);
   }
   await saved;
-  if (appearance) appearanceUpdates().postMessage(null);
+  if (personalization) {
+    appearanceUpdates().postMessage(null);
+    layoutUpdates().postMessage(null);
+  }
 }
 
 export async function sessionsForRange(from, to) {

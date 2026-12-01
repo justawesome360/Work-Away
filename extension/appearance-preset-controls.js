@@ -6,17 +6,15 @@ import { byId, element, symbol } from "./view.js";
 const clock = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit", timeZone: "UTC" });
 const switchLabel = time => clock.format(new Date(`2000-01-01T${time}:00Z`));
 
-function setOptions(select, library, preferred, preview) {
+function setOptions(select, library, preferred) {
   const options = document.createDocumentFragment();
   for (const preset of library.presets) options.append(new Option(preset.name, preset.id));
-  if (preview) options.append(new Option(`${preview.name} (preview)`, preview.id));
   select.replaceChildren(options);
-  select.value = preview?.id ?? (findAppearancePreset(library, preferred) ? preferred : library.manualId);
+  select.value = findAppearancePreset(library, preferred) ? preferred : library.manualId;
 }
 
-export function bindAppearancePresetControls({ selectPreset, selectBundledTheme, editPreset, commit }) {
+export function bindAppearancePresetControls({ selectPreset, selectBundledTheme, commit }) {
   const gallery = byId("preset-gallery");
-  const layoutPreset = byId("layout-preset");
   const bundledControls = byId("bundled-theme-controls");
   const bundledGroups = byId("bundled-theme-groups");
   const bundledGallery = byId("bundled-theme-gallery");
@@ -51,7 +49,6 @@ export function bindAppearancePresetControls({ selectPreset, selectBundledTheme,
   let themeGroup = bundledThemeGroups[0];
   let renderedGroup;
   let bundledCards = [];
-  let layoutPreviewId;
 
   function createCard(id, onSelect) {
     const button = element("button", "preset-card");
@@ -222,7 +219,6 @@ export function bindAppearancePresetControls({ selectPreset, selectBundledTheme,
     }
   });
   mode.addEventListener("change", () => commit({ type: "mode", mode: mode.value }, undefined, ""));
-  layoutPreset.addEventListener("change", () => editPreset(layoutPreset.value));
   light.addEventListener("change", () => commit({ type: "assign", role: "lightId", id: light.value }));
   dark.addEventListener("change", () => commit({ type: "assign", role: "darkId", id: dark.value }));
   switchCancel.addEventListener("click", resetSwitchForm);
@@ -241,7 +237,6 @@ export function bindAppearancePresetControls({ selectPreset, selectBundledTheme,
     state = next;
     edited = selected;
     const previewing = Boolean(edited.bundledId);
-    const previewId = previewing ? edited.id : undefined;
     bundledControls.disabled = byId("preset-controls").disabled = saving;
     bundledGallery.setAttribute("aria-busy", String(loading));
     add.disabled = saving || previewing;
@@ -253,12 +248,6 @@ export function bindAppearancePresetControls({ selectPreset, selectBundledTheme,
     renderCards(state, drafts);
     renderBundledCards();
     byId("preset-editing").textContent = `${previewing ? "Previewing" : "Editing"} ${edited.name}`;
-    if (library !== state.library || layoutPreviewId !== previewId) {
-      setOptions(layoutPreset, state.library, edited.id, previewing ? edited : undefined);
-      layoutPreviewId = previewId;
-    }
-    layoutPreset.value = edited.id;
-    layoutPreset.disabled = saving || loading;
     if (library !== state.library) {
       library = state.library;
       setOptions(light, library, library.lightId);

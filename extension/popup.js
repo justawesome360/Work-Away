@@ -3,6 +3,8 @@ import { bindOfflineClock } from "./offline-clock-ui.js";
 import { summarize } from "./analytics.js";
 import { paintAppearance } from "./appearance.js";
 import { watchAppearance } from "./appearance-runtime.js";
+import { activeLayout } from "./layout-presets.js";
+import { paintLayout, watchLayouts } from "./layout-runtime.js";
 import { localDay, offsetDay } from "./tracking.js";
 import { backupIsDue, byId, duration, element, overrideAction, send, setTheme, siteMark, timerStatus } from "./view.js";
 import { readPreferences } from "./preferences.js";
@@ -140,5 +142,7 @@ for (const button of rangeButtons) {
 
 watchAppearance(({ active }) => setTheme(paintAppearance(active.appearance).theme),
   error => console.warn("Couldn’t load popup appearance", error));
+watchLayouts(library => paintLayout(activeLayout(library).layout),
+  error => console.warn("Couldn’t load popup layout", error));
 update();
 setInterval(update, 2000);

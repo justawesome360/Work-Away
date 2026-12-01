@@ -30,9 +30,9 @@ Use **Show dashboard** at the top of the toolbar popup. The popup also shows act
 
 Select **Clock in** in the toolbar popup or under **Overview → Offline clock**. Add a title and description, or leave them blank to use the defaults. Work & Away saves your start time. When you **Clock out**, it uses the two timestamps to save an editable Active work entry in Timeline. You can shut down the computer between those actions. Automatic tracking resumes under your usual tracking settings.
 
-Set a reminder in minutes in the **Clock in** window. Turn on your computer’s sound to hear the chime. If the reminder comes due while the browser is closed, the chime plays when you reopen it. Open the offline clock to **Clock out** or choose **Stay clocked in** to restart that session’s interval.
+Set a reminder in minutes in the **Clock in** window. Turn on your computer’s sound to hear the repeating alarm. If the reminder comes due while the browser is closed, the alarm starts when you reopen it. Open the offline clock and choose **Clock out** to finish or **Stay clocked in** to restart that session’s reminder interval.
 
-In **Settings → Offline clock**, turn on **Clock out when I return to the browser** to end the session when you focus a website, switch to a web tab, or resume input on a focused website after inactivity. The setting is off by default.
+In **Settings → Offline clock**, turn on **Clock out when I return to the browser** to end the session when you focus a website, switch to a web tab, or resume input on a focused website after inactivity. The setting is off by default. Once the alarm is due, the offline clock waits for you to choose an action.
 
 ## Explore your activity
 
@@ -90,13 +90,15 @@ Under **Toolbar popup**, turn on **Sync with dashboard appearance** to use the d
 
 In **Appearance**, change the bundled font, text size, and spacing.
 
-## Layout
-
-Open **Layout** from the sidebar. Choose the **Preset to edit**, then reorder or hide Overview widgets, style individual cards, customize graphs, or assign an emoji or image to a website. **Save preset** stores those choices with the selected preset.
-
 Choose **Slideshow** in the background settings to rotate through up to 24 local images. Adjust how long each photo is shown and how it fades. With an image or slideshow selected, **Suggest colors from image** samples the image locally. Apply the suggested colors, then adjust the swatches before saving. The extra glass finishes include brushed metal, glossy plastic, and retro pixel. Panel outlines have separate controls for width, glow strength, spread, and pulse. Pulse and slideshow fades respect your device’s reduced-motion setting.
 
-Use **Export preset** to share a single saved appearance, including its images and custom icons. **Import preset** adds it to your gallery as a new preset.
+Use **Export preset** to share a single saved appearance, including its background and glass images. **Import preset** adds it to your gallery as a new preset.
+
+## Layout
+
+Open **Layout** from the sidebar. Reorder or hide Overview widgets, style individual panels, customize graphs, or assign an emoji or image to a website. Click **Save layout** to apply your edits. **New layout** copies the current saved layout. Use **Active layout** to switch between your named layouts. The selection carries across theme previews and automatic theme changes.
+
+On upgrade, distinct layouts previously saved with themes become named layouts. The layout from the theme in use when you first open the extension becomes the active one.
 
 ## Calendar, focus, and reports
 
@@ -116,7 +118,7 @@ Optional desktop tracking records app names from a Linux X11 or KDE Plasma Wayla
 
 ## Transfer settings
 
-Open **Settings → About → Export settings** to download preferences, appearance presets, switch rules, and uploaded images as JSON. On the other browser, use **Import settings** to apply the file. Older settings files import as a single appearance preset. The backup reminder starts a new interval on import. Use **Settings → History** to move tracked sessions separately. About also shows your installed version and the [GitHub project](https://github.com/justawesome360/Work-Away).
+Open **Settings → About → Export settings** to download preferences, appearance presets, theme switch rules, layouts, and uploaded images as JSON. On the other browser, use **Import settings** to apply the file. Older settings exports move any saved layout settings into the layout list. The backup reminder starts a new interval on import. Use **Settings → History** to move tracked sessions separately. About also shows your installed version and the [GitHub project](https://github.com/justawesome360/Work-Away).
 
 Settings also includes excluded domains. Use the toolbar popup or dashboard to pause or resume the tracker.
 

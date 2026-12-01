@@ -44,7 +44,7 @@ const monochrome = [
   }),
   neutral("high-contrast-white", "High Contrast White", ["#0a0a0a", "#e0e0e0", "#111111", "#575757", "#909090"], {
     canvasColor: "#ffffff", panelColor: "#ffffff", panelOutlineColor: "#0a0a0a",
-    outlineWidth: 2, cornerRadius: 0, textSize: 110, chartBars: "square",
+    outlineWidth: 2, cornerRadius: 0, textSize: 110,
   }),
   neutral("black", "Black", ["#d9d9d9", "#474747", "#e3e3e3", "#8c8c8c", "#555555"], {
     theme: "dark", canvasColor: "#000000", panelColor: "#141414", sidebarSync: false,
@@ -59,7 +59,7 @@ const monochrome = [
   }),
   neutral("high-contrast", "High Contrast Black", ["#ffffff", "#f2f2f2", "#ffffff", "#a9a9a9", "#656565"], {
     theme: "dark", canvasColor: "#000000", panelColor: "#000000", panelOutlineColor: "#f0f0f0",
-    outlineWidth: 2, cornerRadius: 0, textSize: 110, chartBars: "square",
+    outlineWidth: 2, cornerRadius: 0, textSize: 110,
   }),
 ];
 
@@ -103,11 +103,10 @@ const creative = [
   illustrated("blueprint", "Blueprint", ["#a0dfff", "#395c8d", "#74caff", "#ffd287", "#9faeea"], {
     theme: "dark", canvasColor: "#102e50", panelColor: "#122a44", panelOutlineColor: "#668fb8",
     cornerRadius: 0, typeface: "mono", density: "compact", glassStyle: "wire", panelBlur: 3, glassBlur: 0,
-    chartBars: "square", chartStroke: 2,
   }),
   illustrated("risograph", "Risograph", ["#c74663", "#edd198", "#337e83", "#eb7d5b", "#b78f4f"], {
     canvasColor: "#ead3a0", panelColor: "#fff5df", panelOutlineColor: "#bc8a72",
-    cornerRadius: 7, chartBars: "square", chartGridlines: false, glassStyle: "fluted", panelBlur: 6,
+    cornerRadius: 7, glassStyle: "fluted", panelBlur: 6,
   }),
   illustrated("porcelain-ink", "Porcelain Ink", ["#344d81", "#b3c8de", "#416aab", "#9d7569", "#6f8c89"], {
     canvasColor: "#e5ebeb", panelColor: "#f6f5ed", typeface: "serif",
@@ -115,11 +114,11 @@ const creative = [
   }),
   illustrated("alpine-topo", "Alpine Topo", ["#9dd3ae", "#3c675d", "#a9dcb5", "#e9bd84", "#9fb7bb"], {
     theme: "dark", canvasColor: "#173e3d", panelColor: "#172c2c", panelOutlineColor: "#608a77",
-    cornerRadius: 10, typeface: "mono", chartStroke: 2, glassStyle: "fluted", panelBlur: 7,
+    cornerRadius: 10, typeface: "mono", glassStyle: "fluted", panelBlur: 7,
   }),
   illustrated("art-deco", "Art Deco", ["#efc779", "#6e5529", "#efc779", "#9cc9b5", "#c88392"], {
     theme: "dark", canvasColor: "#201b16", panelColor: "#1a1c1a", typeface: "serif", cornerRadius: 3,
-    panelOutlineColor: "#b89459", outlineWidth: 2, chartBars: "square", glassStyle: "fluted", panelBlur: 4, glassBlur: 0,
+    panelOutlineColor: "#b89459", outlineWidth: 2, glassStyle: "fluted", panelBlur: 4, glassBlur: 0,
   }),
   illustrated("terracotta-mosaic", "Terracotta Mosaic", ["#a8473b", "#edb79e", "#bd5943", "#b2934c", "#758d72"], {
     canvasColor: "#dda186", panelColor: "#f7e1ce", panelOutlineColor: "#bc7961",
@@ -128,7 +127,7 @@ const creative = [
   illustrated("pixel-orchard", "Pixel Orchard", ["#2b674c", "#bedd94", "#3a8d61", "#d76c75", "#ba823e"], {
     canvasColor: "#a9cc85", panelColor: "#e2edce", panelOutlineColor: "#658867",
     glassStyle: "pixel", panelBlur: 2, glassBlur: 0,
-    cornerRadius: 0, typeface: "mono", chartBars: "square",
+    cornerRadius: 0, typeface: "mono",
   }),
   illustrated("industrial-steel", "Industrial Steel", ["#f5b96c", "#697583", "#edaa59", "#8cb3bd", "#a2a8ba"], {
     theme: "dark", canvasColor: "#39434c", panelColor: "#29313a", panelOutlineColor: "#858e98",
@@ -137,7 +136,7 @@ const creative = [
   illustrated("cyberpunk-district", "Cyberpunk District", ["#67ebff", "#512584", "#2ef8ec", "#f676cd", "#ffd07a"], {
     theme: "dark", canvasColor: "#10152c", panelColor: "#171126", panelOutlineColor: "#c944ff",
     panelOutlineStyle: "glow", glowStrength: 92, glowSpread: 17,
-    typeface: "mono", cornerRadius: 4, chartBars: "square", glassStyle: "circuit", panelBlur: 7, glassBlur: 0,
+    typeface: "mono", cornerRadius: 4, glassStyle: "circuit", panelBlur: 7, glassBlur: 0,
   }),
 ];
 
@@ -171,11 +170,11 @@ const aero = [
     theme: "dark", canvasColor: "#0e1b13", panelColor: "#142117", panelOutlineColor: "#95d444",
     panelOutlineStyle: "glow", glowStrength: 65, glowSpread: 10,
     glassStyle: "circuit", panelBlur: 8, glassBlur: 0, glassColor: "#244021", glassColor2: "#caff4b",
-    cornerRadius: 10, typeface: "mono", chartBars: "square",
+    cornerRadius: 10, typeface: "mono",
   }),
   illustrated("frutiger-metro", "Frutiger Metro", ["#d64582", "#f2c952", "#b72867", "#298c92", "#7a65ac"], {
     canvasColor: "#efac9c", panelColor: "#fff4e8", panelOutlineColor: "#ba4a7c",
-    cornerRadius: 4, chartBars: "square", outlineWidth: 2, glassStyle: "plastic", panelBlur: 4,
+    cornerRadius: 4, outlineWidth: 2, glassStyle: "plastic", panelBlur: 4,
   }),
   illustrated("technozen", "Technozen", ["#548974", "#c4e5d8", "#327e69", "#8d8abe", "#ada36d"], {
     canvasColor: "#94baad", panelColor: "#edf7ed", panelOutlineColor: "#bddbd1",
@@ -184,7 +183,6 @@ const aero = [
   illustrated("dorfic", "DORFic", ["#d55c28", "#ffcf9e", "#cb5227", "#486cbb", "#8d8571"], {
     canvasColor: "#f1e2cc", panelColor: "#fcf7eb", panelOutlineColor: "#db965c",
     cornerRadius: 7, glassStyle: "plastic", panelBlur: 6, glassBlur: 2,
-    chartBars: "square", chartGridlines: false,
   }),
   illustrated("chrome-millennium", "Chrome Millennium", ["#d2e6ff", "#6b8bb6", "#8bc5ff", "#e0b6ef", "#95d5d2"], {
     theme: "dark", canvasColor: "#253958", panelColor: "#29394e", panelOutlineColor: "#b8cdee",

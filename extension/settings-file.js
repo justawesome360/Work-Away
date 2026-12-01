@@ -1,5 +1,7 @@
 import { readAppearanceSettings } from "./appearance.js";
 import { upgradeAppearance, validateAppearanceLibrary } from "./appearance-presets.js";
+import { readLayout } from "./customization.js";
+import { migrateLayouts, validateLayoutLibrary } from "./layout-presets.js";
 import { readPreferences } from "./preferences.js";
 import { localDay } from "./tracking.js";
 
@@ -20,19 +22,31 @@ async function mapImages(appearance, convert) {
     surface.slides = [];
     for (const slide of slides) surface.slides.push(await convert(slide));
   }
-  const icons = Array.isArray(next.siteIcons) ? next.siteIcons.slice(0, 150) : [];
-  next.siteIcons = [];
+  return next;
+}
+
+async function mapLayoutImages(layout, convert) {
+  const icons = Array.isArray(layout.siteIcons) ? layout.siteIcons.slice(0, 150) : [];
+  const siteIcons = [];
   for (const icon of icons) {
     if (!objectRecord(icon)) continue;
-    next.siteIcons.push({ ...icon, image: icon.image ? await convert(icon.image) : null });
+    siteIcons.push({ ...icon, image: icon.image ? await convert(icon.image) : null });
   }
-  return next;
+  return { ...layout, siteIcons };
 }
 
 async function mapPresets(library, transform) {
   const presets = [];
   for (const preset of library.presets) {
     presets.push({ ...preset, appearance: await transform(preset.appearance) });
+  }
+  return { ...library, presets };
+}
+
+async function mapLayouts(library, transform) {
+  const presets = [];
+  for (const preset of library.presets) {
+    presets.push({ ...preset, layout: await transform(preset.layout) });
   }
   return { ...library, presets };
 }
@@ -63,22 +77,23 @@ function decodeImage(record) {
   return { id: crypto.randomUUID(), name: record.name.slice(0, 255), image: new Blob([bytes], { type: record.type }) };
 }
 
-export async function makeSettingsFile(preferences, appearance) {
+export async function makeSettingsFile(preferences, { appearance, layouts }) {
   const saved = readPreferences(preferences);
   // These values describe the browser's current tracking state.
   const { paused, overrideUntil, backupReminder, desktopEnabled, ...portable } = saved;
   portable.backupReminder = backupReminder && { days: backupReminder.days, time: backupReminder.time };
   return {
     format,
-    version: 2,
+    version: 3,
     preferences: portable,
-    appearance: await mapPresets(upgradeAppearance(appearance, saved.theme),
+    appearance: await mapPresets(appearance,
       settings => mapImages(readAppearanceSettings(settings), encodeImage)),
+    layouts: await mapLayouts(layouts, layout => mapLayoutImages(readLayout(layout), encodeImage)),
   };
 }
 
-export async function readSettingsFile(file, at, current) {
-  if (file?.format !== format || ![1, 2].includes(file.version) || !objectRecord(file.preferences)
+export async function readSettingsFile(file, at, current, scheme) {
+  if (file?.format !== format || ![1, 2, 3].includes(file.version) || !objectRecord(file.preferences)
     || !objectRecord(file.appearance) || (file.version === 1 && !objectRecord(file.appearance.popupAppearance))) {
     throw new Error("Choose a settings JSON file exported from Work & Away.");
   }
@@ -93,12 +108,15 @@ export async function readSettingsFile(file, at, current) {
     overrideUntil: 0,
     backupReminder: reminder && { ...reminder, since: localDay(at) },
   });
-  const decode = async settings => readAppearanceSettings(await mapImages(settings, decodeImage));
+  const appearance = file.version === 1 ? upgradeAppearance(file.appearance, preferences.theme)
+    : validateAppearanceLibrary(file.appearance);
+  const layouts = file.version === 3
+    ? await mapLayouts(validateLayoutLibrary(file.layouts), async layout => readLayout(await mapLayoutImages(layout, decodeImage)))
+    : migrateLayouts(await mapPresets(appearance, settings => mapLayoutImages(settings, decodeImage)), scheme, new Date(at));
   return {
     preferences,
-    appearance: file.version === 1
-      ? upgradeAppearance(await decode(file.appearance), preferences.theme)
-      : await mapPresets(validateAppearanceLibrary(file.appearance), decode),
+    appearance: await mapPresets(appearance, async settings => readAppearanceSettings(await mapImages(settings, decodeImage))),
+    layouts,
   };
 }
 

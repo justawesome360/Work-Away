@@ -525,7 +525,7 @@ a { color: inherit; text-decoration: none; }
 .plot { height: 138px; display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); align-items: end; padding-inline: 3px; border-bottom: 1px solid var(--grid-line); background: repeating-linear-gradient(to top, transparent 0 calc(33.333% - 1px), var(--grid-line) calc(33.333% - 1px) 33.333%); }
 .chart-column { display: flex; align-items: flex-end; justify-content: center; height: 100%; min-width: 0; width: 100%; background: transparent; border: 0; border-radius: calc(6px * var(--corner-scale, 1)) calc(6px * var(--corner-scale, 1)) 0 0; padding: 0 1px; }
 .chart-column:hover, .chart-column:focus-visible { background: color-mix(in srgb, var(--ink) 8%, transparent); }
-.chart-stack { display: flex; flex-direction: column-reverse; width: 78%; max-width: 43px; overflow: hidden; border-radius: calc(5px * var(--corner-scale, 1)) calc(5px * var(--corner-scale, 1)) 0 0; }
+.chart-stack { display: flex; flex-direction: column-reverse; width: 78%; max-width: 43px; overflow: hidden; border-radius: 5px 5px 0 0; }
 .chart-stack:not(:empty) { min-height: 1px; }
 .chart-segment { min-height: 0; background: var(--chart-color); forced-color-adjust: none; }
 .chart-dates { display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); justify-items: center; padding: 6px 3px 0; color: var(--muted); font-size: calc(9.5px * var(--text-scale, 1)); white-space: nowrap; }

@@ -2,7 +2,7 @@ import { activityBuckets, categoryKey, matchesBucket, PHASE_LABELS, summarize, w
 import { activityScale, bucketName, renderActivityChart } from "./activity-chart.js";
 import { isDay, localDay, offsetDay, phaseOf } from "./tracking.js";
 import { readPreferences, sessionCategory } from "./preferences.js";
-import { backupIsDue, byId, calendarTime, dateLabel, download, duration, element, exportCsv, overrideAction, rangeLabel, send, siteMark, symbol, timeLabel, timerStatus } from "./view.js";
+import { backupIsDue, byId, calendarTime, dateLabel, deviceTheme, download, duration, element, exportCsv, overrideAction, rangeLabel, send, siteMark, symbol, timeLabel, timerStatus } from "./view.js";
 import { bindReportingSettings } from "./dashboard-settings.js";
 import { bindEntryEditor } from "./entry-editor.js";
 import { afterAppearanceSaves, showPresetEditor } from "./appearance-settings.js";
@@ -13,13 +13,14 @@ import { bindCalendar } from "./calendar-view.js";
 import { bindWorkflows, bindExtraReports } from "./workflow-reports.js";
 import { bindFocusTimer } from "./focus-ui.js";
 import { bindOfflineClock } from "./offline-clock-ui.js";
+import { bindLayoutSettings } from "./layout-settings.js";
 import { bindChartGrouping, createChartGroups } from "./chart-grouping.js";
 
 const PAGE_SIZE = 30;
 const headings = { overview: "Overview", timeline: "Timeline", graphs: "Graphs", calendar: "Calendar", appearance: "Appearance", layout: "Layout", settings: "Settings" };
 const preferencesDescriptions = {
   appearance: "Themes, colors, and glass finishes",
-  layout: "Customize the dashboard layout for each preset",
+  layout: "Arrange widgets, style graphs, and manage saved layouts",
   settings: "Tracking, reporting, and history",
 };
 const pagePanels = Object.fromEntries(Object.keys(headings).map(name => [name, byId(`${name}-panel`)]));
@@ -97,6 +98,7 @@ const calendar = bindCalendar({
     setRange(day, day, day === localDay() ? "today" : "day");
   },
 });
+const layoutSettings = bindLayoutSettings();
 
 function showPage() {
   const previousPage = page;
@@ -128,6 +130,7 @@ function showPage() {
   byId("period-label").textContent = preferencesDescriptions[page] ?? (page === "calendar" ? "" : rangeLabel(from, to));
   calendar.show(page === "calendar");
   showPresetEditor(page);
+  layoutSettings.show(page);
   renderRangeControls();
   renderCurrentPage();
   if (previousPage === "graphs" && page === "timeline" && !sectionPage) {
@@ -621,7 +624,7 @@ function renderPageContents() {
 }
 
 function focusPageSection(section) {
-  const bar = byId("preset-save-bar");
+  const bar = byId(page === "layout" ? "layout-save-bar" : "preset-save-bar");
   if (!bar.hidden) {
     section.style.setProperty("--section-scroll-margin", `${bar.offsetHeight + 22}px`);
   }
@@ -777,11 +780,13 @@ async function transferSettings(file) {
   try {
     if (file) {
       const settings = JSON.parse(await file.text());
-      await afterAppearanceSaves(() => send("import-settings", { settings }), true);
+      await afterAppearanceSaves(() => layoutSettings.afterSaves(
+        () => send("import-settings", { settings, scheme: deviceTheme() }), true), true);
       await load();
       feedback.textContent = "Settings imported.";
     } else {
-      const { settings } = await afterAppearanceSaves(() => send("export-settings"));
+      const { settings } = await afterAppearanceSaves(() => layoutSettings.afterSaves(
+        () => send("export-settings", { scheme: deviceTheme() })));
       download(JSON.stringify(settings, null, 2), `work-and-away-settings-${localDay()}.json`, "application/json");
       feedback.textContent = "Settings download started.";
     }

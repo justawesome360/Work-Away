@@ -136,7 +136,7 @@
           <button class="button primary small" type="button" id="offline-clock-action" disabled>Clock in</button>
         </header>
         <div class="offline-clock-reminder" id="offline-clock-reminder" hidden>
-          <p role="status">Still working offline?</p>
+          <p role="status">Alarm due. Still working offline?</p>
           <button class="button secondary small" type="button" id="offline-clock-stay">Stay clocked in</button>
         </div>
         <p class="save-feedback" id="offline-clock-feedback" role="status" hidden></p>
@@ -178,8 +178,9 @@
           <ul class="goal-list" id="goal-progress"></ul>
         </section>
 
-      <section class="card settings-card focus-card" id="focus-card" data-page-section="Focus timer" data-widget="focus" aria-labelledby="focus-heading">
+      <section class="card settings-card focus-card" id="focus-card" data-page-section="Focus timer" data-widget="focus" aria-labelledby="focus-heading" aria-describedby="focus-description">
         <header class="card-header"><div><h2 id="focus-heading">Focus timer</h2><p id="focus-status">Ready to focus</p></div><strong id="focus-clock" class="focus-clock" aria-label="Time remaining">25:00</strong></header>
+        <p class="field-help" id="focus-description">Set a countdown for focused work and breaks. Work &amp; Away tracks your activity as usual while the timer runs.</p>
         <form id="focus-form">
           <div class="form-fields">
             <label>Focus minutes<input id="focus-work" type="number" min="1" max="180" value="25" required></label>
@@ -382,9 +383,6 @@
     <div class="card preset-save-bar" id="preset-save-bar" hidden>
       <div class="preset-save-label">
         <strong id="preset-editing">Appearance preset</strong>
-        <label class="layout-preset-picker" id="layout-preset-picker" hidden>
-          Preset to edit<select id="layout-preset" disabled></select>
-        </label>
         <p class="field-help" id="preset-save-status" role="status"></p>
       </div>
       <div class="input-actions">
@@ -1001,28 +999,53 @@
 
     </section>
 
+    <div class="card preset-save-bar" id="layout-save-bar" hidden>
+      <div class="preset-save-label">
+        <strong id="layout-editing">Layout</strong>
+        <p class="field-help" id="layout-save-status" role="status"></p>
+      </div>
+      <div class="input-actions">
+        <button class="button primary small" id="layout-save" type="button" disabled>Save layout</button>
+        <button class="button secondary small" id="layout-discard" type="button" disabled>Discard changes</button>
+      </div>
+      <p id="layout-notice" class="appearance-notice" role="status" hidden></p>
+    </div>
+
     <section class="settings-grid" id="layout-panel" hidden aria-label="Layout settings">
+      <section class="card settings-card" id="layout-presets" data-page-section="Saved layouts">
+        <header class="card-header"><h2>Saved layouts</h2></header>
+        <div class="editable-rows">
+          <div class="form-fields">
+            <label>Active layout<select id="layout-active" disabled></select></label>
+          </div>
+          <div class="input-actions">
+            <button class="button secondary small" id="layout-add" type="button" disabled>New layout</button>
+            <button class="button secondary small" id="layout-rename" type="button" disabled>Rename</button>
+            <button class="button subtle small" id="layout-delete" type="button" disabled>Delete</button>
+          </div>
+        </div>
+      </section>
       <section class="card settings-card" id="appearance-layout-settings" data-page-section="Overview widgets">
         <header class="card-header"><h2 id="layout-widgets-title">Overview widgets</h2></header>
-        <fieldset class="appearance-fields editable-rows" data-appearance-controls aria-labelledby="layout-widgets-title" disabled>
+        <fieldset class="appearance-fields editable-rows" data-layout-controls aria-labelledby="layout-widgets-title" disabled>
           <p class="field-help">Choose which cards appear on Overview and move them into the order you want.</p>
           <ol id="custom-widgets" class="settings-list"></ol>
         </fieldset>
       </section>
       <section class="card settings-card" id="layout-panel-style" data-page-section="Individual panel style">
         <header class="card-header"><h2 id="layout-panel-style-title">Individual panel style</h2></header>
-        <fieldset class="appearance-fields editable-rows" data-appearance-controls aria-labelledby="layout-panel-style-title" disabled>
+        <fieldset class="appearance-fields editable-rows" data-layout-controls aria-labelledby="layout-panel-style-title" disabled>
           <div class="form-fields">
             <label>Panel<select id="custom-panel"></select></label>
             <label>Panel color<input id="custom-panel-color" type="color" value="#ffffff"></label>
             <label>Panel transparency (%)<input id="custom-panel-transparency" type="range" min="0" max="100"><output id="custom-panel-transparency-value"></output></label>
           </div>
-          <div class="input-actions"><button class="button secondary small" type="button" id="reset-panel-style">Use preset panel style</button></div>
+          <div class="input-actions"><button class="button secondary small" type="button" id="reset-panel-style">Use theme panel style</button></div>
         </fieldset>
       </section>
       <section class="card settings-card" id="layout-graphs" data-page-section="Graph style">
         <header class="card-header"><h2 id="layout-graphs-title">Graph style</h2></header>
-        <fieldset class="appearance-fields editable-rows" data-appearance-controls aria-labelledby="layout-graphs-title" disabled>
+        <fieldset class="appearance-fields editable-rows" data-layout-controls aria-labelledby="layout-graphs-title" disabled>
           <div class="form-fields">
             <label>Line width (px)<input id="custom-chart-stroke" type="range" min="1" max="8" value="3"><output id="custom-chart-stroke-value"></output></label>
             <label>Bars<select id="custom-chart-bars"><option value="rounded">Rounded</option><option value="square">Square</option></select></label>
@@ -1033,7 +1056,7 @@
       </section>
       <section class="card settings-card" id="layout-site-icons" data-page-section="Website icons">
         <header class="card-header"><h2 id="layout-site-icons-title">Website icons</h2></header>
-        <fieldset class="appearance-fields editable-rows" data-appearance-controls aria-labelledby="layout-site-icons-title" disabled>
+        <fieldset class="appearance-fields editable-rows" data-layout-controls aria-labelledby="layout-site-icons-title" disabled>
           <div class="form-fields">
             <label>Website<input id="custom-icon-site" placeholder="example.com"></label>
             <label>Emoji<input id="custom-icon-emoji" placeholder="🌿" maxlength="24"></label>
@@ -1118,7 +1141,7 @@
         <form class="settings-block" id="offline-clock-settings-form">
           <div>
             <label class="check-label"><input type="checkbox" id="offline-auto-stop" aria-describedby="offline-auto-stop-help">Clock out when I return to the browser</label>
-            <p id="offline-auto-stop-help">Returning to a website, switching to a web tab, or resuming input after inactivity can end the offline session.</p>
+            <p id="offline-auto-stop-help">Returning to a website, switching tabs, or resuming input can end the session before the alarm is due.</p>
           </div>
           <div class="input-actions">
             <button class="button primary" type="submit" id="save-offline-settings">Save offline clock settings</button>
@@ -1352,6 +1375,19 @@
   </dialog>
   <article id="timesheet-paper" hidden></article>
 
+  <dialog id="layout-name-dialog" aria-labelledby="layout-name-heading">
+    <form id="layout-name-form">
+      <header class="card-header"><h2 id="layout-name-heading">New layout</h2></header>
+      <label class="entry-notes">Name<input id="layout-name" maxlength="80" required autofocus></label>
+      <p class="field-help" id="layout-name-help">Starts with a copy of the current saved layout.</p>
+      <p class="alert" id="layout-name-notice" role="alert" hidden></p>
+      <footer class="entry-actions">
+        <button class="button secondary" id="layout-name-cancel" type="button">Cancel</button>
+        <button class="button primary" id="layout-name-save" type="submit">Create layout</button>
+      </footer>
+    </form>
+  </dialog>
+
   <dialog id="clock-in-dialog" aria-labelledby="clock-in-heading">
     <form id="clock-in-form">
       <header class="card-header"><h2 id="clock-in-heading">Clock in for offline work</h2></header>
@@ -1360,7 +1396,7 @@
         <label>Reminder (minutes) <small>Optional</small><input type="number" id="clock-in-reminder" min="0" max="1440" step="1" inputmode="numeric" placeholder="No reminder" aria-describedby="clock-in-reminder-help"></label>
       </div>
       <label class="entry-notes">Description <small>Optional</small><textarea id="clock-in-description" rows="2" maxlength="1000" placeholder="Work away from the browser."></textarea></label>
-      <p class="field-help" id="clock-in-reminder-help">Turn on your computer’s sound to hear the chime. If it’s overdue, it plays when you reopen the browser.</p>
+      <p class="field-help" id="clock-in-reminder-help">Turn on your computer’s sound. The alarm repeats until you clock out or choose Stay clocked in. If it’s overdue, it starts when you reopen the browser.</p>
       <a class="text-link" href="#offline-clock-settings" id="offline-clock-settings-link">Automatic clock-out settings</a>
       <p class="alert" id="clock-in-error" role="alert" hidden></p>
       <footer class="entry-actions">

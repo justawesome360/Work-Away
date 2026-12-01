@@ -1,4 +1,4 @@
-import { allEdits, allSessions, mergeHistory, readAppearance, readTracker, readNotes, saveEdits, saveNotes, saveTracking, sessionsForRange } from "./history.js";
+import { allEdits, allSessions, mergeHistory, readPersonalization, readTracker, readNotes, saveEdits, saveNotes, saveTracking, sessionsForRange } from "./history.js";
 import { advance, canContinue, INPUT_IDLE_SECONDS, isDay, localDay, phaseOf, readTabTitle } from "./tracking.js";
 import { changePreferences, isExcluded, readCategoryRules, readPreferences } from "./preferences.js";
 import { makeBackup, readBackup } from "./backup.js";
@@ -154,25 +154,19 @@ async function checkpoint(observation) {
     return stopOfflineClock(observation, clock);
   }
   // An open offline session has a saved start time and needs no tracking checkpoints.
-  if (!clock.reminded && offlineReminderDue(clock, at)) {
-    return persistCheckpoint(at, { state: previous, changes: [] });
-  }
   await updateServices(at);
 }
 
-async function persistCheckpoint(at, update, updatedPreferences, appearance) {
-  const clock = update.state.offlineClock;
-  const ring = offlineReminderDue(clock, at) && !clock.reminded;
-  if (ring) update.state = { ...update.state, offlineClock: { ...clock, reminded: true } };
-  await saveTracking(update, updatedPreferences, appearance);
+async function persistCheckpoint(at, update, updatedPreferences, personalization) {
+  await saveTracking(update, updatedPreferences, personalization);
   previous = update.state;
   if (updatedPreferences) preferences = updatedPreferences;
-  await updateServices(at, ring);
+  await updateServices(at);
 }
 
-async function updateServices(at, ring = false) {
-  await syncOfflineReminder(previous.offlineClock, ring)
-    .catch(error => console.warn("Offline clock reminder:", error));
+async function updateServices(at) {
+  await syncOfflineReminder(previous.offlineClock, at)
+    .catch(error => console.warn("Offline clock alarm:", error));
   await updateIndicators(at);
   await tickFocus(at);
   await updateDesktop(preferences.desktopEnabled, refresh);
@@ -284,15 +278,15 @@ function report(from, to) {
   });
 }
 
-async function storePreferences(observation, updated, appearance) {
+async function storePreferences(observation, updated, personalization) {
   if (previous?.offlineClock) {
-    await persistCheckpoint(observation.at, { state: previous, changes: [] }, updated, appearance);
+    await persistCheckpoint(observation.at, { state: previous, changes: [] }, updated, personalization);
     return currentStatus(observation);
   }
   const before = await transition(observation, previous, preferences);
   const after = await transition(observation, before.state, updated);
   await persistCheckpoint(observation.at,
-    { state: after.state, changes: [...before.changes, ...after.changes] }, updated, appearance);
+    { state: after.state, changes: [...before.changes, ...after.changes] }, updated, personalization);
   return currentStatus(observation);
 }
 
@@ -423,12 +417,12 @@ function handleMessage(message) {
     case "export-settings":
       return enqueue(async () => {
         await initialize();
-        return { settings: await makeSettingsFile(preferences, await readAppearance()) };
+        return { settings: await makeSettingsFile(preferences, await readPersonalization(message.scheme)) };
       });
     case "import-settings":
       return withObservation(undefined, async observation => {
-        const adopted = await readSettingsFile(message.settings, observation.at, preferences);
-        return storePreferences(observation, adopted.preferences, adopted.appearance);
+        const { preferences: updated, ...personalization } = await readSettingsFile(message.settings, observation.at, preferences, message.scheme);
+        return storePreferences(observation, updated, personalization);
       });
     case "status":
       return withObservation(undefined, async observation => {

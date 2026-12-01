@@ -5,6 +5,7 @@ export const OFFLINE_ALARM = "offline-clock-reminder";
 const CLOCK_IN_GRACE_MS = 3000;
 const CHIME_PAGE = "offline-chime.html";
 let alarmAt;
+let playing;
 
 function validReminderMinutes(minutes) {
   return Number.isInteger(minutes) && minutes >= 0 && minutes <= 1440;
@@ -18,7 +19,7 @@ export function restoreOfflineClock(clock, legacyMinutes) {
 
 export function resetOfflineReminder(clock, at) {
   const { reminderMinutes } = clock;
-  return { ...clock, reminderAt: reminderMinutes ? at + reminderMinutes * 60_000 : 0, reminded: false };
+  return { ...clock, reminderAt: reminderMinutes ? at + reminderMinutes * 60_000 : 0 };
 }
 
 export function startOfflineClock(action, at) {
@@ -51,34 +52,53 @@ export function offlineReminderDue(clock, at) {
 export async function returnedToBrowser({ at, front, idle, idleEvent, activity }, clock) {
   if (!activity || at - clock.start < CLOCK_IN_GRACE_MS || front.status !== "tracking"
     || (idleEvent ?? idle) !== "active") return false;
-  // Leave an overdue check-in open when the user wakes the device.
-  if (activity === "input" && offlineReminderDue(clock, at)) return false;
+  if (offlineReminderDue(clock, at)) return false;
   if (!chrome.runtime.getContexts) return true;
   return chrome.runtime.getContexts({ contextTypes: ["POPUP"] }).then(popups => !popups.length, () => false);
 }
 
-async function playChime() {
+async function syncChime(ringing) {
+  if (!ringing && playing === false) return;
   const contexts = await chrome.runtime.getContexts({
     contextTypes: ["OFFSCREEN_DOCUMENT"],
     documentUrls: [chrome.runtime.getURL(CHIME_PAGE)],
   });
+  if (!ringing) {
+    if (contexts.length) await chrome.offscreen.closeDocument();
+    playing = false;
+    return;
+  }
   if (!contexts.length) {
+    playing = undefined;
     await chrome.offscreen.createDocument({
       url: CHIME_PAGE,
       reasons: ["AUDIO_PLAYBACK"],
-      justification: "Play the offline reminder chime while the popup is closed.",
+      justification: "Play the repeating offline alarm while the popup is closed.",
     });
   }
-  const reply = await chrome.runtime.sendMessage({ target: "offline-chime" });
-  if (!reply?.ok) throw new Error(reply?.error || "Couldn’t play the offline reminder chime.");
+  if (playing !== true) {
+    playing = undefined;
+    const reply = await chrome.runtime.sendMessage({ target: "offline-chime" });
+    if (!reply?.ok) throw new Error(reply?.error || "Couldn’t play the offline alarm.");
+    playing = true;
+  }
 }
 
-export async function syncOfflineReminder(clock, ring) {
-  const next = clock && !clock.reminded ? clock.reminderAt : 0;
-  if (next !== alarmAt) {
-    if (next) await chrome.alarms.create(OFFLINE_ALARM, { when: next });
-    else await chrome.alarms.clear(OFFLINE_ALARM);
-    alarmAt = next;
+async function syncDeadline(next) {
+  if (next === alarmAt) return;
+  if (next) await chrome.alarms.create(OFFLINE_ALARM, { when: next });
+  else await chrome.alarms.clear(OFFLINE_ALARM);
+  alarmAt = next;
+}
+
+export async function syncOfflineReminder(clock, at) {
+  const ringing = offlineReminderDue(clock, at);
+  // A failed deadline update should still allow the playing alarm to stop.
+  const results = await Promise.allSettled([
+    syncDeadline(ringing ? 0 : clock?.reminderAt || 0),
+    syncChime(ringing),
+  ]);
+  for (const result of results) {
+    if (result.status === "rejected") throw result.reason;
   }
-  if (ring) await playChime();
 }

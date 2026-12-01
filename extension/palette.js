@@ -36,6 +36,22 @@ export function hexColor(value, fallback) {
   return typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value) ? value.toLowerCase() : fallback;
 }
 
+export function rgbChannels(hex) {
+  return hex.slice(1).match(/../g).map(channel => parseInt(channel, 16));
+}
+
+export function luminance(color) {
+  const [red, green, blue] = color.map(value => {
+    const channel = value / 255;
+    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+}
+
+export function contrastInk(color) {
+  return luminance(color) < .179 ? "#fff" : "#000";
+}
+
 export function readColors(saved) {
   const accent = hexColor(saved.accent, defaultColors.accent);
   const accent2 = saved.accent2 === null ? null : hexColor(saved.accent2, defaultColors.accent2);
