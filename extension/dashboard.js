@@ -156,7 +156,6 @@ function renderCurrentPage() {
 
 function renderPreferences() {
   byId("cutoff").value = String(preferences.idleMinutes);
-  byId("offline-reminder-minutes").value = preferences.offlineReminderMinutes;
   byId("offline-auto-stop").checked = preferences.offlineAutoStop;
   showTabTitles.checked = preferences.showTabTitles;
   if (chartFilter?.needsTabTitles && !preferences.showTabTitles) chartFilter = null;
@@ -438,7 +437,6 @@ function sessionRow(row, editable = false) {
     details.append(tabDetails(row, PHASE_LABELS[phase], category));
   }
   if ((row.label || row.breakType) && phase !== "work") meta.append(element("span", "", PHASE_LABELS[phase]));
-  if (row.inProgress) meta.append(element("span", "", "Clocked in"));
   if (row.label && row.site) {
     const site = element("span", "", row.site);
     site.title = row.site;
@@ -463,8 +461,6 @@ function sessionRow(row, editable = false) {
   );
   if (editable) {
     const cell = element("td", "session-edit");
-    tr.append(cell);
-    if (row.inProgress) return tr;
     const button = element("button", "icon-button subtle");
     button.type = "button";
     button.title = "Edit entry";
@@ -472,6 +468,7 @@ function sessionRow(row, editable = false) {
     button.append(symbol("edit"));
     button.addEventListener("click", () => openEntry(row, row.day));
     cell.append(button);
+    tr.append(cell);
   }
   return tr;
 }
@@ -721,16 +718,11 @@ byId("cutoff-form").addEventListener("submit", event => {
 byId("offline-clock-settings-form").addEventListener("submit", async event => {
   event.preventDefault();
   const save = byId("save-offline-settings");
-  const minutes = byId("offline-reminder-minutes").valueAsNumber;
   const autoStop = byId("offline-auto-stop").checked;
   save.disabled = true;
   try {
-    const notify = minutes > 0 && await chrome.permissions.request({ permissions: ["notifications"] }).catch(() => false);
-    const message = minutes > 0 && !notify
-      ? "Settings saved. Reminders will appear in Work & Away."
-      : "Offline clock settings saved.";
-    await applyPreferences({ offlineReminderMinutes: minutes, offlineAutoStop: autoStop },
-      message, (note, error) => feedback("offline-settings-feedback", note, error));
+    await applyPreferences({ offlineAutoStop: autoStop }, "Offline clock settings saved.",
+      (note, error) => feedback("offline-settings-feedback", note, error));
   } finally {
     save.disabled = false;
   }
@@ -830,6 +822,5 @@ if (locationParameters.get("range") === "week") {
 }
 setInterval(refreshStatus, 2000);
 setInterval(() => {
-  if (!document.hidden && page === "overview" && !dateDialog.open
-    && ["tracking", "offline-work"].includes(liveStatus?.status)) load();
+  if (!document.hidden && page === "overview" && !dateDialog.open && liveStatus?.status === "tracking") load();
 }, 30_000);

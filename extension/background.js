@@ -10,7 +10,10 @@ import { breakTypeAt, labelsFor, matchesHost } from "./organize.js";
 import { readDayNotes } from "./day-notes.js";
 import { scopedGoalProgress } from "./scoped-goals.js";
 import { FOCUS_ALARM, changeFocus, focusStatus, sendReminder, tickFocus } from "./focus-timer.js";
-import { OFFLINE_ALARM, offlineEntries, offlineReminderDue, offlineReminderId, resetOfflineReminder, returnedToBrowser, startOfflineClock, syncOfflineReminder } from "./offline-clock.js";
+import {
+  OFFLINE_ALARM, offlineEntries, offlineReminderDue, offlineReminderId, resetOfflineReminder,
+  restoreOfflineClock, returnedToBrowser, startOfflineClock, syncOfflineReminder,
+} from "./offline-clock.js";
 import { desktopState, updateDesktop } from "./desktop-connection.js";
 import { SYNC_ALARM, configureSync, exchangeHistory, recordSync, syncSetup, syncStatus } from "./sync.js";
 
@@ -36,6 +39,12 @@ async function initialize() {
   if (!saved.browserId) await chrome.storage.session.set({ browserId: id });
   const restored = await readTracker();
   previous = restored.state;
+  const legacyClock = previous?.offlineClock;
+  const clock = restoreOfflineClock(legacyClock, restored.preferences?.offlineReminderMinutes);
+  if (clock !== legacyClock) {
+    previous = { ...previous, offlineClock: clock };
+    await saveTracking({ state: previous, changes: [] });
+  }
   preferences = readPreferences(restored.preferences);
   chrome.idle.setDetectionInterval(INPUT_IDLE_SECONDS);
   if (!await chrome.alarms.get(HEARTBEAT)) {
@@ -90,7 +99,7 @@ function trackingStatus(front, idle, settings, open) {
   return front.status;
 }
 
-async function transition(observation, prior, settings, offlineClock = prior?.offlineClock) {
+async function transition(observation, prior, settings, offlineClock) {
   const { at, idle, idleEvent, desktopApp } = observation;
   const front = settings.desktopEnabled && desktopApp && observation.front.status === "unfocused"
     ? { status: "tracking", site: "", app: desktopApp } : observation.front;
@@ -135,22 +144,31 @@ function withObservation({ windowId, idleEvent, activity } = {}, task) {
 }
 
 async function checkpoint(observation) {
+  const { at } = observation;
   const clock = previous?.offlineClock;
-  if (clock && preferences.offlineAutoStop && await returnedToBrowser(observation, clock)) {
+  if (!clock) return persistCheckpoint(at, await transition(observation, previous, preferences));
+  if (preferences.offlineAutoStop && await returnedToBrowser(observation, clock)) {
     return stopOfflineClock(observation, clock);
   }
-  const update = await transition(observation, previous, preferences);
-  await persistCheckpoint(observation.at, update);
+  // An open offline session has a saved start time and needs no tracking checkpoints.
+  if (!clock.reminded && offlineReminderDue(clock, at)) {
+    return persistCheckpoint(at, { state: previous, changes: [] });
+  }
+  await updateServices(at, clock);
 }
 
 async function persistCheckpoint(at, update, updatedPreferences, appearance) {
   const before = previous?.offlineClock;
   const clock = update.state.offlineClock;
   const notify = offlineReminderDue(clock, at) && !clock.reminded;
-  if (notify) update.state.offlineClock = { ...clock, reminded: true };
+  if (notify) update.state = { ...update.state, offlineClock: { ...clock, reminded: true } };
   await saveTracking(update, updatedPreferences, appearance);
   previous = update.state;
   if (updatedPreferences) preferences = updatedPreferences;
+  await updateServices(at, before, notify);
+}
+
+async function updateServices(at, before, notify = false) {
   await syncOfflineReminder(before, previous.offlineClock, notify)
     .catch(error => console.warn("Offline clock reminder:", error));
   await updateIndicators(at);
@@ -159,7 +177,7 @@ async function persistCheckpoint(at, update, updatedPreferences, appearance) {
 }
 
 async function stopOfflineClock(observation, clock) {
-  const update = await transition(observation, previous, preferences, null);
+  const update = await transition(observation, previous, preferences);
   update.edits = offlineEntries(clock, observation.at, await allEdits()).map(readEdit);
   await persistCheckpoint(observation.at, update);
 }
@@ -167,11 +185,12 @@ async function stopOfflineClock(observation, clock) {
 function changeOfflineClock(action, notificationId) {
   return withObservation(undefined, async observation => {
     const { at } = observation;
-    let clock = previous?.offlineClock;
+    const clock = previous?.offlineClock;
     if (notificationId && offlineReminderId(clock) !== notificationId) return {};
     if (action.type === "start") {
       if (clock) throw new Error("You’re already clocked in.");
-      clock = startOfflineClock(action, preferences.offlineReminderMinutes, at);
+      const started = startOfflineClock(action, at);
+      await persistCheckpoint(at, await transition(observation, previous, preferences, started));
     } else {
       if (!clock || (!notificationId && clock.id !== action.id)) {
         throw new Error("The offline clock changed. Check its current state and try again.");
@@ -184,9 +203,9 @@ function changeOfflineClock(action, notificationId) {
         || (!notificationId && action.reminderAt !== clock.reminderAt)) {
         throw new Error("This offline clock reminder is no longer due.");
       }
-      clock = resetOfflineReminder(clock, preferences.offlineReminderMinutes, at);
+      const state = { ...previous, offlineClock: resetOfflineReminder(clock, at) };
+      await persistCheckpoint(at, { state, changes: [] });
     }
-    await persistCheckpoint(at, await transition(observation, previous, preferences, clock));
     return currentStatus(observation);
   });
 }
@@ -201,7 +220,7 @@ async function updateIndicators(at) {
 
   const window = trackingWindow(at, preferences.schedule, preferences.overrideUntil);
   const boundary = window.open ? window.until : window.nextStart;
-  const next = preferences.paused || !Number.isFinite(boundary) ? null : boundary;
+  const next = preferences.paused || previous.offlineClock || !Number.isFinite(boundary) ? null : boundary;
   if (next === boundaryAt) return;
   if (next) await chrome.alarms.create(SCHEDULE_BOUNDARY, { when: next });
   else if (preferences.schedule || boundaryAt !== undefined) await chrome.alarms.clear?.(SCHEDULE_BOUNDARY);
@@ -232,17 +251,12 @@ function currentStatus(observation) {
   };
 }
 
-function timelineSessions(raw, edits, from, to, at) {
-  const running = offlineEntries(previous.offlineClock, at, edits, true);
-  return visibleSessions(raw, [...edits, ...running], from, to);
-}
-
 async function goalProgress(at, edits, from, to, sessions) {
   if (!preferences.dailyGoal && !preferences.weeklyGoal && !preferences.scopedGoals.length) return null;
   const today = localDay(at);
   const monday = preferences.weeklyGoal || preferences.scopedGoals.some(goal => goal.period === "week") ? weekStart(today) : today;
   const rows = from <= monday && to >= today ? sessions
-    : timelineSessions(await sessionsForRange(monday, today), edits ?? await allEdits(), monday, today, at);
+    : visibleSessions(await sessionsForRange(monday, today), edits ?? await allEdits(), monday, today);
   let daily = 0;
   let weekly = 0;
   for (const row of rows) {
@@ -258,7 +272,7 @@ function report(from, to) {
   return withObservation(undefined, async observation => {
     await checkpoint(observation);
     const [raw, edits, notes] = await Promise.all([sessionsForRange(from, to), allEdits(), readNotes()]);
-    const sessions = timelineSessions(raw, edits, from, to, observation.at);
+    const sessions = visibleSessions(raw, edits, from, to);
     return {
       ...currentStatus(observation),
       sessions,
@@ -269,12 +283,12 @@ function report(from, to) {
 }
 
 async function storePreferences(observation, updated, appearance) {
-  const before = await transition(observation, previous, preferences);
-  let clock = before.state.offlineClock;
-  if (clock && updated.offlineReminderMinutes !== preferences.offlineReminderMinutes) {
-    clock = resetOfflineReminder(clock, updated.offlineReminderMinutes, observation.at);
+  if (previous?.offlineClock) {
+    await persistCheckpoint(observation.at, { state: previous, changes: [] }, updated, appearance);
+    return currentStatus(observation);
   }
-  const after = await transition(observation, before.state, updated, clock);
+  const before = await transition(observation, previous, preferences);
+  const after = await transition(observation, before.state, updated);
   await persistCheckpoint(observation.at,
     { state: after.state, changes: [...before.changes, ...after.changes] }, updated, appearance);
   return currentStatus(observation);

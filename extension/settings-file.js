@@ -88,7 +88,6 @@ export async function readSettingsFile(file, at, current) {
     paused: current.paused,
     desktopEnabled: current.desktopEnabled,
     showTabTitles: typeof showTabTitles === "boolean" ? showTabTitles : current.showTabTitles,
-    offlineReminderMinutes: file.preferences.offlineReminderMinutes ?? current.offlineReminderMinutes,
     offlineAutoStop: file.preferences.offlineAutoStop ?? current.offlineAutoStop,
     overrideUntil: 0,
     backupReminder: reminder && { ...reminder, since: localDay(at) },

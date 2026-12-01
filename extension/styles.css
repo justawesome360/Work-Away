@@ -822,16 +822,14 @@ dialog::backdrop { background: #0d0c26a2; }
 .offline-clock-status { flex: 1; min-width: 0; }
 .offline-clock-header h2 { font-size: calc(15px * var(--text-scale, 1)); }
 .offline-clock-status p { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.offline-clock-elapsed { font-variant-numeric: tabular-nums; }
+.offline-clock-stamp { color: var(--muted); font-size: calc(11px * var(--text-scale, 1)); }
 .offline-clock-reminder { flex-wrap: wrap; justify-content: space-between; border-top: 1px solid var(--border); margin-top: 8px; padding-top: 8px; }
 .popup .offline-clock-card { padding: calc(6px * var(--layout-density, 1)) 11px; }
 .popup .offline-clock-header h2 { font-size: calc(13px * var(--text-scale, 1)); }
 #clock-in-form { display: grid; gap: 10px; }
 #clock-in-form .card-header { margin-bottom: 0; }
 #clock-in-form small { color: var(--muted); font-weight: 400; }
-#clock-in-form input { grid-column: 1 / -1; width: 100%; min-width: 0; }
 #clock-in-form > .text-link { justify-self: start; }
-#offline-clock-settings-form .form-fields { max-width: 250px; }
 .status-dot[data-status="pause"] { background: var(--pause); }
 .popup-summary, .popup-sites { padding: calc(8px * var(--layout-density, 1)) 11px; }
 .popup-section-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }

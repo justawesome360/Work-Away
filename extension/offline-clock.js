@@ -6,27 +6,41 @@ export const OFFLINE_ALARM = "offline-clock-reminder";
 const CLOCK_IN_GRACE_MS = 3000;
 let alarmAt;
 
-export function resetOfflineReminder(clock, minutes, at) {
-  return { ...clock, reminderAt: minutes ? at + minutes * 60_000 : 0, reminded: false };
+function validReminderMinutes(minutes) {
+  return Number.isInteger(minutes) && minutes >= 0 && minutes <= 1440;
 }
 
-export function startOfflineClock(action, minutes, at) {
+export function restoreOfflineClock(clock, legacyMinutes) {
+  if (!clock || validReminderMinutes(clock.reminderMinutes)) return clock;
+  const reminderMinutes = clock.reminderAt && validReminderMinutes(legacyMinutes) ? legacyMinutes : 0;
+  return { ...clock, reminderMinutes, reminderAt: reminderMinutes ? clock.reminderAt : 0 };
+}
+
+export function resetOfflineReminder(clock, at) {
+  const { reminderMinutes } = clock;
+  return { ...clock, reminderAt: reminderMinutes ? at + reminderMinutes * 60_000 : 0, reminded: false };
+}
+
+export function startOfflineClock(action, at) {
+  const reminderMinutes = action.reminderMinutes ?? 0;
+  if (!validReminderMinutes(reminderMinutes)) throw new Error("Enter a reminder from 0 to 1,440 minutes.");
   return resetOfflineReminder({
     id: crypto.randomUUID(),
     start: at,
     label: shortText(action.title, 100) || "Offline work",
     note: shortText(action.description, 1000) || "Work away from the browser.",
-  }, minutes, at);
+    reminderMinutes,
+  }, at);
 }
 
-export function offlineEntries(clock, end, edits, inProgress = false) {
-  if (!clock || end <= clock.start) return [];
+export function offlineEntries(clock, end, edits) {
+  if (end <= clock.start) return [];
   const { id, start, label, note } = clock;
   const entry = { id, start, end, label, note, kind: "work", site: "", updatedAt: end };
   // Keep existing manual entries and count only the time the clock adds.
   const covered = edits.filter(row => !row.deleted && overlaps(entry, row)).sort((a, b) => a.start - b.start);
   return removeRanges(entry, covered).map((part, index) => ({
-    ...part, id: index ? `${id}-${index}` : id, ...(inProgress ? { inProgress } : {}),
+    ...part, id: index ? `${id}-${index}` : id,
   }));
 }
 
