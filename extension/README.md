@@ -26,7 +26,7 @@ Use the arrows beside the date to browse one day at a time. Select the date labe
 
 Use **Show dashboard** at the top of the toolbar popup. The popup also shows activity and top sites for today or the past seven days and provides shortcuts to the timeline and settings.
 
-Open **Totals** to choose a Monday–Sunday week or a calendar month. Active time is included by default. Turn on **Include short breaks** or **Include long idle** to count those periods too. **Copy hours** copies the total as a decimal number for a spreadsheet cell. For example, 7 hours and 30 minutes copies as `7.50`.
+Open **Totals** to choose a Monday–Sunday week or a calendar month. The period total is above a tile for each date. Active time and short idle count by default. Use **Include short idle** and **Include long idle** to adjust both the period and daily totals. **Copy hours** copies the period total for a spreadsheet cell. **Copy daily hours** copies one row per day with the date and decimal hours in separate columns. For example, 7 hours and 30 minutes copies as `7.50`.
 
 ## Clock in for offline work
 

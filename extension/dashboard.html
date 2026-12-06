@@ -415,7 +415,7 @@
         <div role="group" aria-label="Time included in total" class="totals-breakdown">
           <div class="settings-row"><span>Active time</span><strong id="totals-work">—</strong></div>
           <div class="settings-row">
-            <label class="check-label"><input type="checkbox" id="totals-include-short">Include short breaks</label>
+            <label class="check-label"><input type="checkbox" id="totals-include-short" checked>Include short idle</label>
             <strong id="totals-pause">—</strong>
           </div>
           <div class="settings-row">
@@ -424,6 +424,15 @@
           </div>
         </div>
         <p class="field-help" id="totals-status" role="status" hidden></p>
+      </section>
+      <section class="card settings-card" id="totals-daily" data-page-section="Daily hours" aria-labelledby="totals-daily-heading">
+        <header class="card-header totals-summary-header">
+          <h2 id="totals-daily-heading">Daily hours</h2>
+          <button class="button secondary" type="button" id="totals-copy-days" disabled>Copy daily hours</button>
+        </header>
+        <p id="totals-daily-feedback" class="save-feedback" role="status"></p>
+        <textarea class="totals-daily-text" id="totals-daily-text" aria-label="Dates and decimal hours" rows="5" readonly hidden></textarea>
+        <ul class="totals-day-grid" id="totals-days"></ul>
       </section>
     </section>
 

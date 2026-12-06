@@ -34,8 +34,43 @@
 .totals-summary-header { flex-wrap: wrap; }
 .totals-copy label { display: block; margin-bottom: 4px; font-weight: 620; }
 .totals-copy input { width: 9ch; font-variant-numeric: tabular-nums; }
-.totals-copy .save-feedback:empty { display: none; }
+.totals-copy .save-feedback:empty, #totals-daily-feedback:empty { display: none; }
 .totals-breakdown strong { font-variant-numeric: tabular-nums; }
+.totals-daily-text {
+  display: block;
+  width: 100%;
+  margin: 6px 0 12px;
+  padding: 8px 9px;
+  background: var(--control-tint, var(--surface));
+  border: 1px solid var(--border);
+  border-radius: calc(8px * var(--corner-scale, 1));
+  color: var(--ink);
+  font: inherit;
+  resize: vertical;
+}
+.totals-day-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(112px * var(--text-scale, 1))), 1fr));
+  gap: calc(8px * var(--layout-density, 1));
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.totals-day {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  min-width: 0;
+  padding: calc(9px * var(--layout-density, 1));
+  border: 1px solid var(--border);
+  border-radius: calc(8px * var(--corner-scale, 1));
+  background: var(--control-tint, var(--soft));
+  overflow-wrap: anywhere;
+}
+.totals-day[aria-current="date"] { border-color: var(--accent); background: var(--selected); }
+.totals-day :is(time, .totals-day-hours) { color: var(--muted); font-size: calc(12px * var(--text-scale, 1)); }
+.totals-day-duration { font-size: calc(16px * var(--text-scale, 1)); }
+.totals-day :is(strong, .totals-day-hours), .totals-daily-text { font-variant-numeric: tabular-nums; }
 .schedule-slot {
   display: grid;
   grid-template-columns: minmax(100px, 1fr) repeat(2, minmax(92px, 1fr)) auto;
