@@ -26,6 +26,8 @@ Use the arrows beside the date to browse one day at a time. Select the date labe
 
 Use **Show dashboard** at the top of the toolbar popup. The popup also shows activity and top sites for today or the past seven days and provides shortcuts to the timeline and settings.
 
+Open **Totals** to choose a Monday–Sunday week or a calendar month. Active time is included by default. Turn on **Include short breaks** or **Include long idle** to count those periods too. **Copy hours** copies the total as a decimal number for a spreadsheet cell. For example, 7 hours and 30 minutes copies as `7.50`.
+
 ## Clock in for offline work
 
 Select **Clock in** in the toolbar popup or under **Overview → Offline clock**. Add a title and description, or leave them blank to use the defaults. Work & Away saves your start time. When you **Clock out**, it uses the two timestamps to save an editable Active work entry in Timeline. You can shut down the computer between those actions. Automatic tracking resumes under your usual tracking settings.

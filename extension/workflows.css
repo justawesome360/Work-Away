@@ -23,6 +23,19 @@
 }
 #focus-form, .editable-rows { display: grid; gap: 9px; }
 .focus-options { margin-block: 4px; }
+.totals-period-picker {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+}
+.totals-period-picker input { min-width: 0; width: 100%; }
+.totals-summary-header { flex-wrap: wrap; }
+.totals-copy label { display: block; margin-bottom: 4px; font-weight: 620; }
+.totals-copy input { width: 9ch; font-variant-numeric: tabular-nums; }
+.totals-copy .save-feedback:empty { display: none; }
+.totals-breakdown strong { font-variant-numeric: tabular-nums; }
 .schedule-slot {
   display: grid;
   grid-template-columns: minmax(100px, 1fr) repeat(2, minmax(92px, 1fr)) auto;

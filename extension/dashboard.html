@@ -34,6 +34,7 @@
         <a href="#timeline" data-page="timeline"><span class="icon" aria-hidden="true">history</span>Timeline</a>
         <a href="#graphs" data-page="graphs"><span class="icon" aria-hidden="true">monitoring</span>Graphs</a>
         <a href="#calendar" data-page="calendar"><span class="icon" aria-hidden="true">calendar_today</span>Calendar</a>
+        <a href="#totals" data-page="totals"><span class="icon" aria-hidden="true">schedule</span>Totals</a>
         <a href="#appearance" data-page="appearance">
           <svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">
             <path d="M21 11.5A8.9 8.9 0 0 0 12 3a9 9 0 0 0 0 18h1.3a1.6 1.6 0 0 0 1.5-2.1l-.3-.8a1.6 1.6 0 0 1 1.5-2.1h1.8c2 0 3.2-1.8 3.2-4.5Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
@@ -378,6 +379,52 @@
           <div id="graph-categories"></div>
         </section>
       </div>
+    </section>
+
+    <section class="settings-grid" id="totals-panel" hidden aria-label="Time totals">
+      <section class="card settings-card" id="totals-period" data-page-section="Period" aria-labelledby="totals-period-title">
+        <header class="card-header">
+          <div><h2 id="totals-period-title">Period</h2><p id="totals-range" aria-live="polite"></p></div>
+          <div class="segmented" role="group" aria-label="Period length">
+            <button type="button" data-totals-period="week" aria-pressed="true">Week</button>
+            <button type="button" data-totals-period="month" aria-pressed="false">Month</button>
+          </div>
+        </header>
+        <div class="input-actions">
+          <div class="totals-period-picker">
+            <button class="icon-button secondary" type="button" id="totals-previous" aria-label="Previous week"><span class="icon" aria-hidden="true">chevron_left</span></button>
+            <input type="date" id="totals-week" min="0001-01-01" aria-label="Week of" aria-describedby="totals-range">
+            <input type="month" id="totals-month" min="0001-01" aria-label="Month" aria-describedby="totals-range" hidden>
+            <button class="icon-button secondary" type="button" id="totals-next" aria-label="Next week"><span class="icon" aria-hidden="true">chevron_right</span></button>
+          </div>
+          <button class="button subtle small" type="button" id="totals-current">This week</button>
+        </div>
+      </section>
+      <section class="card settings-card" id="totals-summary" data-page-section="Total hours" aria-labelledby="totals-heading">
+        <header class="card-header totals-summary-header">
+          <div><h2 id="totals-heading">Total hours</h2><strong class="metric-number" id="totals-duration" aria-live="polite">—</strong></div>
+          <div class="totals-copy">
+            <label for="totals-decimal">Decimal hours</label>
+            <div class="input-actions">
+              <input type="text" id="totals-decimal" readonly>
+              <button class="button primary" type="button" id="totals-copy" disabled>Copy hours</button>
+            </div>
+            <p id="totals-copy-feedback" class="save-feedback" role="status"></p>
+          </div>
+        </header>
+        <div role="group" aria-label="Time included in total" class="totals-breakdown">
+          <div class="settings-row"><span>Active time</span><strong id="totals-work">—</strong></div>
+          <div class="settings-row">
+            <label class="check-label"><input type="checkbox" id="totals-include-short">Include short breaks</label>
+            <strong id="totals-pause">—</strong>
+          </div>
+          <div class="settings-row">
+            <label class="check-label"><input type="checkbox" id="totals-include-long">Include long idle</label>
+            <strong id="totals-idle">—</strong>
+          </div>
+        </div>
+        <p class="field-help" id="totals-status" role="status" hidden></p>
+      </section>
     </section>
 
     <div class="card preset-save-bar" id="preset-save-bar" hidden>

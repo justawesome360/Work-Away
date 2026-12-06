@@ -10,6 +10,7 @@ import { tabDetails } from "./timeline-tab-details.js";
 import { bindGraphs } from "./report-graphs.js";
 import { bindWorkflowSettings, feedback } from "./workflow-settings.js";
 import { bindCalendar } from "./calendar-view.js";
+import { bindTotals } from "./totals.js";
 import { bindWorkflows, bindExtraReports } from "./workflow-reports.js";
 import { bindFocusTimer } from "./focus-ui.js";
 import { bindOfflineClock } from "./offline-clock-ui.js";
@@ -17,8 +18,9 @@ import { bindLayoutSettings } from "./layout-settings.js";
 import { bindChartGrouping, createChartGroups } from "./chart-grouping.js";
 
 const PAGE_SIZE = 30;
-const headings = { overview: "Overview", timeline: "Timeline", graphs: "Graphs", calendar: "Calendar", appearance: "Appearance", layout: "Layout", settings: "Settings" };
-const preferencesDescriptions = {
+const headings = { overview: "Overview", timeline: "Timeline", graphs: "Graphs", calendar: "Calendar", totals: "Totals", appearance: "Appearance", layout: "Layout", settings: "Settings" };
+const pageDescriptions = {
+  totals: "Weekly and monthly hours for your spreadsheet",
   appearance: "Themes, colors, and glass finishes",
   layout: "Arrange widgets, style graphs, and manage saved layouts",
   settings: "Tracking, reporting, and history",
@@ -99,6 +101,7 @@ const calendar = bindCalendar({
   },
 });
 const layoutSettings = bindLayoutSettings();
+const totals = bindTotals();
 
 function showPage() {
   const previousPage = page;
@@ -122,13 +125,14 @@ function showPage() {
     if (page === name) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   }
-  const isPreferences = Object.hasOwn(preferencesDescriptions, page);
+  const hasDescription = Object.hasOwn(pageDescriptions, page);
   byId("main").dataset.page = page;
-  byId("page-header").classList.toggle("card", isPreferences);
-  const showRange = !isPreferences && page !== "calendar";
+  byId("page-header").classList.toggle("card", hasDescription);
+  const showRange = !hasDescription && page !== "calendar";
   for (const control of [exportButton, byId("range-bar"), byId("open-day-note"), byId("open-timesheet")]) control.hidden = !showRange;
-  byId("period-label").textContent = preferencesDescriptions[page] ?? (page === "calendar" ? "" : rangeLabel(from, to));
+  byId("period-label").textContent = pageDescriptions[page] ?? (page === "calendar" ? "" : rangeLabel(from, to));
   calendar.show(page === "calendar");
+  totals.show(page === "totals");
   showPresetEditor(page);
   layoutSettings.show(page);
   renderRangeControls();
@@ -252,6 +256,7 @@ async function refreshStatus() {
       renderLiveStatus(data);
       if (clockChanged && page === "calendar") await calendar.load();
       else if (clockChanged || (breakEnded && page === "overview")) await load();
+      if (page === "totals" && (clockChanged || breakEnded)) await totals.load(true);
     }
   } catch {
     // Full report reloads surface connection errors in the dashboard.
@@ -809,6 +814,7 @@ settingsFile.addEventListener("change", () => {
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) return;
   if (page === "calendar") calendar.load();
+  if (page === "totals") totals.load();
   if (Object.hasOwn(presets, preset) && to !== localDay()) choosePreset(preset);
   else {
     renderRangeControls();
@@ -831,5 +837,7 @@ if (locationParameters.get("range") === "week") {
 }
 setInterval(refreshStatus, 2000);
 setInterval(() => {
-  if (!document.hidden && page === "overview" && !dateDialog.open && liveStatus?.status === "tracking") load();
+  if (document.hidden || liveStatus?.status !== "tracking") return;
+  if (page === "overview" && !dateDialog.open) load();
+  if (page === "totals") totals.load(true);
 }, 30_000);
