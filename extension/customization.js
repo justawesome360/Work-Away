@@ -7,14 +7,11 @@ export const widgets = {
   "short-idle": "Short Idle",
   "long-idle": "Long Idle",
   total: "Total",
-  "offline-clock": "Offline clock",
   activity: "Activity chart",
   websites: "Top websites",
   categories: "Work by category",
   goals: "Work goals",
   focus: "Focus timer",
-  mix: "Activity mix",
-  trend: "Active time trend",
   recent: "Recent sessions",
 };
 
@@ -66,9 +63,8 @@ function panelOrder(panels, supplied) {
   return [...new Set([...order, ...Object.keys(panels)])];
 }
 
-function hiddenPanels(panels, supplied, defaults = []) {
-  const hidden = Array.isArray(supplied) ? supplied : defaults;
-  return Object.keys(panels).filter(id => hidden.includes(id));
+function hiddenPanels(panels, supplied) {
+  return Array.isArray(supplied) ? Object.keys(panels).filter(id => supplied.includes(id)) : [];
 }
 
 function readPanelOverrides(saved) {
@@ -86,7 +82,7 @@ function readPanelOverrides(saved) {
 export function readLayout(saved = {}) {
   return {
     widgetOrder: panelOrder(widgets, saved.widgetOrder),
-    hiddenWidgets: hiddenPanels(widgets, saved.hiddenWidgets, ["mix", "trend"]),
+    hiddenWidgets: hiddenPanels(widgets, saved.hiddenWidgets),
     graphOrder: panelOrder(graphPanels, saved.graphOrder),
     hiddenGraphs: hiddenPanels(graphPanels, saved.hiddenGraphs),
     panelOverrides: readPanelOverrides(saved),

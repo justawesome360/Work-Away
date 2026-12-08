@@ -30,7 +30,6 @@
           <img class="brand-mark" src="icons/128.png" width="36" height="36" alt="">
           <span>Work &amp; Away</span>
         </a>
-        <a class="text-link rail-about" href="#about" data-page="about">About</a>
       </div>
       <nav class="navigation" aria-label="Dashboard">
         <a href="#overview" data-page="overview" aria-current="page"><span class="icon" aria-hidden="true">bar_chart</span>Overview</a>
@@ -50,6 +49,14 @@
         </a>
         <a href="#layout" data-page="layout"><span class="icon layout-icon" aria-hidden="true"></span>Layout</a>
         <a href="#backups" data-page="backups"><span class="icon" aria-hidden="true">database</span>Backups</a>
+        <a href="#about" data-page="about">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">
+            <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/>
+            <path d="M12 11v5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+            <circle cx="12" cy="8" r="1" fill="currentColor"/>
+          </svg>
+          About
+        </a>
         <a href="#settings" data-page="settings"><span class="icon" aria-hidden="true">settings</span>Settings</a>
       </nav>
       <nav class="page-contents" id="page-contents" aria-labelledby="page-contents-title" hidden>
@@ -70,6 +77,9 @@
           <span class="icon" aria-hidden="true">pause</span><span id="toggle-label">Pause tracking</span>
         </button>
         <button class="button secondary" type="button" id="open-day-note">Day note</button>
+        <button class="button secondary" type="button" id="open-offline-clock" aria-haspopup="dialog" disabled>
+          <span class="icon" aria-hidden="true">schedule</span><span id="overview-offline-clock-label">Offline clock</span>
+        </button>
       </div>
     </header>
     <p class="alert" id="report-error" role="alert" hidden></p>
@@ -86,7 +96,7 @@
       <button class="text-link" id="open-backup" type="button">Open Backups <span class="icon" aria-hidden="true">arrow_forward</span></button>
     </div>
 
-    <div class="range-bar" id="range-bar" aria-label="Date range">
+    <div class="range-bar range-panel" id="range-bar" role="group" aria-label="Date range">
       <div class="segmented">
         <div class="day-picker" role="group" aria-label="Browse days">
           <button class="day-arrow" id="previous-day" type="button" aria-label="Previous day"><span class="icon" aria-hidden="true">chevron_left</span></button>
@@ -129,21 +139,6 @@
           </div>
         </section>
 
-      <section class="card offline-clock-card" id="offline-clock" data-page-section="Offline clock" data-widget="offline-clock" aria-labelledby="offline-clock-heading">
-        <header class="offline-clock-header">
-          <div class="offline-clock-status">
-            <h2 id="offline-clock-heading">Offline clock</h2>
-            <p id="offline-clock-title" hidden></p>
-          </div>
-          <time class="offline-clock-stamp" id="offline-clock-start" hidden></time>
-          <button class="button primary small" type="button" id="offline-clock-action" disabled>Clock in</button>
-        </header>
-        <div class="offline-clock-reminder" id="offline-clock-reminder" hidden>
-          <p role="status">Alarm due. Still working offline?</p>
-          <button class="button secondary small" type="button" id="offline-clock-stay">Stay clocked in</button>
-        </div>
-        <p class="save-feedback" id="offline-clock-feedback" role="status" hidden></p>
-      </section>
         <section class="card activity-card" data-widget="activity" id="overview-activity" data-page-section="Activity" aria-labelledby="activity-title">
           <header class="card-header">
             <div><h2 id="activity-title">Activity</h2><p id="activity-scale">By hour</p></div>
@@ -200,14 +195,6 @@
             <span id="focus-feedback" class="save-feedback" role="status"></span>
           </div>
         </form>
-      </section>
-      <section class="card settings-card" id="overview-activity-mix" data-page-section="Activity mix" data-widget="mix" data-widget-hidden aria-labelledby="overview-mix-heading">
-        <header class="card-header"><h2 id="overview-mix-heading">Activity mix</h2></header>
-        <div id="overview-mix"></div>
-      </section>
-      <section class="card settings-card" id="overview-active-trend" data-page-section="Active time trend" data-widget="trend" data-widget-hidden aria-labelledby="overview-trend-heading">
-        <header class="card-header"><h2 id="overview-trend-heading">Active time trend</h2></header>
-        <div id="overview-trend"></div>
       </section>
       <section class="card recent-card" id="overview-recent" data-page-section="Recent sessions" data-widget="recent" aria-labelledby="recent-title">
         <header class="card-header">
@@ -1371,9 +1358,13 @@
         <header class="card-header"><div class="settings-title"><span class="metric-icon icon" aria-hidden="true">database</span><h2 id="backup-files-title">Backup and restore</h2></div></header>
         <div class="input-actions" role="group" aria-label="Backup tools">
           <button class="button primary" type="button" id="quick-backup"><span class="icon" aria-hidden="true">download</span>Quick backup</button>
+          <button class="button secondary" type="button" id="quick-restore" aria-describedby="quick-restore-help"><span class="icon" aria-hidden="true">upload</span>Quick restore</button>
+          <input type="file" id="quick-restore-file" accept=".json,application/json" hidden>
           <button class="button secondary" type="button" id="advanced-backup" aria-haspopup="dialog">Backup and restore</button>
         </div>
         <p class="field-help backup-intro">Quick backup downloads your settings and history in one JSON file.</p>
+        <p class="field-help backup-intro" id="quick-restore-help">Quick restore applies whatever is in the file you choose. Settings replace your saved preferences, themes, and layouts. History merges with your records.</p>
+        <p class="save-feedback" id="quick-restore-status" role="status"></p>
         <div class="settings-row">
           <div><h3>History</h3><p>Save a copy of your sessions and notes, or merge an existing history backup.</p></div>
           <div class="input-actions">
@@ -1395,21 +1386,42 @@
       </section>
       <section class="card settings-card" id="activity-exports" data-page-section="Activity exports" aria-labelledby="activity-exports-title">
         <header class="card-header"><h2 id="activity-exports-title">Activity exports</h2></header>
-        <p class="field-help">CSV files and timesheets use the date range above.</p>
-        <div class="input-actions report-export-controls">
-          <label class="input-actions" for="csv-detail">CSV format
-            <select id="csv-detail" aria-describedby="csv-detail-help">
-              <option value="simple">Simple</option>
-              <option value="detailed">Detailed</option>
-              <option value="full">Full detail</option>
-            </select>
-          </label>
-          <label class="check-label"><input type="checkbox" id="export-timeline-filters">Use Timeline filters</label>
-        </div>
-        <p class="field-help" id="csv-detail-help">Daily active, short idle, and long idle totals in decimal hours.</p>
-        <div class="input-actions report-export-controls">
-          <button class="button primary" type="button" id="export" disabled><span class="icon" aria-hidden="true">download</span>Export CSV</button>
-          <button class="button secondary" type="button" id="open-timesheet" disabled>Print timesheet</button>
+        <div class="report-export-layout">
+          <div>
+            <p class="field-help">CSV files and timesheets use the date range above.</p>
+            <div class="input-actions report-export-controls">
+              <label class="input-actions" for="csv-detail">CSV format
+                <select id="csv-detail" aria-describedby="csv-format-guide">
+                  <option value="simple">Simple</option>
+                  <option value="detailed">Detailed</option>
+                  <option value="full">Full detail</option>
+                </select>
+              </label>
+              <label class="check-label"><input type="checkbox" id="export-timeline-filters" aria-describedby="export-filter-help">Use Timeline filters</label>
+            </div>
+            <div class="input-actions report-export-controls">
+              <button class="button primary" type="button" id="export" disabled><span class="icon" aria-hidden="true">download</span>Export CSV</button>
+              <button class="button secondary" type="button" id="open-timesheet" aria-describedby="timesheet-help" disabled>Print timesheet</button>
+            </div>
+          </div>
+          <div class="report-export-guide">
+            <div>
+              <h3>CSV formats</h3>
+              <dl class="field-help" id="csv-format-guide">
+                <div><dt>Simple</dt><dd>Daily Active, Short Idle, Long Idle, and Total in decimal hours. Total adds Active and Short Idle.</dd></div>
+                <div><dt>Detailed</dt><dd>Daily totals by website and tab title, plus Active and Idle blocks at minute precision.</dd></div>
+                <div><dt>Full detail</dt><dd>Everything in Detailed, plus each recorded session with exact start and end times, labels, and notes.</dd></div>
+              </dl>
+            </div>
+            <div>
+              <h3>Print timesheet</h3>
+              <p class="field-help" id="timesheet-help">Print daily totals or save a PDF. You can include individual sessions and notes.</p>
+            </div>
+            <div>
+              <h3>Timeline filters</h3>
+              <p class="field-help" id="export-filter-help">Check this to limit both reports to sessions that match the current Timeline filters, such as website, activity type, or category. Leave it unchecked to include all activity in the selected date range.</p>
+            </div>
+          </div>
         </div>
       </section>
       <section class="card settings-card" id="backup-reminders" data-page-section="Backup reminders" aria-labelledby="backup-reminder-title">
@@ -1563,6 +1575,23 @@
         <button class="button primary" id="layout-name-save" type="submit">Create layout</button>
       </footer>
     </form>
+  </dialog>
+
+  <dialog id="offline-clock-dialog" aria-labelledby="offline-clock-heading">
+    <header class="card-header">
+      <div class="offline-clock-status">
+        <h2 id="offline-clock-heading">Offline clock</h2>
+        <p id="offline-clock-title" hidden></p>
+        <time class="offline-clock-stamp" id="offline-clock-start" hidden></time>
+      </div>
+      <button class="button subtle small" type="button" id="offline-clock-close">Close</button>
+    </header>
+    <p class="field-help" id="offline-clock-reminder" role="status" hidden>Alarm due. Still working offline?</p>
+    <div class="entry-actions input-actions">
+      <button class="button primary" type="button" id="offline-clock-action" disabled>Clock out</button>
+      <button class="button secondary" type="button" id="offline-clock-stay" hidden>Stay clocked in</button>
+    </div>
+    <p class="save-feedback" id="offline-clock-feedback" role="status" hidden></p>
   </dialog>
 
   <dialog id="clock-in-dialog" aria-labelledby="clock-in-heading">

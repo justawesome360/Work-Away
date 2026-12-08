@@ -3,6 +3,10 @@ import { byId, dateLabel, send, timeLabel } from "./view.js";
 
 export function bindOfflineClock(refresh, openSettings) {
   const actionButton = byId("offline-clock-action");
+  const launcher = byId("open-offline-clock");
+  const launcherLabel = byId("overview-offline-clock-label");
+  const statusDialog = byId("offline-clock-dialog");
+  const closeStatus = byId("offline-clock-close");
   const title = byId("offline-clock-title");
   const start = byId("offline-clock-start");
   const reminder = byId("offline-clock-reminder");
@@ -30,8 +34,16 @@ export function bindOfflineClock(refresh, openSettings) {
       start.dateTime = new Date(clock.start).toISOString();
       start.textContent = `Clocked in${dayPrefix} at ${timeLabel(clock.start)}`;
     }
-    reminder.hidden = !clock?.reminderAt || observedAt < clock.reminderAt;
+    reminder.hidden = stay.hidden = !clock?.reminderAt || observedAt < clock.reminderAt;
     stay.disabled = cancel.disabled = submit.disabled = busy;
+    if (launcher) {
+      launcher.disabled = actionButton.disabled;
+      launcherLabel.textContent = clockedIn
+        ? `Offline clock · ${reminder.hidden ? "Clocked in" : "Alarm due"}`
+        : "Offline clock";
+      closeStatus.disabled = busy;
+      if (!clockedIn && statusDialog.open) statusDialog.close();
+    }
   }
 
   function receive(data) {
@@ -50,6 +62,7 @@ export function bindOfflineClock(refresh, openSettings) {
     try {
       receive(await send("offline-clock", { action }));
       if (action.type === "start") dialog.close();
+      if (action.type === "stay" && statusDialog?.open) statusDialog.close();
       await refresh();
     } catch (failure) {
       const output = dialog.open ? formError : feedback;
@@ -61,11 +74,21 @@ export function bindOfflineClock(refresh, openSettings) {
     }
   }
 
-  actionButton.addEventListener("click", () => {
-    if (clock) return change({ type: "stop", id: clock.id });
+  function openClockIn() {
     form.reset();
     formError.hidden = true;
     dialog.showModal();
+  }
+
+  launcher?.addEventListener("click", () => {
+    if (clock) statusDialog.showModal();
+    else openClockIn();
+  });
+  closeStatus?.addEventListener("click", () => statusDialog.close());
+  statusDialog?.addEventListener("cancel", event => { if (busy) event.preventDefault(); });
+  actionButton.addEventListener("click", () => {
+    if (clock) change({ type: "stop", id: clock.id });
+    else openClockIn();
   });
   form.addEventListener("submit", event => {
     event.preventDefault();

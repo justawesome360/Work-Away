@@ -24,7 +24,7 @@ Entries from version 1 carry forward as Active work because they were saved as s
 
 ## Dashboard and data
 
-Use the arrows beside the date to browse one day at a time. Select the date label to return to Today, or choose 7 days, 30 days, or a custom range. Overview shows Active, Short Idle, Long Idle, and Total. Total adds Active and Short Idle. **Copy decimal hours** on the Total card copies that sum for one spreadsheet cell. Each checkbox in the activity chart controls one series. Click an activity bar or a website to filter the timeline.
+Use the arrows in the Overview header to browse one day at a time. Select the date label to return to Today, or choose 7 days, 30 days, or a custom range. Overview shows Active, Short Idle, Long Idle, and Total. Total adds Active and Short Idle. **Copy decimal hours** on the Total card copies that sum for one spreadsheet cell. Each checkbox in the activity chart controls one series. Click an activity bar or a website to filter the timeline.
 
 Use **Show dashboard** at the top of the toolbar popup. The popup also shows activity and top sites for today or the past seven days and provides shortcuts to the timeline and settings.
 
@@ -34,7 +34,7 @@ Active time and short idle count by default. Use **Include short idle** and **In
 
 ## Clock in for offline work
 
-Select **Clock in** in the toolbar popup or under **Overview → Offline clock**. Add a title and description, or leave them blank to use the defaults. Work & Away saves your start time. When you **Clock out**, it uses the two timestamps to save an editable Active work entry in Timeline. You can shut down the computer between those actions. Automatic tracking resumes under your usual tracking settings.
+Select **Offline clock** in the Overview header or **Clock in** in the toolbar popup. Add a title and description, or leave them blank to use the defaults. Work & Away saves your start time. When you **Clock out**, it uses the two timestamps to save an editable Active work entry in Timeline. You can shut down the computer between those actions. Automatic tracking resumes under your usual tracking settings.
 
 Set a reminder in minutes in the **Clock in** window. Turn on your computer’s sound to hear the repeating alarm. If the reminder comes due while the browser is closed, the alarm starts when you reopen it. Open the offline clock and choose **Clock out** to finish or **Stay clocked in** to restart that session’s reminder interval.
 
@@ -60,7 +60,7 @@ In **Settings → Reporting**, assign a category to a website and its subdomains
 
 In **Settings → Tracking**, choose days and local tracking hours. An overnight window continues into the next day, and matching start and end times run until the same time the next day. The tracker closes any open session or break when scheduled tracking ends. Select **Track for 1 hour** in the dashboard or popup to temporarily track outside those hours. During a live gap, the timer shows the elapsed time and how it counts.
 
-Open **Backups** in the sidebar. **Quick backup** downloads settings and history in one JSON file. Open **Backup and restore** to download one part or restore the parts you choose from a combined backup or separate JSON files. History merges into this browser and settings apply the saved preferences, appearance presets, and layouts. Turn on **Backup reminders** to see a badge on the toolbar icon and a reminder in the dashboard and popup. Starting a backup that includes history resets the reminder.
+Open **Backups** in the sidebar. **Quick backup** downloads settings and history in one JSON file. **Quick restore** detects and restores the settings, history, or both from the JSON file you select. History merges with your existing records, and settings replace your saved preferences, appearance presets, and layouts. For more control, open **Backup and restore** to choose which parts to download or restore from one or more files. Turn on **Backup reminders** to see a badge on the toolbar icon and a reminder in the dashboard and popup. Starting a backup that includes history resets the reminder.
 
 Under **Backups → Activity exports**, choose the date range and CSV format. Turn on **Use Timeline filters** to limit CSV exports and timesheets to the matching sessions. Choose **Print timesheet** to print or save a PDF.
 
@@ -132,7 +132,9 @@ Optional desktop tracking records app names from a Linux X11 or KDE Plasma Wayla
 
 ## Transfer settings
 
-Open **Backups → Export settings** to download preferences, appearance presets, theme switch rules, layouts, and uploaded images as JSON. On the other browser, use **Import settings** to apply the file. Older settings exports move any saved layout settings into the layout list. Importing settings starts a new backup reminder interval. **About** under the sidebar logo shows your installed version and the GitHub project.
+Open **Backups → Export settings** to download preferences, appearance presets, theme switch rules, layouts, and uploaded images as JSON. On the other browser, use **Import settings** to apply the file. Older settings exports move any saved layout settings into the layout list. Importing settings starts a new backup reminder interval.
+
+Open **About** in the sidebar for the installed version, privacy information, credits, and GitHub project.
 
 Settings also includes excluded domains. Use the toolbar popup or dashboard to pause or resume the tracker.
 

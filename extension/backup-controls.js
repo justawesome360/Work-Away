@@ -9,7 +9,10 @@ const modes = {
 };
 
 export function bindBackupControls({ withSettings, onStatus, reload, notice }) {
-  const quick = byId("quick-backup");
+  const quickBackup = byId("quick-backup");
+  const quickRestore = byId("quick-restore");
+  const quickRestoreFile = byId("quick-restore-file");
+  const quickRestoreStatus = byId("quick-restore-status");
   const open = byId("advanced-backup");
   const dialog = byId("backup-dialog");
   const close = byId("backup-dialog-close");
@@ -30,7 +33,8 @@ export function bindBackupControls({ withSettings, onStatus, reload, notice }) {
   }
 
   function controls() {
-    quick.disabled = open.disabled = close.disabled = save.disabled = backupScope.disabled = files.disabled = busy;
+    quickBackup.disabled = quickRestore.disabled = quickRestoreFile.disabled = open.disabled = busy;
+    close.disabled = save.disabled = backupScope.disabled = files.disabled = busy;
     restore.disabled = restoreScope.disabled = busy || !restoreScope.value;
   }
 
@@ -73,7 +77,39 @@ export function bindBackupControls({ withSettings, onStatus, reload, notice }) {
     }
   }
 
-  quick.addEventListener("click", () => create("both", notice));
+  async function restoreFrom(readParts, status) {
+    if (busy) return;
+    busy = true;
+    controls();
+    show(status, "Restoring backup…");
+    try {
+      const { settings, history } = await readParts();
+      const request = () => send("restore-backup", { settings, history, scheme: deviceTheme() });
+      const result = await (settings ? withSettings(request, true) : request());
+      await reload();
+      const messages = [];
+      if (settings) messages.push("Settings restored.");
+      if (history) {
+        messages.push(`History merged. ${result.added} new sessions · ${result.extended} updated sessions · ${result.entries} timeline changes`);
+        if (result.skipped) messages.push(`${result.skipped} overlapping entries skipped`);
+      }
+      show(status, messages.join(" "));
+    } catch (error) {
+      const message = error instanceof SyntaxError ? "Choose a valid JSON backup file." : error.message;
+      show(status, message || "Couldn’t restore the backup.", true);
+    } finally {
+      busy = false;
+      controls();
+    }
+  }
+
+  quickBackup.addEventListener("click", () => create("both", notice));
+  quickRestore.addEventListener("click", () => quickRestoreFile.click());
+  quickRestoreFile.addEventListener("change", () => {
+    const [file] = quickRestoreFile.files;
+    quickRestoreFile.value = "";
+    if (file) restoreFrom(async () => backupParts(JSON.parse(await file.text())), quickRestoreStatus);
+  });
   open.addEventListener("click", () => {
     backupScope.value = "both";
     show(downloadStatus, "");
@@ -114,30 +150,13 @@ export function bindBackupControls({ withSettings, onStatus, reload, notice }) {
       show(restoreStatus, error instanceof SyntaxError ? "Choose valid JSON backup files." : error.message, true);
     }
   });
-  byId("backup-restore-form").addEventListener("submit", async event => {
+  byId("backup-restore-form").addEventListener("submit", event => {
     event.preventDefault();
     const scope = restoreScope.value;
-    if (busy || !scope) return;
-    const settings = scope === "history" ? undefined : available.settings;
-    const history = scope === "settings" ? undefined : available.history;
-    busy = true;
-    controls();
-    show(restoreStatus, "Restoring backup…");
-    try {
-      const request = () => send("restore-backup", { settings, history, scheme: deviceTheme() });
-      const result = await (settings ? withSettings(request, true) : request());
-      await reload();
-      const parts = [settings ? "Settings restored." : ""];
-      if (history) {
-        parts.push(`History merged. ${result.added} new sessions · ${result.extended} updated sessions · ${result.entries} timeline changes`);
-        if (result.skipped) parts.push(`${result.skipped} overlapping entries skipped`);
-      }
-      show(restoreStatus, parts.filter(Boolean).join(" "));
-    } catch (error) {
-      show(restoreStatus, error.message || "Couldn’t restore the backup.", true);
-    } finally {
-      busy = false;
-      controls();
-    }
+    if (!scope) return;
+    restoreFrom(() => ({
+      settings: scope === "history" ? undefined : available.settings,
+      history: scope === "settings" ? undefined : available.history,
+    }), restoreStatus);
   });
 }

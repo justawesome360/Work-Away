@@ -30,11 +30,6 @@ const pageDescriptions = {
   settings: "Tracking and reporting",
   about: "",
 };
-const csvDescriptions = {
-  simple: "Daily active, short idle, and long idle totals in decimal hours.",
-  detailed: "Website and tab-title totals plus a minute-level timeline of Active and Idle blocks.",
-  full: "Detailed totals and blocks plus every recorded session with exact timestamps, labels, and notes.",
-};
 const pagePanels = Object.fromEntries(Object.keys(headings).map(name => [name, byId(`${name}-panel`)]));
 const sectionPages = new Map(Object.entries(pagePanels).flatMap(([name, panel]) =>
   Array.from(panel.querySelectorAll("[data-page-section]"), section => [section.id, name])));
@@ -149,11 +144,18 @@ function showPage() {
     else link.removeAttribute("aria-current");
   }
   const hasDescription = Object.hasOwn(pageDescriptions, page);
+  const overview = page === "overview";
+  const header = byId("page-header");
+  const rangeBar = byId("range-bar");
   byId("main").dataset.page = page;
-  byId("page-header").classList.toggle("card", hasDescription);
+  header.classList.toggle("card", overview || hasDescription);
+  if (overview && rangeBar.parentElement !== header) header.append(rangeBar);
+  else if (!overview && rangeBar.parentElement === header) byId("main").insertBefore(rangeBar, byId("range-note"));
+  rangeBar.classList.toggle("range-panel", !overview);
   const showNote = ["overview", "timeline", "graphs"].includes(page);
-  byId("range-bar").hidden = !showNote && page !== "backups";
+  rangeBar.hidden = !showNote && page !== "backups";
   byId("open-day-note").hidden = !showNote;
+  byId("open-offline-clock").hidden = !overview;
   byId("period-label").textContent = pageDescriptions[page] ?? (page === "calendar" ? "" : rangeLabel(from, to));
   calendar.show(page === "calendar");
   totals.show(page === "totals");
@@ -393,21 +395,6 @@ function renderOverview() {
   byId("recent-empty").hidden = recent.length > 0;
   renderInsights(totals.work);
   overviewChart.update(createChartGroups(sessions, preferences));
-  const mix = byId("overview-mix");
-  if (!mix.closest("[data-widget-hidden]")) {
-    mix.replaceChildren(...chartPhases.map(phase => {
-      const button = element("button", "domain-row", PHASE_LABELS[phase] + " · " + duration(totals[phase], true));
-      button.type = "button";
-      button.addEventListener("click", () => showTimeline({ phase }));
-      return button;
-    }));
-  }
-  const trend = byId("overview-trend");
-  if (!trend.closest("[data-widget-hidden]")) {
-    renderActivityChart(trend, activityBuckets(sessions, from, to), {
-      mode: "line", phases: ["work"], onSelect: bucket => showTimeline({ bucket, phases: ["work"] }),
-    });
-  }
 }
 
 function renderInsights(workTime) {
@@ -650,7 +637,6 @@ function reportRows() {
 }
 
 function renderExportControls() {
-  byId("csv-detail-help").textContent = csvDescriptions[csvDetail.value];
   exportButton.disabled = !loaded || (csvDetail.value !== "simple" && !reportRows().length);
   byId("open-timesheet").disabled = !loaded;
 }

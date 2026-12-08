@@ -7,24 +7,35 @@
 .overview-widgets > .metric { grid-column: span 3; }
 .overview-widgets > [data-widget="activity"] { grid-column: span 7; }
 .overview-widgets > [data-widget="websites"] { grid-column: span 5; }
-.overview-widgets > :is([data-widget="goals"], [data-widget="categories"], [data-widget="mix"], [data-widget="trend"]) {
+.overview-widgets > :is([data-widget="goals"], [data-widget="categories"]) {
   grid-column: span 6;
 }
 .overview-widgets > [data-widget-hidden] { display: none; }
 .graphs-grid > [data-widget-hidden] { display: none !important; }
 #backup-dialog { width: min(540px, calc(100vw - 28px)); max-height: calc(100dvh - 28px); }
 #backup-dialog .settings-block { padding-bottom: 8px; }
-#backup-dialog .save-feedback:empty { display: none; }
+#backup-dialog .save-feedback:empty, #quick-restore-status:empty { display: none; }
 #backup-dialog .input-actions label { font-weight: 620; }
 .backup-intro, .report-export-controls { margin-block: 10px; }
+.report-export-layout { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px; }
+.report-export-layout > * { flex: 1 1 19em; min-width: 0; }
 .report-export-controls label { font-weight: 620; }
+.report-export-guide {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: calc(9px * var(--corner-scale, 1));
+}
+.report-export-guide :is(h3, dt) { color: var(--ink); font-weight: 650; }
+.report-export-guide h3 { font-size: calc(13px * var(--text-scale, 1)); margin-bottom: 3px; }
+.report-export-guide dl { display: grid; gap: 5px; margin: 0; }
+.report-export-guide dd { margin: 0; }
 .overview-copy-hours { display: grid; justify-items: start; gap: 4px; margin-top: 9px; }
 .overview-copy-hours input { width: 9ch; max-width: 100%; }
 #overview-copy-feedback:empty { display: none; }
 .backup-file-label { display: grid; gap: 4px; min-width: 0; font-weight: 620; }
 .backup-file-label input { min-width: 0; width: 100%; }
-#overview-trend { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; }
-#overview-mix .domain-row { justify-content: space-between; }
 .focus-card { display: grid; gap: 8px; }
 .focus-card .card-header { margin: 0; }
 .focus-clock {
@@ -209,7 +220,7 @@
 .compare-group { justify-content: space-between; }
 @media (max-width: 860px) {
   .overview-widgets > .metric { grid-column: span 6; }
-  .overview-widgets > :is([data-widget="activity"], [data-widget="websites"], [data-widget="mix"], [data-widget="trend"]) { grid-column: span 12; }
+  .overview-widgets > :is([data-widget="activity"], [data-widget="websites"]) { grid-column: span 12; }
 }
 @media (max-width: 600px) {
   .overview-widgets > :is([data-widget="goals"], [data-widget="categories"]) { grid-column: span 12; }
