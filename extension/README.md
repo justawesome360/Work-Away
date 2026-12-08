@@ -24,11 +24,13 @@ Entries from version 1 carry forward as Active work because they were saved as s
 
 ## Dashboard and data
 
-Use the arrows beside the date to browse one day at a time. Select the date label to return to Today, or choose 7 days, 30 days, or a custom range. Overview shows Active, Short Idle, Long Idle, and Total. Total adds Active and Short Idle. Each checkbox in the activity chart controls one series. Click an activity bar or a website to filter the timeline. CSV export follows the date range and any timeline filters. CSV timestamps use UTC.
+Use the arrows beside the date to browse one day at a time. Select the date label to return to Today, or choose 7 days, 30 days, or a custom range. Overview shows Active, Short Idle, Long Idle, and Total. Total adds Active and Short Idle. **Copy decimal hours** on the Total card copies that sum for one spreadsheet cell. Each checkbox in the activity chart controls one series. Click an activity bar or a website to filter the timeline.
 
 Use **Show dashboard** at the top of the toolbar popup. The popup also shows activity and top sites for today or the past seven days and provides shortcuts to the timeline and settings.
 
-Open **Totals** to choose a week, month, year, or custom date range. Choose **Group by** to see daily, weekly, monthly, or yearly tiles within that range. Weeks start Monday. Year view opens with monthly tiles until you choose a grouping. Active time and short idle count by default. Use **Include short idle** and **Include long idle** to adjust the period total and every tile. **Copy hours** copies the period total for one spreadsheet cell. The copy button above the tiles copies every group in the selected range as two columns, period and decimal hours. For example, 7 hours and 30 minutes copies as `7.50`.
+Open **Totals** to choose a week, month, year, or custom date range. Choose **Daily**, **Weekly**, **Monthly**, or **Yearly** under **Group by**. Year view opens with monthly tiles until you choose a grouping. Under **Week starts**, choose a weekday or a day of the month. The month-based option starts new seven-day groups on that day each month. A shorter month uses its last date, and the group immediately before a new anchor can be shorter than seven days. This setting applies to both the Week range and Weekly grouping.
+
+Active time and short idle count by default. Use **Include short idle** and **Include long idle** to adjust the period total and every tile. **Copy hours** copies the period total for one spreadsheet cell. The copy button above the tiles copies every group in the selected range as two columns, period and decimal hours. For example, 7 hours and 30 minutes copies as `7.50`.
 
 ## Clock in for offline work
 
@@ -48,17 +50,23 @@ The trend, activity breakdown, session map, heatmap, and session lengths each ha
 
 ## Edit and organize your history
 
-Use **Timeline → Add entry** to record a call, offline work, or a break. Open a session’s editor to correct its timestamps or activity type, or to add a label and notes. An entry replaces automatic time it overlaps, so the same minutes only count once. **Undo correction** restores the original tracked time. Entries, labels, notes, and website categories are included in history backups. The timeline can filter by category and search notes. CSV exports include labels, categories, notes, and any recorded tab titles.
+Use **Timeline → Add entry** to record a call, offline work, or a break. Open a session’s editor to correct its timestamps or activity type, or to add a label and notes. An entry replaces automatic time it overlaps, so the same minutes only count once. **Undo correction** restores the original tracked time. Entries, labels, notes, and website categories are included in history backups. The timeline can filter by category and search notes.
 
 **Show tab titles** is on by default in the timeline. Use the checkbox to choose whether to save and display titles for active work entries. Long titles appear shortened beneath the website. Hover over a title or click it to see the full title and session details. Saved titles stay in your browser profile and are included in history backups.
 
-Sort Timeline by newest, oldest, shortest, or longest. Turn on **Combine website sessions** and choose whether to match by website or by website and tab title. Each group shows the sum of the matching sessions. Expand a group to see and edit its individual entries. CSV export includes those original entries.
+Sort Timeline by newest, oldest, shortest, longest, or website name in either direction. Turn on **Combine website sessions** and choose whether to match by website or by website and tab title. Each group shows the sum of the matching sessions. Expand a group to see and edit its individual entries.
 
 In **Settings → Reporting**, assign a category to a website and its subdomains. A specific website rule takes priority over a broader one. A category on an individual entry overrides its website rule. The dashboard shows active work by category. Reporting also includes optional daily and weekly goals for active work and an option to show the combined total in the toolbar popup. Weekly goals start on Monday.
 
 In **Settings → Tracking**, choose days and local tracking hours. An overnight window continues into the next day, and matching start and end times run until the same time the next day. The tracker closes any open session or break when scheduled tracking ends. Select **Track for 1 hour** in the dashboard or popup to temporarily track outside those hours. During a live gap, the timer shows the elapsed time and how it counts.
 
-On **Overview**, **Quick backup** downloads settings and history in one JSON file. Open **Backup and restore** to download just one part or restore the parts you choose from a combined backup or separate JSON files. History merges into this browser and settings apply the saved preferences, appearance presets, and layouts. In **Settings → History**, turn on **Backup reminders** to see a badge on the toolbar icon and a reminder in the dashboard and popup. Starting a backup that includes history resets the reminder.
+Open **Backups** in the sidebar. **Quick backup** downloads settings and history in one JSON file. Open **Backup and restore** to download one part or restore the parts you choose from a combined backup or separate JSON files. History merges into this browser and settings apply the saved preferences, appearance presets, and layouts. Turn on **Backup reminders** to see a badge on the toolbar icon and a reminder in the dashboard and popup. Starting a backup that includes history resets the reminder.
+
+Under **Backups → Activity exports**, choose the date range and CSV format. Turn on **Use Timeline filters** to limit CSV exports and timesheets to the matching sessions. Choose **Print timesheet** to print or save a PDF.
+
+- **Simple** has one row per day with Active, Short Idle, Long Idle, and Total hours. Total adds Active and Short Idle.
+- **Detailed** adds per-day website and tab-title totals and a timeline of contiguous Active or Idle blocks with minutes shown in UTC.
+- **Full detail** also includes the original sessions with exact UTC timestamps, activity type, recorded titles, and metadata. Select one `row_type` to sum the time for totals, activity blocks, or original sessions.
 
 ## Appearance
 
@@ -108,7 +116,7 @@ On upgrade, distinct layouts previously saved with themes become named layouts. 
 
 ## Calendar, focus, and reports
 
-Use **Calendar** to switch between a week of activity blocks and a year of daily active-time squares. Click a block to edit it or a day to open its Timeline. Use **Day note** to add context to a date. **Print timesheet** uses the selected range and Timeline filters, with options to include individual entries and notes. The browser print dialog can save a PDF.
+Use **Calendar** to switch between a week of activity blocks and a year of daily active-time squares. Click a block to edit it or a day to open its Timeline. Use **Day note** to add context to a date. When printing a timesheet from **Backups**, you can include individual entries and notes.
 
 Use **Review idle** in Timeline to label one or more idle periods together. Select Active work to count time you spent on calls or in other apps. Timeline entries can have a project and multiple tags. **Graphs** shows totals by project or tag and compares the selected range with the preceding range of the same length.
 
@@ -124,7 +132,7 @@ Optional desktop tracking records app names from a Linux X11 or KDE Plasma Wayla
 
 ## Transfer settings
 
-Open **Settings → About → Export settings** to download preferences, appearance presets, theme switch rules, layouts, and uploaded images as JSON. On the other browser, use **Import settings** to apply the file. Older settings exports move any saved layout settings into the layout list. The backup reminder starts a new interval on import. Use **Settings → History** to move tracked sessions separately. About also shows your installed version and the [GitHub project](https://github.com/justawesome360/Work-Away).
+Open **Backups → Export settings** to download preferences, appearance presets, theme switch rules, layouts, and uploaded images as JSON. On the other browser, use **Import settings** to apply the file. Older settings exports move any saved layout settings into the layout list. Importing settings starts a new backup reminder interval. **About** under the sidebar logo shows your installed version and the GitHub project.
 
 Settings also includes excluded domains. Use the toolbar popup or dashboard to pause or resume the tracker.
 

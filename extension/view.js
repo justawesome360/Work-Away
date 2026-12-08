@@ -1,7 +1,4 @@
-import { PHASE_LABELS } from "./analytics.js";
 import { paintSiteIcon } from "./site-icons.js";
-import { phaseOf } from "./tracking.js";
-import { sessionCategory } from "./preferences.js";
 
 export const byId = id => document.getElementById(id);
 
@@ -144,28 +141,22 @@ export function download(contents, filename, mimeType) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-function csv(value) {
-  const text = /^[\t\r\n]/.test(value) || /^[=+\-@＝＋－＠]/.test(value.trimStart()) ? "'" + value : value;
-  return '"' + text.replaceAll('"', '""') + '"';
+export const decimalHours = elapsed => (elapsed / 3_600_000).toFixed(2);
+
+export async function copyHoursField(field, message, { current, success = "Hours copied.", hide = false }) {
+  const value = field.value;
+  if (!value) return;
+  try {
+    await navigator.clipboard.writeText(value);
+    if (!current() || field.value !== value) return;
+    if (hide) field.hidden = true;
+    message.textContent = success;
+  } catch {
+    if (!current() || field.value !== value) return;
+    field.hidden = false;
+    field.focus();
+    field.select();
+    message.textContent = "Copy the selected hours using your keyboard.";
+  }
 }
 
-export function exportCsv(sessions, from, to, categories) {
-  const rows = sessions.map(row => [
-    csv(row.site),
-    csv(PHASE_LABELS[phaseOf(row)]),
-    new Date(row.start).toISOString(),
-    new Date(row.end).toISOString(),
-    ((row.end - row.start) / 1000).toFixed(3),
-    csv(row.label ?? ""),
-    csv(sessionCategory(row, categories)),
-    csv(row.note ?? ""),
-    csv(row.tabTitle ?? ""),
-    csv(row.app ?? ""),
-    csv(row.project ?? ""),
-    csv((row.tags ?? []).join(", ")),
-    csv(row.breakType ?? ""),
-  ].join(","));
-  const content = ["website,phase,start_utc,end_utc,duration_seconds,label,category,notes,tab_title,application,project,tags,break_type", ...rows].join("\r\n") + "\r\n";
-  const range = from === to ? from : `${from}_to_${to}`;
-  download(content, `work-and-away-${range}.csv`, "text/csv;charset=utf-8");
-}

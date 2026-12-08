@@ -30,7 +30,7 @@
           <img class="brand-mark" src="icons/128.png" width="36" height="36" alt="">
           <span>Work &amp; Away</span>
         </a>
-        <a class="text-link rail-about" href="#about-settings">About</a>
+        <a class="text-link rail-about" href="#about" data-page="about">About</a>
       </div>
       <nav class="navigation" aria-label="Dashboard">
         <a href="#overview" data-page="overview" aria-current="page"><span class="icon" aria-hidden="true">bar_chart</span>Overview</a>
@@ -49,6 +49,7 @@
           Appearance
         </a>
         <a href="#layout" data-page="layout"><span class="icon layout-icon" aria-hidden="true"></span>Layout</a>
+        <a href="#backups" data-page="backups"><span class="icon" aria-hidden="true">database</span>Backups</a>
         <a href="#settings" data-page="settings"><span class="icon" aria-hidden="true">settings</span>Settings</a>
       </nav>
       <nav class="page-contents" id="page-contents" aria-labelledby="page-contents-title" hidden>
@@ -69,14 +70,6 @@
           <span class="icon" aria-hidden="true">pause</span><span id="toggle-label">Pause tracking</span>
         </button>
         <button class="button secondary" type="button" id="open-day-note">Day note</button>
-        <button class="button secondary" type="button" id="open-timesheet" disabled>Print timesheet</button>
-        <button class="button primary" type="button" id="export" disabled>
-          <span class="icon" aria-hidden="true">download</span>Export CSV
-        </button>
-        <div class="input-actions" id="overview-backup-actions" role="group" aria-label="Backup tools">
-          <button class="button secondary" type="button" id="quick-backup"><span class="icon" aria-hidden="true">download</span>Quick backup</button>
-          <button class="button secondary" type="button" id="advanced-backup" aria-haspopup="dialog">Backup and restore</button>
-        </div>
       </div>
     </header>
     <p class="alert" id="report-error" role="alert" hidden></p>
@@ -90,7 +83,7 @@
     <div class="card timer-strip reminder-strip" id="backup-due" hidden>
       <span class="icon" aria-hidden="true">schedule</span>
       <strong>History backup due</strong>
-      <button class="text-link" id="open-backup" type="button">Open History <span class="icon" aria-hidden="true">arrow_forward</span></button>
+      <button class="text-link" id="open-backup" type="button">Open Backups <span class="icon" aria-hidden="true">arrow_forward</span></button>
     </div>
 
     <div class="range-bar" id="range-bar" aria-label="Date range">
@@ -129,6 +122,11 @@
           <div class="metric-heading"><span class="metric-icon icon" aria-hidden="true">add</span><h2 id="total-label">Total</h2></div>
           <strong class="metric-number" id="combined-total">—</strong>
           <p>Active + Short Idle</p>
+          <div class="overview-copy-hours">
+            <button class="button secondary small" type="button" id="copy-overview-total" disabled>Copy decimal hours</button>
+            <input type="text" id="overview-decimal" aria-label="Total in decimal hours" readonly hidden>
+            <p class="save-feedback" id="overview-copy-feedback" role="status"></p>
+          </div>
         </section>
 
       <section class="card offline-clock-card" id="offline-clock" data-page-section="Offline clock" data-widget="offline-clock" aria-labelledby="offline-clock-heading">
@@ -250,6 +248,7 @@
           <select id="sort" autocomplete="off">
             <option value="newest" selected>Newest first</option><option value="oldest">Oldest first</option>
             <option value="shortest">Shortest first</option><option value="longest">Longest first</option>
+            <option value="site-asc">Website A–Z</option><option value="site-desc">Website Z–A</option>
           </select>
           <button class="button secondary" id="review-idle" type="button" disabled>Review idle</button>
           <button class="button primary" id="add-entry" type="button" disabled>
@@ -416,13 +415,37 @@
             <label>From <input type="date" id="totals-from" min="0001-01-01"></label>
             <label>Through <input type="date" id="totals-to" min="0001-01-01"></label>
           </div>
-          <label class="input-actions">Group by <select id="totals-group">
-            <option value="day">Daily</option>
-            <option value="week">Weekly</option>
-            <option value="month">Monthly</option>
-            <option value="year">Yearly</option>
-          </select></label>
+          <div class="input-actions">
+            <span id="totals-group-label">Group by</span>
+            <div class="segmented totals-period-modes" id="totals-group" role="group" aria-labelledby="totals-group-label">
+              <button type="button" data-totals-group="day" aria-pressed="true">Daily</button>
+              <button type="button" data-totals-group="week" aria-pressed="false">Weekly</button>
+              <button type="button" data-totals-group="month" aria-pressed="false">Monthly</button>
+              <button type="button" data-totals-group="year" aria-pressed="false">Yearly</button>
+            </div>
+          </div>
         </div>
+        <fieldset class="totals-week-options" id="totals-week-options">
+          <legend>Week starts</legend>
+          <div class="input-actions">
+            <select id="totals-week-mode" aria-label="How weeks start">
+              <option value="weekday">On a weekday</option>
+              <option value="month">From a day each month</option>
+            </select>
+            <select id="totals-weekday" aria-label="Week start day">
+              <option value="1" selected>Monday</option>
+              <option value="2">Tuesday</option>
+              <option value="3">Wednesday</option>
+              <option value="4">Thursday</option>
+              <option value="5">Friday</option>
+              <option value="6">Saturday</option>
+              <option value="0">Sunday</option>
+            </select>
+            <label id="totals-month-day-field" hidden>Day of the month <input id="totals-month-day" type="number" min="1" max="31" step="1" value="1" aria-describedby="totals-month-anchor-help"></label>
+          </div>
+          <p class="field-help" id="totals-month-anchor-help" hidden>Seven-day groups restart on this day each month. Shorter months use their last day, and the group before each restart can be shorter.</p>
+          <p class="save-feedback" id="totals-week-feedback" role="status"></p>
+        </fieldset>
       </section>
       <section class="card settings-card" id="totals-summary" data-page-section="Total hours" aria-labelledby="totals-heading">
         <header class="card-header totals-summary-header">
@@ -1341,10 +1364,18 @@
         </form>
       </section>
 
-      <section class="card settings-card" id="history-settings" data-page-section="History">
-        <header class="card-header"><div class="settings-title"><span class="metric-icon icon" aria-hidden="true">database</span><h2>History</h2></div></header>
+    </section>
+
+    <section class="settings-grid" id="backups-panel" hidden aria-label="Backups and exports">
+      <section class="card settings-card" id="history-settings" data-page-section="Backup and restore" aria-labelledby="backup-files-title">
+        <header class="card-header"><div class="settings-title"><span class="metric-icon icon" aria-hidden="true">database</span><h2 id="backup-files-title">Backup and restore</h2></div></header>
+        <div class="input-actions" role="group" aria-label="Backup tools">
+          <button class="button primary" type="button" id="quick-backup"><span class="icon" aria-hidden="true">download</span>Quick backup</button>
+          <button class="button secondary" type="button" id="advanced-backup" aria-haspopup="dialog">Backup and restore</button>
+        </div>
+        <p class="field-help backup-intro">Quick backup downloads your settings and history in one JSON file.</p>
         <div class="settings-row">
-          <div><h3>Backup and restore</h3><p>Save a copy of your history or merge a previous backup into this browser.</p></div>
+          <div><h3>History</h3><p>Save a copy of your sessions and notes, or merge an existing history backup.</p></div>
           <div class="input-actions">
             <button class="button secondary" type="button" id="backup"><span class="icon" aria-hidden="true">download</span>Back up JSON</button>
             <button class="button secondary" type="button" id="restore"><span class="icon" aria-hidden="true">upload</span>Restore JSON</button>
@@ -1352,9 +1383,40 @@
           </div>
         </div>
         <p class="save-feedback" id="backup-feedback" role="status"></p>
+        <div class="settings-row">
+          <div><h3>Settings</h3><p>Transfer preferences, appearance presets, and layouts.</p></div>
+          <div class="input-actions">
+            <button class="button secondary" type="button" id="export-settings"><span class="icon" aria-hidden="true">download</span>Export settings</button>
+            <button class="button secondary" type="button" id="import-settings"><span class="icon" aria-hidden="true">upload</span>Import settings</button>
+            <input type="file" id="settings-file" accept=".json,application/json" hidden>
+          </div>
+        </div>
+        <p class="save-feedback" id="settings-file-feedback" role="status"></p>
+      </section>
+      <section class="card settings-card" id="activity-exports" data-page-section="Activity exports" aria-labelledby="activity-exports-title">
+        <header class="card-header"><h2 id="activity-exports-title">Activity exports</h2></header>
+        <p class="field-help">CSV files and timesheets use the date range above.</p>
+        <div class="input-actions report-export-controls">
+          <label class="input-actions" for="csv-detail">CSV format
+            <select id="csv-detail" aria-describedby="csv-detail-help">
+              <option value="simple">Simple</option>
+              <option value="detailed">Detailed</option>
+              <option value="full">Full detail</option>
+            </select>
+          </label>
+          <label class="check-label"><input type="checkbox" id="export-timeline-filters">Use Timeline filters</label>
+        </div>
+        <p class="field-help" id="csv-detail-help">Daily active, short idle, and long idle totals in decimal hours.</p>
+        <div class="input-actions report-export-controls">
+          <button class="button primary" type="button" id="export" disabled><span class="icon" aria-hidden="true">download</span>Export CSV</button>
+          <button class="button secondary" type="button" id="open-timesheet" disabled>Print timesheet</button>
+        </div>
+      </section>
+      <section class="card settings-card" id="backup-reminders" data-page-section="Backup reminders" aria-labelledby="backup-reminder-title">
+        <header class="card-header"><h2 id="backup-reminder-title">Backup reminders</h2></header>
         <form class="settings-block" id="reminder-form">
           <div class="settings-block-heading">
-            <div><h3>Backup reminders</h3><p>A toolbar badge and dashboard reminder appear when a JSON backup is due.</p></div>
+            <p class="field-help">A toolbar badge and dashboard reminder appear when a JSON backup is due.</p>
             <label class="check-label"><input id="reminder-enabled" type="checkbox">Remind me</label>
           </div>
           <fieldset id="reminder-fields" class="form-fields" hidden disabled>
@@ -1368,15 +1430,14 @@
           <p id="next-backup" class="field-help" hidden></p>
         </form>
       </section>
+    </section>
 
-      <section class="card settings-card" id="about-settings" data-page-section="About" aria-labelledby="about-title">
+    <section class="settings-grid" id="about-panel" hidden aria-label="About Work &amp; Away">
+      <section class="card settings-card" id="about-settings" data-page-section="Work &amp; Away" aria-labelledby="about-title">
         <header class="card-header">
-          <div class="settings-title"><span class="metric-icon icon" aria-hidden="true">schedule</span><h2 id="about-title">About</h2></div>
-        </header>
-        <div class="settings-row about-row">
-          <div><h3>Work &amp; Away</h3><p>A free, open-source browser timer for active work, short breaks, and longer idle periods.</p></div>
+          <div><h2 id="about-title">Work &amp; Away</h2><p>A free, open-source browser timer for active work, short breaks, and longer idle periods.</p></div>
           <div class="about-version"><span>Installed version</span><strong id="about-version">—</strong></div>
-        </div>
+        </header>
         <div class="settings-row about-row">
           <div>
             <h3>Privacy</h3>
@@ -1393,15 +1454,6 @@
             <a class="button secondary" href="https://github.com/justawesome360/Work-Away/issues" target="_blank" rel="noopener noreferrer">Report an issue <span class="icon" aria-hidden="true">arrow_outward</span></a>
           </div>
         </div>
-        <div class="settings-row about-row">
-          <div><h3>Transfer settings</h3><p>Export preferences, appearance presets, and switch rules to use in another browser. Importing applies the settings from the file.</p></div>
-          <div class="input-actions">
-            <button class="button secondary" type="button" id="export-settings"><span class="icon" aria-hidden="true">download</span>Export settings</button>
-            <button class="button secondary" type="button" id="import-settings"><span class="icon" aria-hidden="true">upload</span>Import settings</button>
-            <input type="file" id="settings-file" accept=".json,application/json" hidden>
-          </div>
-        </div>
-        <p class="save-feedback" id="settings-file-feedback" role="status"></p>
       </section>
     </section>
   </main>

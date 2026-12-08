@@ -1,5 +1,7 @@
 import { phaseOf } from "./tracking.js";
 
+const websites = new Intl.Collator(undefined, { sensitivity: "base", numeric: true });
+
 export function combineTimelineSessions(rows, byTitle) {
   const entries = [];
   const groups = new Map();
@@ -36,5 +38,14 @@ export function sortTimeline(entries, sort) {
   if (sort === "shortest") return entries.sort((a, b) => elapsed(a) - elapsed(b) || newest(a, b));
   if (sort === "longest") return entries.sort((a, b) => elapsed(b) - elapsed(a) || newest(a, b));
   if (sort === "oldest") return entries.sort((a, b) => a.start - b.start || a.end - b.end);
+  if (sort === "site-asc" || sort === "site-desc") {
+    const direction = sort === "site-asc" ? 1 : -1;
+    return entries.sort((a, b) => {
+      const first = phaseOf(a) === "work" && a.site;
+      const second = phaseOf(b) === "work" && b.site;
+      if (!first || !second) return Number(!first) - Number(!second) || newest(a, b);
+      return direction * websites.compare(first, second) || newest(a, b);
+    });
+  }
   return entries.sort(newest);
 }

@@ -1,6 +1,7 @@
 import { isClockTime } from "./schedule.js";
 import { matchesHost, readBreakTiers, readLabels, shortText } from "./organize.js";
 import { isDay, localDay } from "./tracking.js";
+import { readTotalsWeeks } from "./totals-weeks.js";
 
 export const MAX_PAUSE_MINUTES = 60;
 export const THEMES = ["system", "light", "dark"];
@@ -120,6 +121,7 @@ export function readPreferences(saved = {}) {
     schedule: readSchedule(saved.schedule),
     overrideUntil: Number.isSafeInteger(saved.overrideUntil) && saved.overrideUntil > 0 ? saved.overrideUntil : 0,
     backupReminder: readReminder(saved.backupReminder),
+    totalsWeeks: readTotalsWeeks(saved.totalsWeeks),
     titlePrivacy: Array.isArray(saved.titlePrivacy)
       ? [...new Set(saved.titlePrivacy.map(hostFromInput).filter(Boolean))] : [],
     breakTiers: readBreakTiers(saved.breakTiers),

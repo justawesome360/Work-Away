@@ -1,25 +1,21 @@
-import { weekStart } from "./schedule.js";
+import { FIRST_DAY, readTotalsWeeks, shiftDate, totalsWeek } from "./totals-weeks.js";
 import { daysInRange, isDay, localDay, offsetDay, phaseOf } from "./tracking.js";
-import { byId, duration, element, rangeLabel, send } from "./view.js";
+import { byId, copyHoursField, decimalHours, duration, element, rangeLabel, send } from "./view.js";
 
 const dayFormat = new Intl.DateTimeFormat(undefined, { weekday: "short", month: "short", day: "numeric" });
 const monthFormat = new Intl.DateTimeFormat(undefined, { month: "short", year: "numeric" });
 const groupLabels = { day: "Daily", week: "Weekly", month: "Monthly", year: "Yearly" };
-const firstDay = "0001-01-01";
 const pageSize = 56;
 const zeroTime = { work: 0, pause: 0, idle: 0 };
-const decimalHours = elapsed => (elapsed / 3_600_000).toFixed(2);
-
-function periodStart(day, period) {
+function periodStart(day, period, weeks) {
   if (period === "day") return day;
-  if (period === "week") return weekStart(day);
+  if (period === "week") return totalsWeek(day, weeks).from;
   if (period === "month") return `${day.slice(0, 7)}-01`;
   return `${day.slice(0, 4)}-01-01`;
 }
 
 function movePeriod(start, period, offset) {
   if (period === "day") return offsetDay(start, offset);
-  if (period === "week") return offsetDay(start, offset * 7);
   const date = new Date(`${start}T12:00:00`);
   if (period === "year") date.setFullYear(date.getFullYear() + offset);
   else date.setMonth(date.getMonth() + offset);
@@ -28,20 +24,19 @@ function movePeriod(start, period, offset) {
 
 function groupCount(from, to, unit) {
   if (unit === "day") return daysInRange(from, to);
-  if (unit === "week") return (daysInRange(from, to) - 1) / 7 + 1;
   const years = Number(to.slice(0, 4)) - Number(from.slice(0, 4));
   if (unit === "year") return years + 1;
   return years * 12 + Number(to.slice(5, 7)) - Number(from.slice(5, 7)) + 1;
 }
 
-function summarizePeriod(sessions, unit) {
+function summarizePeriod(sessions, unit, weeks) {
   const totals = { ...zeroTime };
   const groups = new Map();
   const groupKeys = new Map();
   for (const row of sessions) {
     let key = groupKeys.get(row.day);
     if (!key) {
-      key = periodStart(row.day, unit);
+      key = periodStart(row.day, unit, weeks);
       groupKeys.set(row.day, key);
     }
     const phase = phaseOf(row);
@@ -54,14 +49,19 @@ function summarizePeriod(sessions, unit) {
   return { totals, groups };
 }
 
-export function bindTotals() {
+export function bindTotals(saveWeeks) {
   const modes = document.querySelectorAll("[data-totals-period]");
   const week = byId("totals-week");
   const month = byId("totals-month");
   const year = byId("totals-year");
   const customFrom = byId("totals-from");
   const customTo = byId("totals-to");
-  const group = byId("totals-group");
+  const groupButtons = document.querySelectorAll("[data-totals-group]");
+  const weekOptions = byId("totals-week-options");
+  const weekMode = byId("totals-week-mode");
+  const weekday = byId("totals-weekday");
+  const monthDay = byId("totals-month-day");
+  const weekFeedback = byId("totals-week-feedback");
   const previous = byId("totals-previous");
   const next = byId("totals-next");
   const current = byId("totals-current");
@@ -79,7 +79,8 @@ export function bindTotals() {
   const more = byId("totals-more");
   const status = byId("totals-status");
   const today = localDay();
-  const selected = { week: today, month: today, year: today, custom: { from: weekStart(today), to: today } };
+  let weeks = readTotalsWeeks();
+  const selected = { week: today, month: today, year: today, custom: { from: totalsWeek(today, weeks).from, to: today } };
   let period = "week";
   let selectedGroup;
   let visible = false;
@@ -91,6 +92,19 @@ export function bindTotals() {
   let grouping;
   let tilePage = 0;
   let tiles = [];
+
+  const groupUnit = () => selectedGroup ?? (period === "year" ? "month" : "day");
+
+  function renderWeekOptions() {
+    weekOptions.hidden = period !== "week" && groupUnit() !== "week";
+    weekMode.value = weeks.mode;
+    weekday.value = String(weeks.weekday);
+    monthDay.value = String(weeks.monthDay);
+    const monthly = weeks.mode === "month";
+    weekday.hidden = monthly;
+    byId("totals-month-day-field").hidden = !monthly;
+    byId("totals-month-anchor-help").hidden = !monthly;
+  }
 
   function showStatus(message) {
     status.textContent = message;
@@ -114,11 +128,10 @@ export function bindTotals() {
     return key < range.from ? range.from : key;
   }
 
-  function groupLabel(key) {
+  function groupLabel(key, end) {
     const iso = groupIso(key);
     if (grouping.unit === "week") {
-      const last = offsetDay(key, 6);
-      return rangeLabel(iso, last > range.to ? range.to : last);
+      return rangeLabel(iso, end > range.to ? range.to : end);
     }
     if (grouping.unit === "year") return iso;
     const date = new Date(`${key}T12:00:00`);
@@ -127,15 +140,15 @@ export function bindTotals() {
 
   function renderTiles() {
     tiles = [];
-    const { first, count, unit } = grouping;
+    const { first, count, unit, weekly } = grouping;
     const start = tilePage * pageSize;
     const stop = Math.min(count, start + pageSize);
     const today = localDay();
-    const currentKey = periodStart(today, unit);
+    const currentKey = periodStart(today, unit, weeks);
     for (let i = start; i < stop; i += 1) {
-      const key = movePeriod(first, unit, i);
+      const key = weekly ? weekly[i].from : movePeriod(first, unit, i);
       const tile = element("li", "totals-day");
-      const date = element("time", "", groupLabel(key));
+      const date = element("time", "", groupLabel(key, weekly?.[i].to));
       date.dateTime = groupIso(key);
       if (key === currentKey && today >= range.from && today <= range.to) tile.setAttribute("aria-current", "date");
       const amount = element("strong", "totals-day-duration");
@@ -151,10 +164,10 @@ export function bindTotals() {
   }
 
   function groupRows() {
-    const { first, count, unit } = grouping;
+    const { first, count, unit, weekly } = grouping;
     const rows = [];
     for (let i = 0; i < count; i += 1) {
-      const key = movePeriod(first, unit, i);
+      const key = weekly ? weekly[i].from : movePeriod(first, unit, i);
       rows.push(`${groupIso(key)}\t${decimalHours(includedTime(report.groups.get(key)))}`);
     }
     return rows.join("\n");
@@ -187,27 +200,41 @@ export function bindTotals() {
   }
 
   function renderGrouping() {
-    const unit = selectedGroup ?? (period === "year" ? "month" : "day");
-    group.value = unit;
-    const first = periodStart(range.from, unit);
-    const last = periodStart(range.to, unit);
-    grouping = { unit, first, count: groupCount(first, last, unit) };
+    const unit = groupUnit();
+    for (const button of groupButtons) {
+      button.setAttribute("aria-pressed", String(button.dataset.totalsGroup === unit));
+    }
+    renderWeekOptions();
+    const first = periodStart(range.from, unit, weeks);
+    const last = periodStart(range.to, unit, weeks);
+    if (unit === "week") {
+      const weekly = [];
+      for (let day = range.from; day <= range.to;) {
+        const span = totalsWeek(day, weeks);
+        weekly.push(span);
+        day = shiftDate(span.to, 1);
+      }
+      grouping = { unit, first, weekly, count: weekly.length };
+    } else {
+      grouping = { unit, first, count: groupCount(first, last, unit) };
+    }
     tilePage = 0;
     const name = `${groupLabels[unit]} hours`;
     byId("totals-daily-heading").textContent = name;
     copyDays.textContent = `Copy ${name.toLowerCase()}`;
     clearCopyFeedback();
-    if (sessions) report = summarizePeriod(sessions, unit);
+    if (sessions) report = summarizePeriod(sessions, unit, weeks);
     renderTiles();
     renderHours();
   }
 
-  function renderPeriod() {
+  function renderPeriod(regroup = false) {
     const date = localDay();
     renderedOn = date;
     const custom = period === "custom";
-    const from = custom ? selected.custom.from : periodStart(selected[period], period);
-    const to = custom ? selected.custom.to : offsetDay(movePeriod(from, period, 1), -1);
+    const weekRange = period === "week" ? totalsWeek(selected.week, weeks) : undefined;
+    const from = custom ? selected.custom.from : weekRange?.from ?? periodStart(selected[period], period, weeks);
+    const to = custom ? selected.custom.to : weekRange?.to ?? offsetDay(movePeriod(from, period, 1), -1);
     const label = rangeLabel(from, to);
     const rangeText = byId("totals-range");
     if (rangeText.textContent !== label) rangeText.textContent = label;
@@ -219,7 +246,7 @@ export function bindTotals() {
     year.hidden = period !== "year";
     byId("totals-fixed-range").hidden = custom;
     byId("totals-custom-range").hidden = !custom;
-    week.value = periodStart(selected.week, "week");
+    week.value = totalsWeek(selected.week, weeks).from;
     week.max = date;
     month.value = selected.month.slice(0, 7);
     month.max = date.slice(0, 7);
@@ -231,18 +258,19 @@ export function bindTotals() {
     if (!custom) {
       previous.setAttribute("aria-label", `Previous ${period}`);
       next.setAttribute("aria-label", `Next ${period}`);
-      previous.disabled = movePeriod(from, period, -1) < firstDay;
-      next.disabled = current.disabled = from === periodStart(date, period);
+      previous.disabled = from === FIRST_DAY;
+      next.disabled = current.disabled = to >= date;
       current.textContent = `This ${period}`;
     }
     if (range?.from !== from || range?.to !== to) {
       range = { from, to };
       sessions = report = undefined;
       renderGrouping();
-    } else if ((selectedGroup ?? (period === "year" ? "month" : "day")) !== grouping.unit) {
+    } else if (regroup || groupUnit() !== grouping.unit) {
       renderGrouping();
     } else {
-      const key = periodStart(date, grouping.unit);
+      renderWeekOptions();
+      const key = periodStart(date, grouping.unit, weeks);
       for (const tile of tiles) {
         if (tile.key === key && date >= from && date <= to) tile.tile.setAttribute("aria-current", "date");
         else tile.tile.removeAttribute("aria-current");
@@ -263,7 +291,7 @@ export function bindTotals() {
       const data = await send("report", requested);
       if (!visible || range !== requested) return;
       sessions = data.sessions;
-      report = summarizePeriod(sessions, grouping.unit);
+      report = summarizePeriod(sessions, grouping.unit, weeks);
       renderHours();
       showStatus(sessions.length ? "" : "No activity recorded for this period.");
     } catch (error) {
@@ -278,13 +306,13 @@ export function bindTotals() {
   }
 
   function select(day) {
-    if (isDay(day) && day >= firstDay && day <= localDay()) selected[period] = day;
+    if (isDay(day) && day >= FIRST_DAY && day <= localDay()) selected[period] = day;
     renderPeriod();
     load();
   }
 
   function selectCustom(edge, date) {
-    if (isDay(date) && date >= firstDay && date <= localDay()) {
+    if (isDay(date) && date >= FIRST_DAY && date <= localDay()) {
       selected.custom[edge] = date;
       if (selected.custom.to < selected.custom.from) {
         selected.custom[edge === "from" ? "to" : "from"] = date;
@@ -294,21 +322,22 @@ export function bindTotals() {
     load();
   }
 
-  async function copyHours(field, message, success) {
-    const value = field.value;
-    const requested = range;
-    if (!value) return;
+  async function changeWeeks() {
+    const anchor = monthDay.valueAsNumber;
+    if (weekMode.value === "month" && (!Number.isInteger(anchor) || anchor < 1 || anchor > 31)) {
+      weekFeedback.textContent = "Enter a day from 1 to 31.";
+      renderWeekOptions();
+      return;
+    }
+    const next = readTotalsWeeks({ mode: weekMode.value, weekday: Number(weekday.value), monthDay: anchor });
+    weekOptions.disabled = true;
+    weekFeedback.textContent = "";
     try {
-      await navigator.clipboard.writeText(value);
-      if (!visible || range !== requested || field.value !== value) return;
-      if (field === dailyText) field.hidden = true;
-      message.textContent = success;
-    } catch {
-      if (!visible || range !== requested || field.value !== value) return;
-      field.hidden = false;
-      field.focus();
-      field.select();
-      message.textContent = "Copy the selected hours using your keyboard.";
+      const saved = await saveWeeks(next, message => { weekFeedback.textContent = message; });
+      if (saved) weekFeedback.textContent = "Week settings saved.";
+    } finally {
+      weekOptions.disabled = false;
+      renderWeekOptions();
     }
   }
 
@@ -325,12 +354,15 @@ export function bindTotals() {
   year.addEventListener("change", () => select(`${year.value.padStart(4, "0")}-01-01`));
   customFrom.addEventListener("change", () => selectCustom("from", customFrom.value));
   customTo.addEventListener("change", () => selectCustom("to", customTo.value));
-  group.addEventListener("change", () => {
-    selectedGroup = group.value;
-    renderGrouping();
-  });
-  previous.addEventListener("click", () => select(movePeriod(range.from, period, -1)));
-  next.addEventListener("click", () => select(movePeriod(range.from, period, 1)));
+  for (const button of groupButtons) {
+    button.addEventListener("click", () => {
+      selectedGroup = button.dataset.totalsGroup;
+      if (selectedGroup !== grouping?.unit) renderGrouping();
+    });
+  }
+  for (const field of [weekMode, weekday, monthDay]) field.addEventListener("change", changeWeeks);
+  previous.addEventListener("click", () => select(period === "week" ? shiftDate(range.from, -1) : movePeriod(range.from, period, -1)));
+  next.addEventListener("click", () => select(period === "week" ? shiftDate(range.to, 1) : movePeriod(range.from, period, 1)));
   current.addEventListener("click", () => select(localDay()));
   for (const option of [shortBreaks, longIdle]) {
     option.addEventListener("change", () => {
@@ -338,11 +370,19 @@ export function bindTotals() {
       renderHours();
     });
   }
-  copy.addEventListener("click", () => copyHours(decimal, feedback, "Hours copied."));
+  copy.addEventListener("click", () => {
+    const requested = range;
+    copyHoursField(decimal, feedback, { current: () => visible && range === requested });
+  });
   copyDays.addEventListener("click", () => {
     if (!report) return;
     dailyText.value = groupRows();
-    copyHours(dailyText, dailyFeedback, grouping.unit === "day" ? "Dates and hours copied." : "Periods and hours copied.");
+    const requested = grouping;
+    copyHoursField(dailyText, dailyFeedback, {
+      current: () => visible && grouping === requested,
+      success: grouping.unit === "day" ? "Dates and hours copied." : "Periods and hours copied.",
+      hide: true,
+    });
   });
   for (const [button, step] of [[less, -1], [more, 1]]) {
     button.addEventListener("click", () => {
@@ -353,6 +393,13 @@ export function bindTotals() {
   }
 
   return {
+    setWeeks(updated) {
+      if (updated.mode === weeks.mode && updated.weekday === weeks.weekday && updated.monthDay === weeks.monthDay) return;
+      weeks = updated;
+      if (!visible) return;
+      renderPeriod(true);
+      load();
+    },
     show(open) {
       if (visible === open) return;
       visible = open;
