@@ -1134,12 +1134,14 @@
         <form id="cutoff-form" class="settings-block">
           <div>
             <h3>Idle logging</h3>
-            <p>Gaps shorter than the cutoff count as Short idle. Long idle starts at the cutoff.</p>
+            <p id="idle-grace-help">Count the first minutes of detected idle time as Active work. Enter 0 to turn this off.</p>
           </div>
           <div class="form-fields">
-            <label>Idle cutoff (minutes)<input id="cutoff" type="number" inputmode="numeric" min="0" max="60" step="1" value="5" required></label>
+            <label>Count idle as work (minutes)<input id="idle-grace" type="number" inputmode="numeric" min="0" step="1" value="0" aria-describedby="idle-grace-help" required></label>
+            <label><span id="idle-cutoff-label">Idle cutoff (minutes)</span><input id="cutoff" type="number" inputmode="numeric" min="0" max="60" step="1" value="5" aria-describedby="idle-cutoff-help" required></label>
             <label>Maximum idle gap (minutes)<input id="idle-max" type="number" inputmode="numeric" min="0" step="1" value="0" aria-describedby="idle-max-help" required></label>
           </div>
+          <p id="idle-cutoff-help">Gaps shorter than the cutoff count as Short idle. Long idle starts at the cutoff.</p>
           <p id="idle-max-help">Gaps at or above the maximum are skipped in full. Enter 0 for no maximum.</p>
           <div class="input-actions">
             <button class="button primary" type="submit">Save idle limits</button>

@@ -50,6 +50,10 @@ const shortClock = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute:
 const dayClock = new Intl.DateTimeFormat(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" });
 export const calendarTime = timestamp => dayClock.format(timestamp);
 
+export function idleCountsAsWork(data) {
+  return data?.status === "break" && (data.observedAt ?? Date.now()) < data.breakWorkUntil;
+}
+
 export function timerStatus(data) {
   const labels = {
     tracking: data.app || data.site ? "Tracking " + (data.app || data.site) : "Tracking",
@@ -64,12 +68,17 @@ export function timerStatus(data) {
   };
   if (data.status === "break") {
     const at = data.observedAt ?? Date.now();
+    const staged = data.breakWorkUntil !== undefined;
     if (at >= (data.breakSkipAt ?? Infinity)) {
-      return { label: "Idle maximum reached", detail: "This gap will be skipped." };
+      return { label: "Idle maximum reached", detail: staged ? "Time after the maximum is skipped." : "This gap will be skipped." };
     }
     const elapsed = Number.isFinite(data.breakStarted) ? " · " + duration(Math.max(0, at - data.breakStarted), true) : "";
+    if (idleCountsAsWork(data)) {
+      const remaining = duration(data.breakWorkUntil - at, true);
+      return { label: "Idle counted as work" + elapsed, detail: `Counts as Active work for another ${remaining}.` };
+    }
     const phase = data.breakType || (at < data.pauseUntil ? "Short idle" : "Long idle");
-    return { label: "Break in progress" + elapsed, detail: phase + " if you return now" };
+    return { label: "Break in progress" + elapsed, detail: staged ? phase : phase + " if you return now" };
   }
   if (data.status === "scheduled") {
     return { label: "Outside tracking hours", detail: data.nextStart ? "Next window " + calendarTime(data.nextStart) : "" };

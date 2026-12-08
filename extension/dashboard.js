@@ -2,7 +2,7 @@ import { activityBuckets, categoryKey, matchesBucket, PHASE_LABELS, summarize, w
 import { activityScale, bucketName, renderActivityChart } from "./activity-chart.js";
 import { isDay, localDay, offsetDay, phaseOf } from "./tracking.js";
 import { readPreferences, sessionCategory } from "./preferences.js";
-import { backupIsDue, byId, calendarTime, dateLabel, deviceTheme, download, duration, element, exportCsv, overrideAction, rangeLabel, send, siteMark, symbol, timeLabel, timerStatus } from "./view.js";
+import { backupIsDue, byId, calendarTime, dateLabel, deviceTheme, download, duration, element, exportCsv, idleCountsAsWork, overrideAction, rangeLabel, send, siteMark, symbol, timeLabel, timerStatus } from "./view.js";
 import { bindReportingSettings } from "./dashboard-settings.js";
 import { bindEntryEditor } from "./entry-editor.js";
 import { afterAppearanceSaves, showPresetEditor } from "./appearance-settings.js";
@@ -161,9 +161,22 @@ function renderCurrentPage() {
   renderPageContents();
 }
 
+function renderIdleHelp() {
+  const staged = byId("idle-grace").valueAsNumber > 0;
+  byId("idle-cutoff-label").textContent = staged ? "Short idle duration (minutes)" : "Idle cutoff (minutes)";
+  byId("idle-cutoff-help").textContent = staged
+    ? "Short idle starts after the time counted as work. Long idle starts after Short idle."
+    : "Gaps shorter than the cutoff count as Short idle. Long idle starts at the cutoff.";
+  byId("idle-max-help").textContent = staged
+    ? "Measure from the start of inactivity. Time after the maximum is skipped. Enter 0 for no maximum."
+    : "Gaps at or above the maximum are skipped in full. Enter 0 for no maximum.";
+}
+
 function renderPreferences() {
+  byId("idle-grace").value = String(preferences.idleGraceMinutes);
   byId("cutoff").value = String(preferences.idleMinutes);
   byId("idle-max").value = String(preferences.idleMaxMinutes);
+  renderIdleHelp();
   byId("offline-auto-stop").checked = preferences.offlineAutoStop;
   showTabTitles.checked = preferences.showTabTitles;
   if (chartFilter?.needsTabTitles && !preferences.showTabTitles) chartFilter = null;
@@ -252,11 +265,12 @@ async function refreshStatus() {
     const data = await send("status");
     if (token === request) {
       const breakEnded = liveStatus?.status === "break" && data.status !== "break";
+      const idleWorkEnded = idleCountsAsWork(liveStatus) && !idleCountsAsWork(data);
       const clockChanged = liveStatus?.offlineClock?.id !== data.offlineClock?.id;
       renderLiveStatus(data);
       if (clockChanged && page === "calendar") await calendar.load();
-      else if (clockChanged || (breakEnded && page === "overview")) await load();
-      if (page === "totals" && (clockChanged || breakEnded)) await totals.load(true);
+      else if (clockChanged || ((breakEnded || idleWorkEnded) && page === "overview")) await load();
+      if (page === "totals" && (clockChanged || breakEnded || idleWorkEnded)) await totals.load(true);
     }
   } catch {
     // Full report reloads surface connection errors in the dashboard.
@@ -720,9 +734,11 @@ toggle.addEventListener("click", async () => {
   await applyPreferences({ paused: !preferences.paused });
   toggle.disabled = false;
 });
+byId("idle-grace").addEventListener("input", renderIdleHelp);
 byId("cutoff-form").addEventListener("submit", event => {
   event.preventDefault();
   applyPreferences({
+    idleGraceMinutes: byId("idle-grace").valueAsNumber,
     idleMinutes: byId("cutoff").valueAsNumber,
     idleMaxMinutes: byId("idle-max").valueAsNumber,
   }, "Idle limits saved for the next gap.");
@@ -837,7 +853,7 @@ if (locationParameters.get("range") === "week") {
 }
 setInterval(refreshStatus, 2000);
 setInterval(() => {
-  if (document.hidden || liveStatus?.status !== "tracking") return;
+  if (document.hidden || (liveStatus?.status !== "tracking" && !idleCountsAsWork(liveStatus))) return;
   if (page === "overview" && !dateDialog.open) load();
   if (page === "totals") totals.load(true);
 }, 30_000);

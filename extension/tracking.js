@@ -60,16 +60,25 @@ function clearProvisional(changes, quiet, checkedAt) {
   }
 }
 
+function addBreak(changes, quiet, kind, start, end, id = quiet.id) {
+  if (end <= start) return;
+  const breakType = breakTypeAt(quiet.tiers, end - start);
+  updateSegment(changes, { site: quiet.site, start, id, kind, ...(breakType ? { breakType } : {}) }, start, end);
+}
+
 function finishQuiet(changes, quiet, end) {
-  if (end >= (quiet.skipAt ?? Infinity)) return;
-  const kind = end < quiet.until ? "pause" : "idle";
-  const breakType = breakTypeAt(quiet.tiers, end - quiet.start);
-  const { site, start, id } = quiet;
-  updateSegment(changes, { site, start, id, kind, ...(breakType ? { breakType } : {}) }, start, end);
+  const limit = quiet.skipAt ?? Infinity;
+  if (quiet.workUntil !== undefined) {
+    const stop = Math.min(end, limit);
+    addBreak(changes, quiet, "pause", quiet.workUntil, Math.min(stop, quiet.until));
+    addBreak(changes, quiet, "idle", quiet.until, stop, `${quiet.id}-idle`);
+  } else if (end < limit) {
+    addBreak(changes, quiet, end < quiet.until ? "pause" : "idle", quiet.start, end);
+  }
 }
 
 export function advance(previous, sample, browserId) {
-  const { at, site, tabTitle, status, quietSince, pauseMinutes, idleMaxMinutes, labels, breakTiers } = sample;
+  const { at, site, tabTitle, status, quietSince, pauseMinutes, idleGraceMinutes, idleMaxMinutes, labels, breakTiers } = sample;
   const sameSession = previous?.browserId === browserId && at >= previous.checkedAt;
   const prior = sameSession && (previous.quiet || canContinue(previous, browserId, at))
     ? previous : null;
@@ -92,17 +101,22 @@ export function advance(previous, sample, browserId) {
 
   if (working && away) {
     const start = Math.max(earlierVisits[0]?.start ?? working.start, Math.min(quietSince ?? at, at));
+    const workUntil = start + (idleGraceMinutes ?? 0) * 60_000;
     quiet = {
-      start, until: start + pauseMinutes * 60_000, site: working.site,
+      start, until: workUntil + pauseMinutes * 60_000, site: working.site,
+      ...(idleGraceMinutes ? { workUntil, graceVisit: working } : {}),
       ...(idleMaxMinutes ? { skipAt: start + idleMaxMinutes * 60_000 } : {}),
       id: crypto.randomUUID(), pending: true, ...(breakTiers?.length ? { tiers: breakTiers } : {}),
     };
+    const workEnd = Math.min(at, workUntil);
     for (const visit of earlierVisits) {
-      if (visit.end > start) updateSegment(changes, visit, visit.end, Math.max(visit.start, start));
+      if (visit.end > workEnd) updateSegment(changes, visit, visit.end, Math.max(visit.start, workEnd));
     }
-    updateSegment(changes, working, working.end, Math.max(working.start, start));
+    updateSegment(changes, working, working.end, Math.max(working.start, workEnd));
   } else if (working) {
     updateSegment(changes, working, working.end, at);
+  } else if (quiet?.graceVisit && prior.checkedAt < quiet.workUntil) {
+    updateSegment(changes, quiet.graceVisit, prior.checkedAt, Math.min(at, quiet.workUntil));
   }
 
   if (quiet && !away) {

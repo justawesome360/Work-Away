@@ -10,13 +10,15 @@ To update an existing installation, copy the contents of the new `extension` fol
 
 ## How the timer counts
 
-- **Active work** includes time on a website in the focused browser window and time logged with the offline clock.
-- **Short idle** is the full length of a break shorter than your cutoff. It has its own total.
-- **Not working / Idle** records breaks at or above the cutoff and below the optional maximum. You can review those periods in the timeline and CSV.
+- **Active work** includes time on a website in the focused browser window, time logged with the offline clock, and any initial idle time you choose to count as work.
+- **Short idle** records short breaks and time away from the browser, such as work in another app.
+- **Not working / Idle** records long idle time. You can review it in the timeline and CSV.
 
-At the default five minutes, a three-minute break goes to Short idle and a seven-minute break appears as seven minutes of Not working. **Settings → Tracking → Idle logging** applies your limits to the next break. Set the **Maximum idle gap** in minutes to skip any gap that reaches it. The whole gap stays out of the timeline and totals. A maximum of 0 leaves the duration unlimited.
+In **Settings → Tracking → Idle logging**, set **Count idle as work** to log the start of each gap as Active work. Then **Short idle duration** sets how long to record Short idle, followed by Long idle up to the **Maximum idle gap**. The maximum is measured from the start of inactivity. For example, enter 2, 5, and 37 minutes to record 2 minutes of Active work, 5 minutes of Short idle, and up to 30 minutes of Long idle. Any remaining time is skipped.
 
-The browser reports inactivity after about 15 seconds. Once it does, the timer estimates the break from the last input, including those first seconds. Shorter pauses remain in Active work. Switching away from Vivaldi starts a break, even if you continue using another desktop or app. Returning to an active Vivaldi website ends the break. Screen lock also starts a break. If the browser restarts, an unfinished break is closed at its last saved observation so offline time is not guessed.
+**Count idle as work** starts at 0. In this mode, the idle cutoff classifies the entire gap. With the default cutoff of five minutes, a three-minute gap counts as Short idle and a seven-minute gap counts as seven minutes of Not working. A gap that reaches the maximum is skipped in full. In either mode, a maximum of 0 leaves idle duration unlimited. Saving the limits applies them to the next gap.
+
+The browser reports inactivity after about 15 seconds. The tracker estimates the start of the gap from the last input, including those first seconds. Pauses shorter than the detection interval count as Active work. Switching away from Vivaldi also starts a gap, even if you continue using another desktop or app. Returning to an active Vivaldi website ends the gap. Screen lock also starts a gap. If the browser restarts, an unfinished gap is closed at its last saved observation.
 
 Entries from version 1 carry forward as Active work because they were saved as single website totals. The new labels apply to newly observed breaks.
 
@@ -52,7 +54,7 @@ Use **Timeline → Add entry** to record a call, offline work, or a break. Open 
 
 In **Settings → Reporting**, assign a category to a website and its subdomains. A specific website rule takes priority over a broader one. A category on an individual entry overrides its website rule. The dashboard shows active work by category. Reporting also includes optional daily and weekly goals for active work and an option to show the combined total in the toolbar popup. Weekly goals start on Monday.
 
-In **Settings → Tracking**, choose days and local tracking hours. An overnight window continues into the next day, and matching start and end times run until the same time the next day. The tracker closes any open session or break when scheduled tracking ends. Select **Track for 1 hour** in the dashboard or popup to temporarily track outside those hours. During a live break, the timer displays its elapsed time and how it would be classified if you returned now.
+In **Settings → Tracking**, choose days and local tracking hours. An overnight window continues into the next day, and matching start and end times run until the same time the next day. The tracker closes any open session or break when scheduled tracking ends. Select **Track for 1 hour** in the dashboard or popup to temporarily track outside those hours. During a live gap, the timer shows the elapsed time and how it counts.
 
 In **Settings → History**, use **Back up JSON** to download your sessions, corrections, and website categories. Turn on **Backup reminders** to see a badge on the toolbar icon and a reminder in the dashboard and popup. Starting a backup download resets the reminder. Previous JSON backups can still be merged into this version.
 
@@ -110,7 +112,7 @@ Use **Review idle** in Timeline to label one or more idle periods together. Sele
 
 **Focus timer** on Overview runs alongside automatic tracking. Set the focus and break lengths, choose whether a break starts automatically, and optionally enable notifications. The popup shows the running countdown.
 
-In **Settings → Tracking**, add separate tracking windows for individual days, including split and overnight shifts. Named break thresholds add labels based on elapsed time. The original idle cutoff still controls which core idle total gets the time. **Website title privacy** omits titles for future sessions on chosen domains and subdomains.
+In **Settings → Tracking**, add separate tracking windows for individual days, including split and overnight shifts. Named break thresholds label recorded breaks based on their duration. **Website title privacy** omits titles for future sessions on chosen domains and subdomains.
 
 In **Settings → Rules and goals**, combine a website, URL path text, and tab title text to assign categories, projects, and tags to new sessions. Rules run in the order shown. The first matching category or project wins and matching tags are combined. The URL path is used for matching in memory. Title matching follows your recording and per-site privacy settings. Add daily or weekly targets or limits for websites and categories, with optional notifications.
 

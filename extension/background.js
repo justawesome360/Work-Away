@@ -78,7 +78,7 @@ async function lastInputTime(observation, checkedAt) {
   }
 
   // The browser announces quiet after 15 seconds. Probe the idle age so the
-  // time before the announcement is moved from website time into Pause Work.
+  // tracking rules can use the estimated start of inactivity.
   const measuredAt = Date.now();
   let low = INPUT_IDLE_SECONDS;
   let high = Math.min(14_400, low + Math.ceil((measuredAt - checkedAt) / 1000) + 1);
@@ -107,7 +107,7 @@ async function transition(observation, prior, settings, offlineClock) {
   const status = offlineClock ? "offline-work" : trackingStatus(front, idleEvent ?? idle, settings, open);
   const current = {
     at, site: front.site, status, pauseMinutes: settings.idleMinutes,
-    idleMaxMinutes: settings.idleMaxMinutes, breakTiers: settings.breakTiers,
+    idleGraceMinutes: settings.idleGraceMinutes, idleMaxMinutes: settings.idleMaxMinutes, breakTiers: settings.breakTiers,
   };
   const titlesAllowed = settings.showTabTitles && !settings.titlePrivacy.some(site => matchesHost(front.site, site));
   if (status === "tracking") {
@@ -229,17 +229,21 @@ function refresh(signal) {
 function currentStatus(observation) {
   const { at } = observation;
   const window = trackingWindow(at, preferences.schedule, preferences.overrideUntil);
+  const quiet = previous.quiet;
+  let breakStart = quiet?.start;
+  if (quiet?.workUntil !== undefined) breakStart = at < quiet.until ? quiet.workUntil : quiet.until;
   return {
     status: previous.status,
-    site: previous.quiet?.site ?? previous.visit?.site ?? observation.front.site,
-    app: previous.visit?.app,
+    site: quiet?.site ?? previous.visit?.site ?? observation.front.site,
+    app: previous.visit?.app ?? quiet?.graceVisit?.app,
     focus: focusStatus(),
     offlineClock: previous.offlineClock ?? null,
     desktop: desktopState(),
-    breakType: previous.quiet && breakTypeAt(previous.quiet.tiers, at - previous.quiet.start),
-    breakStarted: previous.quiet?.start,
-    pauseUntil: previous.quiet?.until,
-    breakSkipAt: previous.quiet?.skipAt,
+    breakType: quiet && breakTypeAt(quiet.tiers, at - breakStart),
+    breakStarted: quiet?.start,
+    breakWorkUntil: quiet?.workUntil,
+    pauseUntil: quiet?.until,
+    breakSkipAt: quiet?.skipAt,
     observedAt: at,
     nextStart: window.nextStart,
     backupNextAt: backupDueAt(preferences.backupReminder),
@@ -339,7 +343,8 @@ function changeSessions(items, idleOnly = false) {
 }
 
 async function mergeBackup(backup, syncDevice) {
-  const liveIds = new Set([previous?.visit?.id, previous?.quiet?.id, ...(previous?.recentVisits ?? []).map(visit => visit.id)]);
+  const liveIds = new Set([previous?.visit?.id, previous?.quiet?.id, previous?.quiet?.graceVisit?.id,
+    ...(previous?.recentVisits ?? []).map(visit => visit.id)]);
   const edits = mergeEdits(await allEdits(), backup.edits);
   const categories = readCategoryRules([...backup.categories, ...preferences.categories]);
   const notes = readDayNotes([...(await readNotes()), ...backup.notes]);
