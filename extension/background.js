@@ -2,6 +2,7 @@ import { allEdits, allSessions, mergeHistory, readPersonalization, readTracker, 
 import { advance, canContinue, INPUT_IDLE_SECONDS, isDay, localDay, phaseOf, readTabTitle } from "./tracking.js";
 import { changePreferences, isExcluded, readCategoryRules, readPreferences } from "./preferences.js";
 import { makeBackup, readBackup } from "./backup.js";
+import { fullBackup } from "./backup-files.js";
 import { backupDueAt, trackingWindow, weekStart } from "./schedule.js";
 import { editConflict, mergeEdits, readEdit, readOrigin, visibleSessions } from "./sessions.js";
 import { makeSettingsFile, readSettingsFile } from "./settings-file.js";
@@ -282,15 +283,16 @@ function report(from, to) {
   });
 }
 
-async function storePreferences(observation, updated, personalization) {
-  if (previous?.offlineClock) {
-    await persistCheckpoint(observation.at, { state: previous, changes: [] }, updated, personalization);
-    return currentStatus(observation);
-  }
+async function preferencesCheckpoint(observation, updated) {
+  if (previous?.offlineClock) return { state: previous, changes: [] };
   const before = await transition(observation, previous, preferences);
   const after = await transition(observation, before.state, updated);
-  await persistCheckpoint(observation.at,
-    { state: after.state, changes: [...before.changes, ...after.changes] }, updated, personalization);
+  return { state: after.state, changes: [...before.changes, ...after.changes] };
+}
+
+async function storePreferences(observation, updated, personalization) {
+  const checkpoint = await preferencesCheckpoint(observation, updated);
+  await persistCheckpoint(observation.at, checkpoint, updated, personalization);
   return currentStatus(observation);
 }
 
@@ -342,16 +344,42 @@ function changeSessions(items, idleOnly = false) {
   });
 }
 
-async function mergeBackup(backup, syncDevice) {
+async function mergeBackup(backup, { syncDevice, restored, checkpoint } = {}) {
   const liveIds = new Set([previous?.visit?.id, previous?.quiet?.id, previous?.quiet?.graceVisit?.id,
     ...(previous?.recentVisits ?? []).map(visit => visit.id)]);
+  for (const row of checkpoint?.changes ?? []) liveIds.add(row.id);
   const edits = mergeEdits(await allEdits(), backup.edits);
-  const categories = readCategoryRules([...backup.categories, ...preferences.categories]);
   const notes = readDayNotes([...(await readNotes()), ...backup.notes]);
-  const updated = { ...preferences, categories };
-  const result = await mergeHistory(backup.sessions, liveIds, edits.changes, updated, notes, syncDevice);
+  const updated = restored?.preferences ?? {
+    ...preferences, categories: readCategoryRules([...backup.categories, ...preferences.categories]),
+  };
+  const result = await mergeHistory(backup.sessions, liveIds, edits.changes, updated, notes, {
+    syncDevice, checkpoint, personalization: restored,
+  });
+  if (checkpoint) previous = checkpoint.state;
   preferences = updated;
   return { ...result, entries: edits.changes.length, skipped: edits.skipped };
+}
+
+async function exportSettings(scheme) {
+  return makeSettingsFile(preferences, await readPersonalization(scheme));
+}
+
+function restoreFiles({ history, settings, scheme }) {
+  const backup = history === undefined ? undefined : readBackup(history);
+  if (!backup && settings === undefined) throw new Error("Choose settings or history to restore.");
+  return withObservation(undefined, async observation => {
+    if (settings === undefined) {
+      await checkpoint(observation);
+      return mergeBackup(backup);
+    }
+    const restored = await readSettingsFile(settings, observation.at, preferences, scheme);
+    if (!backup) return storePreferences(observation, restored.preferences, restored);
+    const update = await preferencesCheckpoint(observation, restored.preferences);
+    const result = await mergeBackup(backup, { restored, checkpoint: update });
+    await updateServices(observation.at).catch(error => console.warn("Backup restored:", error));
+    return result;
+  });
 }
 
 let syncing;
@@ -376,7 +404,7 @@ function runSync(automatic = false) {
         const current = await syncSetup();
         if (current.endpoint !== setup.endpoint || current.device !== setup.device ||
             current.token !== setup.token) throw new Error("Sync settings changed.");
-        return mergeBackup(backup, device);
+        return mergeBackup(backup, { syncDevice: device });
       }), signal);
       await enqueue(() => recordSync(setup, result));
       const { added, extended, conflicts } = result;
@@ -422,13 +450,10 @@ function handleMessage(message) {
     case "export-settings":
       return enqueue(async () => {
         await initialize();
-        return { settings: await makeSettingsFile(preferences, await readPersonalization(message.scheme)) };
+        return { settings: await exportSettings(message.scheme) };
       });
     case "import-settings":
-      return withObservation(undefined, async observation => {
-        const { preferences: updated, ...personalization } = await readSettingsFile(message.settings, observation.at, preferences, message.scheme);
-        return storePreferences(observation, updated, personalization);
-      });
+      return restoreFiles({ settings: message.settings, scheme: message.scheme });
     case "status":
       return withObservation(undefined, async observation => {
         await checkpoint(observation);
@@ -466,10 +491,12 @@ function handleMessage(message) {
     case "sync-now":
       return runSync();
     case "backup":
+    case "backup-all":
       return withObservation(undefined, async observation => {
         await checkpoint(observation);
         const [sessions, edits, notes] = await Promise.all([allSessions(), allEdits(), readNotes()]);
-        return { backup: makeBackup(sessions, edits, preferences.categories, notes) };
+        const history = makeBackup(sessions, edits, preferences.categories, notes);
+        return { backup: message.type === "backup" ? history : fullBackup(await exportSettings(message.scheme), history) };
       });
     case "backup-started":
       return withObservation(undefined, async observation => {
@@ -483,13 +510,10 @@ function handleMessage(message) {
         }
         return currentStatus(observation);
       });
-    case "restore": {
-      const backup = readBackup(message.backup);
-      return withObservation(undefined, async observation => {
-        await checkpoint(observation);
-        return mergeBackup(backup);
-      });
-    }
+    case "restore":
+      return restoreFiles({ history: message.backup });
+    case "restore-backup":
+      return restoreFiles(message);
     default:
       throw new Error("This timer action is unavailable.");
   }

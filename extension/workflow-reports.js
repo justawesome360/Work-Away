@@ -272,7 +272,11 @@ export function bindExtraReports(showTimeline) {
       byId("compare-content").textContent = "Loading activity…";
       return;
     }
-    renderGroups();
+    if (!byId("projects-and-tags").hasAttribute("data-widget-hidden")) renderGroups();
+    if (byId("period-comparison").hasAttribute("data-widget-hidden")) {
+      pending = undefined;
+      return;
+    }
     const { from, to } = data;
     const previousFrom = offsetDay(from, -daysInRange(from, to));
     const previousTo = offsetDay(from, -1);

@@ -3,15 +3,14 @@ import { readLabels } from "./organize.js";
 import { isDay, localDay, readTabTitle } from "./tracking.js";
 import { hostFromInput, readCategoryRules } from "./preferences.js";
 import { readEdit, validId } from "./sessions.js";
-
-const format = "five-minute-web-timer";
+import { HISTORY_FORMAT } from "./backup-files.js";
 
 export function makeBackup(sessions, edits, categories, notes = []) {
-  return { format, version: 3, createdAt: new Date().toISOString(), sessions, edits, categories, notes };
+  return { format: HISTORY_FORMAT, version: 3, createdAt: new Date().toISOString(), sessions, edits, categories, notes };
 }
 
 export function readBackup(backup) {
-  if (backup?.format !== format || ![1, 2, 3].includes(backup.version) || !Array.isArray(backup.sessions)) {
+  if (backup?.format !== HISTORY_FORMAT || ![1, 2, 3].includes(backup.version) || !Array.isArray(backup.sessions)) {
     throw new Error("Choose a JSON backup from Work & Away.");
   }
 

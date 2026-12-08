@@ -10,6 +10,7 @@ const phases = ["work", "pause", "idle"];
 const phaseLabels = { work: "Active", pause: "Short idle", idle: "Long idle" };
 const phaseColors = { work: "var(--active-color)", pause: "var(--pause-color)", idle: "var(--idle-color)" };
 const groupColors = [phaseColors.work, "#479f8b", "#a77cdf", "#dea052", "#d47c9e", "#8592ad"];
+const websiteColors = [phaseColors.work, "#248ba3", "#479f70", "#5374c9", "#ad823c", "#7b839a"];
 const breakdownDescriptions = {
   sites: "Share of active time by website",
   categories: "Categories inside · Websites outside",
@@ -103,21 +104,52 @@ function legendRow({ name, elapsed, color }, total, subtitle) {
   return line;
 }
 
-function renderMix(totals, select) {
-  const container = byId("graph-mix");
-  const total = phases.reduce((sum, phase) => sum + totals[phase], 0);
-  const groups = phases.map(phase => ({
-    phase, name: phaseLabels[phase], elapsed: totals[phase], color: phaseColors[phase],
+function activitySeries(rows, mode) {
+  const { totals, sites } = summarize(rows);
+  const phaseGroups = phases.map(key => ({
+    key, name: phaseLabels[key], elapsed: totals[key], color: phaseColors[key], timeline: { phase: key },
   }));
+  if (mode !== "sites") return { groups: phaseGroups, seriesFor: phaseOf };
+
+  const leaders = new Map(sites.slice(0, 5).map(({ site }, index) => [site, `website-${index}`]));
+  const groups = leadingGroups(sites, 5, "Other websites").map(({ site, name, elapsed }, index) => ({
+    key: site ? leaders.get(site) : "other-websites", name: site ?? name, elapsed, color: websiteColors[index],
+    timeline: site ? { site, phase: "work" } : {
+      phase: "work", selection: { label: name, matches: row => Boolean(row.site && !leaders.has(row.site)) },
+    },
+  }));
+  const offline = totals.work - sites.reduce((sum, site) => sum + site.elapsed, 0);
+  if (offline > 0) {
+    groups.push({
+      key: "offline-work", name: "Offline work", elapsed: offline, color: "var(--muted)",
+      timeline: { phase: "work", selection: { label: "Offline work", matches: row => !row.site } },
+    });
+  }
+  groups.push(...phaseGroups.slice(1));
+  function seriesFor(row) {
+    const phase = phaseOf(row);
+    if (phase !== "work") return phase;
+    return row.site ? leaders.get(row.site) ?? "other-websites" : "offline-work";
+  }
+  return { groups, seriesFor };
+}
+
+function renderMix(groups, select) {
+  const container = byId("graph-mix");
+  const total = groups.reduce((sum, group) => sum + group.elapsed, 0);
+  if (!total) {
+    container.replaceChildren(element("p", "empty", "No sessions in this selection."));
+    return;
+  }
   const ring = element("div", "graph-ring");
-  ring.append(ringSegments(groups, total, "graph-ring-outer"), ringLabel(total, "Recorded time"));
+  ring.append(ringSegments(groups, total, "graph-ring-outer"), ringLabel(total, "Total time"));
   const legend = element("ul", "graph-legend-list");
   for (const group of groups) {
-    const { phase, name, elapsed } = group;
+    const { timeline, name, elapsed } = group;
     const item = element("li");
     const row = chartButton("graph-legend-button",
-      `Show ${name.toLowerCase()} sessions, ${duration(elapsed, true)}, ${percent.format(elapsed / total)} of recorded time`,
-      () => select({ phase }));
+      `Show ${name} sessions, ${duration(elapsed, true)}, ${percent.format(elapsed / total)} of recorded time`,
+      () => select(timeline));
     row.append(legendRow(group, total));
     item.append(row);
     legend.append(item);
@@ -484,6 +516,7 @@ function renderBreakdown(mode, report, select) {
 export function bindGraphs(select) {
   const date = byId("graph-day");
   const status = byId("graphs-status");
+  const chartPanels = byId("graphs-content").querySelectorAll(".graph-card");
   let report;
   let day;
   let range;
@@ -491,25 +524,32 @@ export function bindGraphs(select) {
   let rankMode = "sites";
   let breakdownMode = "categories";
 
-  function renderTrend(rows, drillDown) {
+  function renderTrend(rows, drillDown, mode) {
     const { from, to } = report;
     byId("graph-scale").textContent = activityScale(from, to);
     const readout = byId("trend-inspector");
     readout.textContent = "Select a time period to open its sessions in Timeline.";
-    renderActivityChart(byId("graph-trend"), activityBuckets(rows, from, to), {
-      phases,
+    const { groups, seriesFor } = activitySeries(rows, mode);
+    const keys = groups.map(group => group.key);
+    byId("trend-key").replaceChildren(...groups.map(({ name, color }) => {
+      const item = element("span");
+      item.title = name;
+      item.append(swatch(color), element("span", "graph-key-name", name));
+      return item;
+    }));
+    renderActivityChart(byId("graph-trend"), activityBuckets(rows, from, to, keys, seriesFor), {
+      phases: keys,
       mode: trendMode,
-      labels: phaseLabels,
+      labels: Object.fromEntries(groups.map(({ key, name }) => [key, name])),
+      colors: Object.fromEntries(groups.map(({ key, color }) => [key, color])),
       onSelect: bucket => drillDown({ bucket, phases }),
       onInspect: (name, details) => { readout.textContent = [name, ...details].join(" · "); },
     });
   }
 
-  const trend = bindChartGrouping("trend-card", renderTrend, select);
-  const mix = bindChartGrouping("mix-card", (rows, drillDown) => {
-    const totals = rows === report.sessions ? report.totals : summarize(rows).totals;
-    renderMix(totals, drillDown);
-  }, select);
+  const trend = bindChartGrouping("trend-card", renderTrend, select, { initialMode: "sites" });
+  const mix = bindChartGrouping("mix-card", (rows, drillDown, mode) =>
+    renderMix(activitySeries(rows, mode).groups, drillDown), select, { initialMode: "sites" });
   const sessionMap = bindChartGrouping("session-map-card",
     (rows, drillDown) => renderSessionMap({ sessions: rows, preferences: report.preferences }, day, drillDown),
     options => select({ ...options, bucket: options.selection ? undefined : { from: day, to: day } }));
@@ -537,7 +577,7 @@ export function bindGraphs(select) {
 
   return (data, failed) => {
     const hasData = Boolean(data?.sessions.length);
-    byId("graphs-content").hidden = !hasData;
+    for (const panel of chartPanels) panel.hidden = !hasData;
     status.hidden = hasData || failed;
     status.textContent = data ? "No sessions in this period." : "Loading graphs…";
     if (!hasData) {

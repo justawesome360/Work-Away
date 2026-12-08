@@ -60,7 +60,7 @@ export function bindModes(container, update) {
   }
 }
 
-export function bindChartGrouping(id, draw, select, { activeOnly = false } = {}) {
+export function bindChartGrouping(id, draw, select, { activeOnly = false, initialMode = "categories" } = {}) {
   const panel = byId(id);
   const body = panel.querySelector(".graph-body");
   const chartName = panel.querySelector("h2").textContent;
@@ -71,19 +71,22 @@ export function bindChartGrouping(id, draw, select, { activeOnly = false } = {})
   const modes = panel.querySelector(".graph-group-modes");
   modes.setAttribute("aria-label", `Filter ${chartName} by`);
 
-  const remembered = new Map([["categories", ""]]);
+  const remembered = new Map([["categories", ""], [initialMode, ""]]);
   let data;
-  let mode = "categories";
+  let mode = initialMode;
   let group;
+  for (const button of modes.querySelectorAll("button")) {
+    button.setAttribute("aria-pressed", String(button.dataset.mode === mode));
+  }
 
   function drillDown(details = {}) {
     select({ ...details, scope: group?.scope });
   }
 
   function render() {
-    if (!data || body.hidden) return;
+    if (!data || body.hidden || panel.hasAttribute("data-widget-hidden")) return;
     const rows = group?.rows ?? (activeOnly ? data.active : data.sessions);
-    draw(rows, drillDown);
+    draw(rows, drillDown, mode);
   }
 
   function updateControls() {

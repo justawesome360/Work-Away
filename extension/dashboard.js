@@ -7,10 +7,12 @@ import { bindReportingSettings } from "./dashboard-settings.js";
 import { bindEntryEditor } from "./entry-editor.js";
 import { afterAppearanceSaves, showPresetEditor } from "./appearance-settings.js";
 import { tabDetails } from "./timeline-tab-details.js";
+import { combineTimelineSessions, sortTimeline } from "./timeline-grouping.js";
 import { bindGraphs } from "./report-graphs.js";
 import { bindWorkflowSettings, feedback } from "./workflow-settings.js";
 import { bindCalendar } from "./calendar-view.js";
 import { bindTotals } from "./totals.js";
+import { bindBackupControls } from "./backup-controls.js";
 import { bindWorkflows, bindExtraReports } from "./workflow-reports.js";
 import { bindFocusTimer } from "./focus-ui.js";
 import { bindOfflineClock } from "./offline-clock-ui.js";
@@ -20,7 +22,7 @@ import { bindChartGrouping, createChartGroups } from "./chart-grouping.js";
 const PAGE_SIZE = 30;
 const headings = { overview: "Overview", timeline: "Timeline", graphs: "Graphs", calendar: "Calendar", totals: "Totals", appearance: "Appearance", layout: "Layout", settings: "Settings" };
 const pageDescriptions = {
-  totals: "Weekly and monthly hours for your spreadsheet",
+  totals: "Grouped hours for your spreadsheet",
   appearance: "Themes, colors, and glass finishes",
   layout: "Arrange widgets, style graphs, and manage saved layouts",
   settings: "Tracking, reporting, and history",
@@ -39,6 +41,8 @@ const projectFilter = byId("project-filter");
 const tagFilter = byId("tag-filter");
 const showTabTitles = byId("show-tab-titles");
 const sort = byId("sort");
+const combineSessions = byId("combine-sessions");
+const timelineMatch = byId("timeline-match");
 const exportButton = byId("export");
 const toggle = byId("toggle");
 const dateDialog = byId("date-dialog");
@@ -89,6 +93,9 @@ document.addEventListener("widget-layout", () => {
   if (loaded) renderOverview();
   renderPageContents();
 });
+document.addEventListener("graph-layout", () => {
+  if (page === "graphs") renderCurrentPage();
+});
 const openNote = bindWorkflows({
   reload: () => page === "calendar" ? calendar.load() : load(),
   current: () => ({ rows: page === "timeline" ? filtered : sessions, notes, from, to, preferences }),
@@ -102,6 +109,10 @@ const calendar = bindCalendar({
 });
 const layoutSettings = bindLayoutSettings();
 const totals = bindTotals();
+function withSavedSettings(operation, reload = false) {
+  return afterAppearanceSaves(() => layoutSettings.afterSaves(operation, reload), reload);
+}
+bindBackupControls({ withSettings: withSavedSettings, onStatus: renderLiveStatus, reload: load, notice });
 
 function showPage() {
   const previousPage = page;
@@ -130,6 +141,7 @@ function showPage() {
   byId("page-header").classList.toggle("card", hasDescription);
   const showRange = !hasDescription && page !== "calendar";
   for (const control of [exportButton, byId("range-bar"), byId("open-day-note"), byId("open-timesheet")]) control.hidden = !showRange;
+  byId("overview-backup-actions").hidden = page !== "overview";
   byId("period-label").textContent = pageDescriptions[page] ?? (page === "calendar" ? "" : rangeLabel(from, to));
   calendar.show(page === "calendar");
   totals.show(page === "totals");
@@ -526,8 +538,83 @@ function refreshLabelsOptions() {
   byId("project-names").replaceChildren(...[...projects.values()].sort().map(name => new Option(name, name)));
 }
 
+function combinedRows(group, index) {
+  const count = group.members.length.toLocaleString();
+  const row = element("tr", "timeline-group-row");
+  const activity = element("td", "session-identity");
+  const content = element("div", "session-content");
+  const text = element("div", "session-text");
+  const name = element("strong", "session-name", group.site);
+  name.title = group.site;
+  text.append(name);
+  if (group.title) {
+    const title = element("span", "timeline-group-title", group.title);
+    title.title = group.title;
+    text.append(title);
+  }
+  content.append(siteMark(group.site), text);
+  activity.append(content);
+  const date = element("td", "session-date", group.day === group.lastDay
+    ? dateLabel(group.day) : `${dateLabel(group.day)} – ${dateLabel(group.lastDay)}`);
+  date.title = rangeLabel(group.day, group.lastDay);
+  const detail = element("tr", "timeline-group-details");
+  detail.id = `timeline-combined-${index}`;
+  detail.hidden = true;
+  const cell = element("td");
+  cell.colSpan = 5;
+  detail.append(cell);
+  const action = element("td", "session-edit");
+  const toggle = element("button", "icon-button subtle timeline-group-toggle");
+  toggle.type = "button";
+  toggle.setAttribute("aria-controls", detail.id);
+  toggle.append(symbol("chevron_right"));
+  function setExpanded(expanded) {
+    detail.hidden = !expanded;
+    toggle.title = expanded ? "Collapse sessions" : "Expand sessions";
+    toggle.setAttribute("aria-expanded", String(expanded));
+    toggle.setAttribute("aria-label", `${toggle.title} for ${group.title || group.site}`);
+  }
+  setExpanded(false);
+  toggle.addEventListener("click", () => {
+    if (detail.hidden && !cell.firstElementChild) {
+      const table = element("table", "timeline-group-table");
+      table.setAttribute("aria-label", `Sessions for ${group.title || group.site}`);
+      const head = element("thead", "sr-only");
+      const headings = element("tr");
+      for (const label of ["Activity", "Date", "Time", "Duration", "Edit"]) {
+        const heading = element("th", "", label);
+        heading.scope = "col";
+        headings.append(heading);
+      }
+      head.append(headings);
+      const body = element("tbody");
+      const more = element("button", "button subtle small", "Show more sessions");
+      more.type = "button";
+      let shown = 0;
+      function nextEntries() {
+        const entries = group.members.slice(shown, shown + PAGE_SIZE);
+        body.append(...entries.map(member => sessionRow(member, true)));
+        shown += entries.length;
+        more.hidden = shown === group.members.length;
+      }
+      nextEntries();
+      more.addEventListener("click", nextEntries);
+      table.append(head, body);
+      cell.append(table, more);
+    }
+    setExpanded(detail.hidden);
+  });
+  action.append(toggle);
+  row.append(activity, date, element("td", "session-time", `${count} sessions`),
+    element("td", "right duration", duration(group.elapsed, true)), action);
+  return [row, detail];
+}
+
 function renderTimeline() {
   sort.value = timelineSort;
+  byId("timeline-match-field").hidden = !combineSessions.checked;
+  timelineMatch.querySelector('option[value="title"]').disabled = !preferences.showTabTitles;
+  if (!preferences.showTabTitles && timelineMatch.value === "title") timelineMatch.value = "site";
   const search = domainSearch.value.trim().toLowerCase();
   const phase = phaseFilter.value;
   const category = categoryFilter.value;
@@ -539,13 +626,19 @@ function renderTimeline() {
     && (!projectFilter.value || row.project?.toLowerCase() === projectFilter.value)
     && (!tagFilter.value || row.tags?.some(tag => tag.toLowerCase() === tagFilter.value))
     && (!chartFilter || chartFilter.matches(row, preferences.categories)));
-  if (timelineSort === "newest") filtered.reverse();
-  const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  sortTimeline(filtered, timelineSort);
+  const entries = combineSessions.checked
+    ? sortTimeline(combineTimelineSessions(filtered, timelineMatch.value === "title"), timelineSort)
+    : filtered;
+  const pages = Math.max(1, Math.ceil(entries.length / PAGE_SIZE));
   pageIndex = Math.min(pageIndex, pages - 1);
-  const rows = filtered.slice(pageIndex * PAGE_SIZE, (pageIndex + 1) * PAGE_SIZE);
-  byId("timeline-rows").replaceChildren(...rows.map(row => sessionRow(row, true)));
+  const rows = entries.slice(pageIndex * PAGE_SIZE, (pageIndex + 1) * PAGE_SIZE);
+  byId("timeline-rows").replaceChildren(...rows.flatMap((row, index) =>
+    row.members ? combinedRows(row, index) : [sessionRow(row, true)]));
   byId("timeline-empty").hidden = filtered.length > 0;
-  byId("results-count").textContent = `${filtered.length.toLocaleString()} ${filtered.length === 1 ? "session" : "sessions"}`;
+  const count = `${filtered.length.toLocaleString()} ${filtered.length === 1 ? "session" : "sessions"}`;
+  const groups = entries.filter(entry => entry.members).length;
+  byId("results-count").textContent = groups ? `${count} · ${groups.toLocaleString()} combined ${groups === 1 ? "group" : "groups"}` : count;
   const clearChart = byId("clear-bucket");
   clearChart.hidden = !chartFilter;
   if (chartFilter) {
@@ -698,7 +791,7 @@ domainSearch.addEventListener("input", () => {
   pageIndex = 0;
   renderTimeline();
 });
-for (const input of [phaseFilter, categoryFilter, projectFilter, tagFilter, sort]) {
+for (const input of [phaseFilter, categoryFilter, projectFilter, tagFilter, sort, combineSessions, timelineMatch]) {
   input.addEventListener("change", () => {
     if (input === sort) timelineSort = sort.value;
     pageIndex = 0;
@@ -801,13 +894,11 @@ async function transferSettings(file) {
   try {
     if (file) {
       const settings = JSON.parse(await file.text());
-      await afterAppearanceSaves(() => layoutSettings.afterSaves(
-        () => send("import-settings", { settings, scheme: deviceTheme() }), true), true);
+      await withSavedSettings(() => send("import-settings", { settings, scheme: deviceTheme() }), true);
       await load();
       feedback.textContent = "Settings imported.";
     } else {
-      const { settings } = await afterAppearanceSaves(() => layoutSettings.afterSaves(
-        () => send("export-settings", { scheme: deviceTheme() })));
+      const { settings } = await withSavedSettings(() => send("export-settings", { scheme: deviceTheme() }));
       download(JSON.stringify(settings, null, 2), `work-and-away-settings-${localDay()}.json`, "application/json");
       feedback.textContent = "Settings download started.";
     }

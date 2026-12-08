@@ -18,19 +18,23 @@ export const widgets = {
   recent: "Recent sessions",
 };
 
+export const graphPanels = {
+  comparison: "Period comparison",
+  projects: "Projects and tags",
+  "graph-trend": "Activity over time",
+  "graph-mix": "Activity breakdown",
+  "graph-map": "Session map",
+  "graph-heatmap": "When you’re active",
+  "graph-lengths": "Session lengths",
+  "graph-rankings": "Top activity",
+  "graph-breakdown": "Active time breakdown",
+};
+
 export const styledPanels = {
   ...widgets,
   timeline: "Timeline",
   calendar: "Calendar",
-  comparison: "Period comparison",
-  projects: "Projects and tags",
-  "graph-trend": "Graphs · Activity trend",
-  "graph-mix": "Graphs · Activity mix",
-  "graph-map": "Graphs · Session map",
-  "graph-heatmap": "Graphs · Activity heatmap",
-  "graph-lengths": "Graphs · Session lengths",
-  "graph-rankings": "Graphs · Top activity",
-  "graph-breakdown": "Graphs · Active time breakdown",
+  ...Object.fromEntries(Object.entries(graphPanels).map(([id, name]) => [id, `Graphs · ${name}`])),
   "popup-header": "Toolbar · Dashboard shortcut",
   "popup-status": "Toolbar · Tracking status",
   "popup-clock": "Toolbar · Offline clock",
@@ -57,25 +61,35 @@ export function readSiteIcons(value) {
   return [...icons.values()];
 }
 
-function readWidgets(saved) {
-  const ids = Object.keys(widgets);
-  const supplied = Array.isArray(saved.widgetOrder) ? saved.widgetOrder : [];
-  const order = [...new Set([...supplied.filter(id => Object.hasOwn(widgets, id)), ...ids])];
-  const hidden = Array.isArray(saved.hiddenWidgets) ? saved.hiddenWidgets : ["mix", "trend"];
-  const panelOverrides = {};
+function panelOrder(panels, supplied) {
+  const order = Array.isArray(supplied) ? supplied.filter(id => Object.hasOwn(panels, id)) : [];
+  return [...new Set([...order, ...Object.keys(panels)])];
+}
+
+function hiddenPanels(panels, supplied, defaults = []) {
+  const hidden = Array.isArray(supplied) ? supplied : defaults;
+  return Object.keys(panels).filter(id => hidden.includes(id));
+}
+
+function readPanelOverrides(saved) {
+  const overrides = {};
   for (const id of Object.keys(styledPanels)) {
     const panel = saved.panelOverrides?.[id];
     if (!panel) continue;
     const color = hexColor(panel.color, null);
     const transparency = numberBetween(panel.transparency, 0, 100, null);
-    if (color || transparency !== null) panelOverrides[id] = { color, transparency };
+    if (color || transparency !== null) overrides[id] = { color, transparency };
   }
-  return { widgetOrder: order, hiddenWidgets: ids.filter(id => hidden.includes(id)), panelOverrides };
+  return overrides;
 }
 
 export function readLayout(saved = {}) {
   return {
-    ...readWidgets(saved),
+    widgetOrder: panelOrder(widgets, saved.widgetOrder),
+    hiddenWidgets: hiddenPanels(widgets, saved.hiddenWidgets, ["mix", "trend"]),
+    graphOrder: panelOrder(graphPanels, saved.graphOrder),
+    hiddenGraphs: hiddenPanels(graphPanels, saved.hiddenGraphs),
+    panelOverrides: readPanelOverrides(saved),
     chartGridlines: saved.chartGridlines !== false,
     chartStroke: numberBetween(saved.chartStroke, 1, 8, 3),
     chartBars: saved.chartBars === "square" ? "square" : "rounded",

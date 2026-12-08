@@ -4,8 +4,8 @@ import { readLayout } from "./customization.js";
 import { migrateLayouts, validateLayoutLibrary } from "./layout-presets.js";
 import { readPreferences } from "./preferences.js";
 import { localDay } from "./tracking.js";
+import { SETTINGS_FORMAT } from "./backup-files.js";
 
-const format = "work-and-away-settings";
 const objectRecord = value => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 
 async function mapImages(appearance, convert) {
@@ -83,7 +83,7 @@ export async function makeSettingsFile(preferences, { appearance, layouts }) {
   const { paused, overrideUntil, backupReminder, desktopEnabled, ...portable } = saved;
   portable.backupReminder = backupReminder && { days: backupReminder.days, time: backupReminder.time };
   return {
-    format,
+    format: SETTINGS_FORMAT,
     version: 3,
     preferences: portable,
     appearance: await mapPresets(appearance,
@@ -93,7 +93,7 @@ export async function makeSettingsFile(preferences, { appearance, layouts }) {
 }
 
 export async function readSettingsFile(file, at, current, scheme) {
-  if (file?.format !== format || ![1, 2, 3].includes(file.version) || !objectRecord(file.preferences)
+  if (file?.format !== SETTINGS_FORMAT || ![1, 2, 3].includes(file.version) || !objectRecord(file.preferences)
     || !objectRecord(file.appearance) || (file.version === 1 && !objectRecord(file.appearance.popupAppearance))) {
     throw new Error("Choose a settings JSON file exported from Work & Away.");
   }

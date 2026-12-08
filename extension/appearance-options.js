@@ -1,4 +1,4 @@
-import { styledPanels, widgets } from "./customization.js";
+import { graphPanels, styledPanels, widgets } from "./customization.js";
 import { prepareImage, wallpaperPalette } from "./image-assets.js";
 import { hostFromInput } from "./preferences.js";
 import { byId, element } from "./view.js";
@@ -203,35 +203,44 @@ export function bindLayoutOptions(stage, prepare) {
   });
   controls.push(paintPanel);
 
-  let lastWidgets;
-  controls.push(() => {
-    const { widgetOrder, hiddenWidgets } = layout;
-    const key = JSON.stringify([widgetOrder, hiddenWidgets]);
-    if (lastWidgets === key) return;
-    lastWidgets = key;
-    byId("custom-widgets").replaceChildren(...widgetOrder.map((id, index) => {
-      const row = element("li");
-      const label = element("label", "appearance-toggle", widgets[id]);
-      const checked = element("input");
-      checked.type = "checkbox";
-      checked.checked = !hiddenWidgets.includes(id);
-      checked.addEventListener("change", () => {
-        const next = checked.checked ? hiddenWidgets.filter(item => item !== id) : [...hiddenWidgets, id];
-        stage({ hiddenWidgets: next });
-      });
-      label.prepend(checked);
-      const move = amount => {
-        const order = [...widgetOrder];
-        [order[index + amount], order[index]] = [order[index], order[index + amount]];
-        stage({ widgetOrder: order });
-      };
-      const actions = element("span", "input-actions");
-      actions.append(button("Earlier", () => move(-1), index === 0),
-        button("Later", () => move(1), index === widgetOrder.length - 1));
-      row.append(label, actions);
-      return row;
-    }));
-  });
+  function arrange(list, labels, orderKey, hiddenKey) {
+    let last;
+    controls.push(() => {
+      const order = layout[orderKey];
+      const hidden = layout[hiddenKey];
+      const key = JSON.stringify([order, hidden]);
+      if (last === key) return;
+      last = key;
+      byId(list).replaceChildren(...order.map((id, index) => {
+        const row = element("li");
+        const label = element("label", "appearance-toggle", labels[id]);
+        const checked = element("input");
+        checked.type = "checkbox";
+        checked.checked = !hidden.includes(id);
+        checked.addEventListener("change", () => {
+          const next = checked.checked ? hidden.filter(item => item !== id) : [...hidden, id];
+          stage({ [hiddenKey]: next });
+        });
+        label.prepend(checked);
+        const move = amount => {
+          const next = [...order];
+          [next[index + amount], next[index]] = [next[index], next[index + amount]];
+          stage({ [orderKey]: next });
+        };
+        const actions = element("span", "input-actions");
+        const earlier = button("Earlier", () => move(-1), index === 0);
+        const later = button("Later", () => move(1), index === order.length - 1);
+        earlier.setAttribute("aria-label", `Move ${labels[id]} earlier`);
+        later.setAttribute("aria-label", `Move ${labels[id]} later`);
+        actions.append(earlier, later);
+        row.append(label, actions);
+        return row;
+      }));
+    });
+  }
+
+  arrange("custom-widgets", widgets, "widgetOrder", "hiddenWidgets");
+  arrange("custom-graphs", graphPanels, "graphOrder", "hiddenGraphs");
 
   const site = byId("custom-icon-site");
   const emoji = byId("custom-icon-emoji");

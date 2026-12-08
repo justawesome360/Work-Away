@@ -23,6 +23,22 @@ export function watchLayouts(onChange, onError) {
   return refresh;
 }
 
+function arrangePanels(container, attribute, order, hidden) {
+  const panels = new Map([...container.querySelectorAll(`[${attribute}]`)]
+    .map(panel => [panel.getAttribute(attribute), panel]));
+  const reordered = [...panels.keys()].join("/") !== order.filter(id => panels.has(id)).join("/");
+  let changed = reordered;
+  for (const id of order) {
+    const panel = panels.get(id);
+    if (!panel) continue;
+    const hide = hidden.includes(id);
+    if (panel.hasAttribute("data-widget-hidden") !== hide) changed = true;
+    panel.toggleAttribute("data-widget-hidden", hide);
+    if (reordered) container.append(panel);
+  }
+  return changed;
+}
+
 export function paintLayout(layout) {
   applySiteIcons(layout.siteIcons);
   for (const panel of document.querySelectorAll("[data-widget], [data-style-panel]")) {
@@ -42,17 +58,9 @@ export function paintLayout(layout) {
   root.dataset.chartBars = layout.chartBars;
   root.dataset.chartLegend = layout.chartLegend;
   root.style.setProperty("--chart-half-stroke", `${layout.chartStroke / 2}px`);
-  const panels = new Map([...overview.querySelectorAll("[data-widget]")].map(panel => [panel.dataset.widget, panel]));
-  const before = [...panels.keys()].join("/");
-  const after = layout.widgetOrder.filter(key => panels.has(key)).join("/");
-  let changed = before !== after;
-  for (const id of layout.widgetOrder) {
-    const panel = panels.get(id);
-    if (!panel) continue;
-    const hidden = layout.hiddenWidgets.includes(id);
-    if (panel.hasAttribute("data-widget-hidden") !== hidden) changed = true;
-    panel.toggleAttribute("data-widget-hidden", hidden);
-    if (before !== after) overview.append(panel);
-  }
-  if (changed) document.dispatchEvent(new Event("widget-layout"));
+  const widgetsChanged = arrangePanels(overview, "data-widget", layout.widgetOrder, layout.hiddenWidgets);
+  const graphsChanged = arrangePanels(byId("graphs-content"), "data-graph-panel", layout.graphOrder, layout.hiddenGraphs);
+  byId("graphs-layout-empty").hidden = layout.hiddenGraphs.length !== layout.graphOrder.length;
+  if (widgetsChanged) document.dispatchEvent(new Event("widget-layout"));
+  if (graphsChanged) document.dispatchEvent(new Event("graph-layout"));
 }

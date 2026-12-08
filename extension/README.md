@@ -28,7 +28,7 @@ Use the arrows beside the date to browse one day at a time. Select the date labe
 
 Use **Show dashboard** at the top of the toolbar popup. The popup also shows activity and top sites for today or the past seven days and provides shortcuts to the timeline and settings.
 
-Open **Totals** to choose a Monday–Sunday week or a calendar month. The period total is above a tile for each date. Active time and short idle count by default. Use **Include short idle** and **Include long idle** to adjust both the period and daily totals. **Copy hours** copies the period total for a spreadsheet cell. **Copy daily hours** copies one row per day with the date and decimal hours in separate columns. For example, 7 hours and 30 minutes copies as `7.50`.
+Open **Totals** to choose a week, month, year, or custom date range. Choose **Group by** to see daily, weekly, monthly, or yearly tiles within that range. Weeks start Monday. Year view opens with monthly tiles until you choose a grouping. Active time and short idle count by default. Use **Include short idle** and **Include long idle** to adjust the period total and every tile. **Copy hours** copies the period total for one spreadsheet cell. The copy button above the tiles copies every group in the selected range as two columns, period and decimal hours. For example, 7 hours and 30 minutes copies as `7.50`.
 
 ## Clock in for offline work
 
@@ -44,7 +44,7 @@ Open **Graphs** and choose a date range. Switch between stacked bars and line tr
 
 In **Top activity** and **Active time breakdown**, choose websites, categories, or recorded tab titles. In the ring chart's Categories view, expand a category to see its leading websites. Select a chart bar, time block, or legend entry to open the matching sessions in Timeline. Graphs uses history from this browser profile.
 
-The trend, activity breakdown, session map, heatmap, and session lengths each have their own **Websites**, **Categories**, and **Tab titles** controls. Choose a group from the picker or select **All activity**. The **Timeline** button opens the selected group's entries. Clicking a plotted value also applies that time, phase, or duration filter. The Overview activity chart supports the same group picker.
+The trend, activity breakdown, session map, heatmap, and session lengths each have their own **Websites**, **Categories**, and **Tab titles** controls. The trend and activity breakdown open in Websites with a separate series for each of the top five websites, plus any remaining websites, offline work, and idle time. Choose a group from the picker or select **All activity**. The **Timeline** button opens the selected group's entries. Clicking a plotted value also applies that time, phase, or duration filter. The Overview activity chart supports the same group picker.
 
 ## Edit and organize your history
 
@@ -52,11 +52,13 @@ Use **Timeline → Add entry** to record a call, offline work, or a break. Open 
 
 **Show tab titles** is on by default in the timeline. Use the checkbox to choose whether to save and display titles for active work entries. Long titles appear shortened beneath the website. Hover over a title or click it to see the full title and session details. Saved titles stay in your browser profile and are included in history backups.
 
+Sort Timeline by newest, oldest, shortest, or longest. Turn on **Combine website sessions** and choose whether to match by website or by website and tab title. Each group shows the sum of the matching sessions. Expand a group to see and edit its individual entries. CSV export includes those original entries.
+
 In **Settings → Reporting**, assign a category to a website and its subdomains. A specific website rule takes priority over a broader one. A category on an individual entry overrides its website rule. The dashboard shows active work by category. Reporting also includes optional daily and weekly goals for active work and an option to show the combined total in the toolbar popup. Weekly goals start on Monday.
 
 In **Settings → Tracking**, choose days and local tracking hours. An overnight window continues into the next day, and matching start and end times run until the same time the next day. The tracker closes any open session or break when scheduled tracking ends. Select **Track for 1 hour** in the dashboard or popup to temporarily track outside those hours. During a live gap, the timer shows the elapsed time and how it counts.
 
-In **Settings → History**, use **Back up JSON** to download your sessions, corrections, and website categories. Turn on **Backup reminders** to see a badge on the toolbar icon and a reminder in the dashboard and popup. Starting a backup download resets the reminder. Previous JSON backups can still be merged into this version.
+On **Overview**, **Quick backup** downloads settings and history in one JSON file. Open **Backup and restore** to download just one part or restore the parts you choose from a combined backup or separate JSON files. History merges into this browser and settings apply the saved preferences, appearance presets, and layouts. In **Settings → History**, turn on **Backup reminders** to see a badge on the toolbar icon and a reminder in the dashboard and popup. Starting a backup that includes history resets the reminder.
 
 ## Appearance
 
@@ -100,7 +102,7 @@ Use **Export preset** to share a single saved appearance, including its backgrou
 
 ## Layout
 
-Open **Layout** from the sidebar. Reorder or hide Overview widgets, style individual panels, customize graphs, or assign an emoji or image to a website. Click **Save layout** to apply your edits. **New layout** copies the current saved layout. Use **Active layout** to switch between your named layouts. The selection carries across theme previews and automatic theme changes.
+Open **Layout** from the sidebar. Reorder or hide cards under **Overview widgets** or **Graph panels**, style individual panels, customize graphs, or assign an emoji or image to a website. Click **Save layout** to apply your edits. **New layout** copies the current saved layout. Use **Active layout** to switch between your named layouts. The selection carries across theme previews and automatic theme changes.
 
 On upgrade, distinct layouts previously saved with themes become named layouts. The layout from the theme in use when you first open the extension becomes the active one.
 

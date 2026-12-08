@@ -12,7 +12,13 @@ export function bucketName(item) {
   return item.from === item.to ? dateLabel(item.from) : `${dateLabel(item.from)} – ${dateLabel(item.to)}`;
 }
 
-function addCurves(plot, buckets, phases, ceiling) {
+function chartSegment(classes, color) {
+  const segment = element("span", classes);
+  if (color) segment.style.setProperty("--chart-color", color);
+  return segment;
+}
+
+function addCurves(plot, buckets, phases, ceiling, colors) {
   const curves = element("div", "chart-curves");
   curves.ariaHidden = "true";
   for (const phase of phases) {
@@ -22,7 +28,7 @@ function addCurves(plot, buckets, phases, ceiling) {
     }));
     const top = points.map(({ x, y }) => `${x}% calc(${y}% - var(--chart-half-stroke, 1.5px))`);
     const bottom = points.reverse().map(({ x, y }) => `${x}% calc(${y}% + var(--chart-half-stroke, 1.5px))`);
-    const line = element("span", `chart-curve chart-segment ${phase}`);
+    const line = chartSegment(`chart-curve chart-segment ${phase}`, colors[phase]);
     line.style.clipPath = `polygon(${[...top, ...bottom].join(",")})`;
     curves.append(line);
   }
@@ -34,6 +40,7 @@ export function renderActivityChart(container, buckets, {
   onSelect,
   onInspect,
   labels = PHASE_LABELS,
+  colors = {},
   mode = "bars",
 }) {
   if (!phases.length) {
@@ -58,12 +65,13 @@ export function renderActivityChart(container, buckets, {
   grid.style.setProperty("--columns", buckets.length);
   const plot = element("div", "plot");
   const dates = element("div", "chart-dates");
-  if (isLine) addCurves(plot, buckets, drawnPhases, ceiling);
+  if (isLine) addCurves(plot, buckets, drawnPhases, ceiling, colors);
 
   const spacing = Math.ceil(buckets.length / 7);
   buckets.forEach((item, index) => {
     const name = bucketName(item);
-    const details = phases.map(phase => `${labels[phase]} ${duration(item[phase], true)}`);
+    const details = phases.filter(phase => item[phase]).map(phase => `${labels[phase]} ${duration(item[phase], true)}`);
+    if (!details.length) details.push("No recorded time");
     const button = element("button", "chart-column");
     button.type = "button";
     button.title = [name, ...details].join("\n");
@@ -75,7 +83,7 @@ export function renderActivityChart(container, buckets, {
     }
     if (isLine) {
       for (const phase of drawnPhases) {
-        const point = element("span", `chart-point chart-segment ${phase}`);
+        const point = chartSegment(`chart-point chart-segment ${phase}`, colors[phase]);
         point.style.bottom = `${100 * item[phase] / ceiling}%`;
         button.append(point);
       }
@@ -84,7 +92,7 @@ export function renderActivityChart(container, buckets, {
       stack.style.height = `${height(item) * 100 / ceiling}%`;
       for (const phase of phases) {
         if (!item[phase]) continue;
-        const bar = element("span", `chart-segment ${phase}`);
+        const bar = chartSegment(`chart-segment ${phase}`, colors[phase]);
         bar.style.flexGrow = item[phase];
         stack.append(bar);
       }

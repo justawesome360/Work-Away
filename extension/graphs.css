@@ -7,7 +7,8 @@
 .graph-card, .graph-status { padding: 17px 19px; }
 .graph-card .card-header { flex-wrap: wrap; }
 .graph-wide { grid-column: 1 / -1; }
-.graph-status { color: var(--muted); }
+.graph-status { color: var(--muted); margin-bottom: 14px; }
+#graphs-panel:has(#graphs-layout-empty:not([hidden])) #graphs-status { display: none; }
 .graph-switch button { min-height: 25px; padding: 3px 9px; font-size: calc(12px * var(--text-scale, 1)); }
 .graph-group-controls, .graph-group-fields {
   display: flex;
@@ -36,7 +37,9 @@
   color: var(--muted);
   font-size: calc(12px * var(--text-scale, 1));
 }
-.graph-key > span, .graph-lane-label { display: inline-flex; align-items: center; gap: 6px; }
+.graph-key > span, .graph-lane-label { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.graph-key > span { max-width: 100%; }
+.graph-key-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .graph-swatch {
   display: inline-block;
   flex: 0 0 auto;

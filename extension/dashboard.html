@@ -25,10 +25,13 @@
   <a class="skip-link" href="#main">Skip to content</a>
   <aside class="rail">
     <div class="rail-content">
-      <a class="brand" href="#overview">
-        <img class="brand-mark" src="icons/128.png" width="36" height="36" alt="">
-        <span>Work &amp; Away</span>
-      </a>
+      <div class="rail-brand">
+        <a class="brand" href="#overview">
+          <img class="brand-mark" src="icons/128.png" width="36" height="36" alt="">
+          <span>Work &amp; Away</span>
+        </a>
+        <a class="text-link rail-about" href="#about-settings">About</a>
+      </div>
       <nav class="navigation" aria-label="Dashboard">
         <a href="#overview" data-page="overview" aria-current="page"><span class="icon" aria-hidden="true">bar_chart</span>Overview</a>
         <a href="#timeline" data-page="timeline"><span class="icon" aria-hidden="true">history</span>Timeline</a>
@@ -52,9 +55,6 @@
         <p id="page-contents-title">On this page</p>
         <ul id="page-contents-list"></ul>
       </nav>
-      <div class="rail-footer">
-        <a class="text-link" href="#about-settings">About Work &amp; Away</a>
-      </div>
     </div>
   </aside>
 
@@ -73,6 +73,10 @@
         <button class="button primary" type="button" id="export" disabled>
           <span class="icon" aria-hidden="true">download</span>Export CSV
         </button>
+        <div class="input-actions" id="overview-backup-actions" role="group" aria-label="Backup tools">
+          <button class="button secondary" type="button" id="quick-backup"><span class="icon" aria-hidden="true">download</span>Quick backup</button>
+          <button class="button secondary" type="button" id="advanced-backup" aria-haspopup="dialog">Backup and restore</button>
+        </div>
       </div>
     </header>
     <p class="alert" id="report-error" role="alert" hidden></p>
@@ -243,7 +247,10 @@
           <label class="sr-only" for="tag-filter">Tag</label>
           <select id="tag-filter"><option value="">All tags</option></select>
           <label class="sr-only" for="sort">Sort sessions</label>
-          <select id="sort" autocomplete="off"><option value="newest" selected>Newest first</option><option value="oldest">Oldest first</option></select>
+          <select id="sort" autocomplete="off">
+            <option value="newest" selected>Newest first</option><option value="oldest">Oldest first</option>
+            <option value="shortest">Shortest first</option><option value="longest">Longest first</option>
+          </select>
           <button class="button secondary" id="review-idle" type="button" disabled>Review idle</button>
           <button class="button primary" id="add-entry" type="button" disabled>
             <span class="icon" aria-hidden="true">add</span>Add entry
@@ -253,6 +260,13 @@
       <div class="timeline-tab-option" id="timeline-titles" data-page-section="Tab titles" role="group" aria-label="Tab title settings">
         <label class="check-label"><input id="show-tab-titles" type="checkbox" aria-describedby="tab-titles-help" checked>Show tab titles</label>
         <span id="tab-titles-help">Saves page titles for new work entries in this browser.</span>
+      </div>
+      <div class="input-actions timeline-group-option" role="group" aria-label="Combine sessions">
+        <label class="check-label"><input id="combine-sessions" type="checkbox">Combine website sessions</label>
+        <label class="input-actions" id="timeline-match-field" hidden>Match by <select id="timeline-match">
+          <option value="title" selected>Website and tab title</option>
+          <option value="site">Website</option>
+        </select></label>
       </div>
       <div class="results-label" id="timeline-results" data-page-section="Sessions" role="group" aria-label="Session results">
         <span id="results-count" aria-live="polite"></span>
@@ -296,22 +310,21 @@
     </section>
 
     <section id="graphs-panel" hidden aria-label="Activity graphs">
-      <div class="overview-grid additional-reports">
-        <section class="card settings-card" id="period-comparison" data-page-section="Period comparison" data-style-panel="comparison" aria-labelledby="compare-heading">
+      <p class="card graph-status" id="graphs-status" role="status">Loading graphs…</p>
+      <p class="card graph-status" id="graphs-layout-empty" hidden>All graph panels are hidden. <a class="text-link" href="#layout-graph-panels">Show panels in Layout</a></p>
+      <div class="graphs-grid" id="graphs-content">
+        <section class="card settings-card" id="period-comparison" data-page-section="Period comparison" data-graph-panel="comparison" data-style-panel="comparison" aria-labelledby="compare-heading">
           <header class="card-header"><div><h2 id="compare-heading">Period comparison</h2><p id="compare-range"></p></div></header>
           <div id="compare-content" aria-live="polite"></div>
         </section>
-        <section class="card settings-card" id="projects-and-tags" data-page-section="Projects and tags" data-style-panel="projects" aria-labelledby="group-summary-heading">
+        <section class="card settings-card" id="projects-and-tags" data-page-section="Projects and tags" data-graph-panel="projects" data-style-panel="projects" aria-labelledby="group-summary-heading">
           <header class="card-header"><h2 id="group-summary-heading">Projects and tags</h2><div class="segmented" role="group" aria-label="Group report">
             <button type="button" data-group-report="project" aria-pressed="true">Projects</button>
             <button type="button" data-group-report="tag" aria-pressed="false">Tags</button>
           </div></header>
           <ul id="group-summary" class="goal-list"></ul>
         </section>
-      </div>
-      <p class="card graph-status" id="graphs-status" role="status">Loading graphs…</p>
-      <div class="graphs-grid" id="graphs-content" hidden>
-        <section class="card graph-card" id="trend-card" data-page-section="Activity over time" data-style-panel="graph-trend" aria-labelledby="trend-heading">
+        <section class="card graph-card" id="trend-card" data-page-section="Activity over time" data-graph-panel="graph-trend" data-style-panel="graph-trend" aria-labelledby="trend-heading" hidden>
           <header class="card-header">
             <div><h2 id="trend-heading">Activity over time</h2><p id="graph-scale"></p></div>
             <div class="segmented graph-switch" id="graph-trend-modes" role="group" aria-label="Trend chart type">
@@ -320,22 +333,18 @@
             </div>
           </header>
           <div class="graph-body">
-            <div class="graph-key">
-              <span><i class="graph-swatch work" aria-hidden="true"></i>Active</span>
-              <span><i class="graph-swatch pause" aria-hidden="true"></i>Short idle</span>
-              <span><i class="graph-swatch idle" aria-hidden="true"></i>Long idle</span>
-            </div>
+            <div class="graph-key" id="trend-key"></div>
             <div class="chart graph-trend" id="graph-trend"></div>
             <p class="graph-inspector" id="trend-inspector" aria-hidden="true"></p>
           </div>
         </section>
 
-        <section class="card graph-card" id="mix-card" data-page-section="Activity breakdown" data-style-panel="graph-mix" aria-labelledby="mix-heading">
+        <section class="card graph-card" id="mix-card" data-page-section="Activity breakdown" data-graph-panel="graph-mix" data-style-panel="graph-mix" aria-labelledby="mix-heading" hidden>
           <header class="card-header"><h2 id="mix-heading">Activity breakdown</h2></header>
           <div class="graph-body" id="graph-mix"></div>
         </section>
 
-        <section class="card graph-card graph-wide" id="session-map-card" data-page-section="Session map" data-style-panel="graph-map" aria-labelledby="session-map-heading">
+        <section class="card graph-card graph-wide" id="session-map-card" data-page-section="Session map" data-graph-panel="graph-map" data-style-panel="graph-map" aria-labelledby="session-map-heading" hidden>
           <header class="card-header">
             <div><h2 id="session-map-heading">Session map</h2><p>Recorded time blocks during the day</p></div>
             <div class="graph-field" id="graph-day-field">
@@ -345,17 +354,17 @@
           <div class="graph-body" id="graph-sessions"></div>
         </section>
 
-        <section class="card graph-card" id="heatmap-card" data-page-section="When you’re active" data-style-panel="graph-heatmap" aria-labelledby="heatmap-heading">
+        <section class="card graph-card" id="heatmap-card" data-page-section="When you’re active" data-graph-panel="graph-heatmap" data-style-panel="graph-heatmap" aria-labelledby="heatmap-heading" hidden>
           <header class="card-header"><div><h2 id="heatmap-heading">When you’re active</h2><p>Active time by weekday and local hour</p></div></header>
           <div class="graph-body" id="graph-heatmap"></div>
         </section>
 
-        <section class="card graph-card" id="lengths-card" data-page-section="Session lengths" data-style-panel="graph-lengths" aria-labelledby="lengths-heading">
+        <section class="card graph-card" id="lengths-card" data-page-section="Session lengths" data-graph-panel="graph-lengths" data-style-panel="graph-lengths" aria-labelledby="lengths-heading" hidden>
           <header class="card-header"><div><h2 id="lengths-heading">Session lengths</h2><p>Active entries by duration</p></div></header>
           <div class="graph-body" id="graph-lengths"></div>
         </section>
 
-        <section class="card graph-card" id="rankings-card" data-page-section="Top activity" data-style-panel="graph-rankings" aria-labelledby="rankings-heading">
+        <section class="card graph-card" id="rankings-card" data-page-section="Top activity" data-graph-panel="graph-rankings" data-style-panel="graph-rankings" aria-labelledby="rankings-heading" hidden>
           <header class="card-header">
             <div><h2 id="rankings-heading">Top activity</h2><p id="graph-rank-description">Ranked by active time</p></div>
             <div class="segmented graph-switch" id="graph-rank-modes" role="group" aria-label="Group active time by">
@@ -367,7 +376,7 @@
           <div id="graph-rankings"></div>
         </section>
 
-        <section class="card graph-card" id="categories-graph-card" data-page-section="Active time breakdown" data-style-panel="graph-breakdown" aria-labelledby="categories-graph-heading">
+        <section class="card graph-card" id="categories-graph-card" data-page-section="Active time breakdown" data-graph-panel="graph-breakdown" data-style-panel="graph-breakdown" aria-labelledby="categories-graph-heading" hidden>
           <header class="card-header">
             <div><h2 id="categories-graph-heading">Active time breakdown</h2><p id="graph-breakdown-description">Categories inside · Websites outside</p></div>
             <div class="segmented graph-switch" id="graph-breakdown-modes" role="group" aria-label="Group the ring chart by">
@@ -385,19 +394,34 @@
       <section class="card settings-card" id="totals-period" data-page-section="Period" aria-labelledby="totals-period-title">
         <header class="card-header">
           <div><h2 id="totals-period-title">Period</h2><p id="totals-range" aria-live="polite"></p></div>
-          <div class="segmented" role="group" aria-label="Period length">
+          <div class="segmented totals-period-modes" role="group" aria-label="Date range">
             <button type="button" data-totals-period="week" aria-pressed="true">Week</button>
             <button type="button" data-totals-period="month" aria-pressed="false">Month</button>
+            <button type="button" data-totals-period="year" aria-pressed="false">Year</button>
+            <button type="button" data-totals-period="custom" aria-pressed="false">Custom</button>
           </div>
         </header>
-        <div class="input-actions">
-          <div class="totals-period-picker">
-            <button class="icon-button secondary" type="button" id="totals-previous" aria-label="Previous week"><span class="icon" aria-hidden="true">chevron_left</span></button>
-            <input type="date" id="totals-week" min="0001-01-01" aria-label="Week of" aria-describedby="totals-range">
-            <input type="month" id="totals-month" min="0001-01" aria-label="Month" aria-describedby="totals-range" hidden>
-            <button class="icon-button secondary" type="button" id="totals-next" aria-label="Next week"><span class="icon" aria-hidden="true">chevron_right</span></button>
+        <div class="input-actions totals-controls">
+          <div class="input-actions" id="totals-fixed-range">
+            <div class="totals-period-picker">
+              <button class="icon-button secondary" type="button" id="totals-previous" aria-label="Previous week"><span class="icon" aria-hidden="true">chevron_left</span></button>
+              <input type="date" id="totals-week" min="0001-01-01" aria-label="Week of" aria-describedby="totals-range">
+              <input type="month" id="totals-month" min="0001-01" aria-label="Month" aria-describedby="totals-range" hidden>
+              <input type="number" id="totals-year" min="1" step="1" aria-label="Year" aria-describedby="totals-range" hidden>
+              <button class="icon-button secondary" type="button" id="totals-next" aria-label="Next week"><span class="icon" aria-hidden="true">chevron_right</span></button>
+            </div>
+            <button class="button subtle small" type="button" id="totals-current">This week</button>
           </div>
-          <button class="button subtle small" type="button" id="totals-current">This week</button>
+          <div class="input-actions totals-custom-range" id="totals-custom-range" hidden>
+            <label>From <input type="date" id="totals-from" min="0001-01-01"></label>
+            <label>Through <input type="date" id="totals-to" min="0001-01-01"></label>
+          </div>
+          <label class="input-actions">Group by <select id="totals-group">
+            <option value="day">Daily</option>
+            <option value="week">Weekly</option>
+            <option value="month">Monthly</option>
+            <option value="year">Yearly</option>
+          </select></label>
         </div>
       </section>
       <section class="card settings-card" id="totals-summary" data-page-section="Total hours" aria-labelledby="totals-heading">
@@ -425,7 +449,7 @@
         </div>
         <p class="field-help" id="totals-status" role="status" hidden></p>
       </section>
-      <section class="card settings-card" id="totals-daily" data-page-section="Daily hours" aria-labelledby="totals-daily-heading">
+      <section class="card settings-card" id="totals-daily" data-page-section="Grouped hours" aria-labelledby="totals-daily-heading">
         <header class="card-header totals-summary-header">
           <h2 id="totals-daily-heading">Daily hours</h2>
           <button class="button secondary" type="button" id="totals-copy-days" disabled>Copy daily hours</button>
@@ -433,6 +457,11 @@
         <p id="totals-daily-feedback" class="save-feedback" role="status"></p>
         <textarea class="totals-daily-text" id="totals-daily-text" aria-label="Dates and decimal hours" rows="5" readonly hidden></textarea>
         <ul class="totals-day-grid" id="totals-days"></ul>
+        <div class="pagination" id="totals-pages" hidden>
+          <button class="button secondary small" type="button" id="totals-less">Previous</button>
+          <span id="totals-page-count" aria-live="polite"></span>
+          <button class="button secondary small" type="button" id="totals-more">Next</button>
+        </div>
       </section>
     </section>
 
@@ -1088,6 +1117,13 @@
           <ol id="custom-widgets" class="settings-list"></ol>
         </fieldset>
       </section>
+      <section class="card settings-card" id="layout-graph-panels" data-page-section="Graph panels">
+        <header class="card-header"><h2 id="layout-graph-panels-title">Graph panels</h2></header>
+        <fieldset class="appearance-fields editable-rows" data-layout-controls aria-labelledby="layout-graph-panels-title" disabled>
+          <p class="field-help">Choose which panels appear on Graphs and move them into the order you want.</p>
+          <ol id="custom-graphs" class="settings-list"></ol>
+        </fieldset>
+      </section>
       <section class="card settings-card" id="layout-panel-style" data-page-section="Individual panel style">
         <header class="card-header"><h2 id="layout-panel-style-title">Individual panel style</h2></header>
         <fieldset class="appearance-fields editable-rows" data-layout-controls aria-labelledby="layout-panel-style-title" disabled>
@@ -1369,6 +1405,37 @@
       </section>
     </section>
   </main>
+
+  <dialog id="backup-dialog" aria-labelledby="backup-dialog-heading">
+    <header class="card-header">
+      <h2 id="backup-dialog-heading">Backup and restore</h2>
+      <button class="button subtle small" type="button" id="backup-dialog-close">Close</button>
+    </header>
+    <form id="backup-download-form" class="settings-block">
+      <h3>Create a backup</h3>
+      <div class="input-actions">
+        <label for="backup-scope">Include</label>
+        <select id="backup-scope">
+          <option value="both">Settings and history</option>
+          <option value="settings">Settings only</option>
+          <option value="history">History only</option>
+        </select>
+        <button class="button primary" type="submit" id="backup-download">Download backup</button>
+      </div>
+      <p id="backup-download-status" class="save-feedback" role="status"></p>
+    </form>
+    <form id="backup-restore-form" class="settings-block">
+      <h3>Restore from files</h3>
+      <p class="field-help" id="restore-help">Choose a combined backup or separate settings and history JSON files. History merges with your records. Settings replace your saved preferences, themes, and layouts.</p>
+      <label class="backup-file-label">Backup files<input id="restore-files" type="file" multiple accept=".json,application/json" aria-describedby="restore-help"></label>
+      <div class="input-actions">
+        <label for="restore-scope">Restore</label>
+        <select id="restore-scope" disabled><option value="">Choose backup files</option></select>
+        <button class="button secondary" type="submit" id="restore-backup" disabled>Restore selected</button>
+      </div>
+      <p id="backup-restore-status" class="save-feedback" role="status"></p>
+    </form>
+  </dialog>
 
   <dialog id="preset-name-dialog" aria-labelledby="preset-name-heading">
     <form id="preset-name-form">

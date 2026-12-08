@@ -45,8 +45,6 @@ export function workByCategory(sessions, rules, { includeSites = false } = {}) {
   return [...groups.values()].sort((a, b) => b.elapsed - a.elapsed || a.name.localeCompare(b.name));
 }
 
-const emptyTotals = () => ({ work: 0, pause: 0, idle: 0 });
-
 export function* hourlySlices({ start, end }) {
   for (let at = start; at < end;) {
     const date = new Date(at);
@@ -57,12 +55,13 @@ export function* hourlySlices({ start, end }) {
   }
 }
 
-export function activityBuckets(sessions, from, to) {
+export function activityBuckets(sessions, from, to, keys = ["work", "pause", "idle"], seriesFor = phaseOf) {
+  const emptyTotals = () => Object.fromEntries(keys.map(key => [key, 0]));
   if (from === to) {
     const hours = Array.from({ length: 24 }, (_, hour) => ({ hour, ...emptyTotals() }));
     for (const row of sessions) {
-      const phase = phaseOf(row);
-      for (const { hour, elapsed } of hourlySlices(row)) hours[hour][phase] += elapsed;
+      const series = seriesFor(row);
+      for (const { hour, elapsed } of hourlySlices(row)) hours[hour][series] += elapsed;
     }
     return hours;
   }
@@ -77,7 +76,7 @@ export function activityBuckets(sessions, from, to) {
   for (const row of sessions) {
     const index = Math.floor((daysInRange(from, row.day) - 1) / width);
     const bucket = buckets[index];
-    if (bucket) bucket[phaseOf(row)] += row.end - row.start;
+    if (bucket) bucket[seriesFor(row)] += row.end - row.start;
   }
   return buckets;
 }

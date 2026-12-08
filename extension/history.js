@@ -120,6 +120,24 @@ function transactionDone(transaction) {
   });
 }
 
+function writeCheckpoint(tracker, sessions, { state, changes }) {
+  tracker.put(state, "state");
+  for (const session of changes) {
+    if (session.end > session.start) sessions.put(session);
+    else sessions.delete([session.day, session.id]);
+  }
+}
+
+function writePersonalization(tracker, { appearance, layouts }) {
+  tracker.put(appearance, "appearance");
+  tracker.put(layouts, "layouts");
+}
+
+function notifyPersonalization() {
+  appearanceUpdates().postMessage(null);
+  layoutUpdates().postMessage(null);
+}
+
 export async function saveTracking({ state, changes, edits = [] }, preferences, personalization) {
   const db = await database();
   const stores = ["sessions", "tracking"];
@@ -127,26 +145,16 @@ export async function saveTracking({ state, changes, edits = [] }, preferences, 
   const transaction = db.transaction(stores, "readwrite");
   const saved = transactionDone(transaction);
   const sessions = transaction.objectStore("sessions");
-  for (const session of changes) {
-    if (session.end > session.start) sessions.put(session);
-    else sessions.delete([session.day, session.id]);
-  }
   const tracker = transaction.objectStore("tracking");
-  tracker.put(state, "state");
+  writeCheckpoint(tracker, sessions, { state, changes });
   if (preferences) tracker.put(preferences, "preferences");
-  if (personalization) {
-    tracker.put(personalization.appearance, "appearance");
-    tracker.put(personalization.layouts, "layouts");
-  }
+  if (personalization) writePersonalization(tracker, personalization);
   if (edits.length) {
     const entries = transaction.objectStore("edits");
     for (const entry of edits) entries.put(entry);
   }
   await saved;
-  if (personalization) {
-    appearanceUpdates().postMessage(null);
-    layoutUpdates().postMessage(null);
-  }
+  if (personalization) notifyPersonalization();
 }
 
 export async function sessionsForRange(from, to) {
@@ -189,17 +197,19 @@ export async function saveEdits(entries) {
   await saved;
 }
 
-export async function mergeHistory(incoming, liveIds, edits, preferences, notes, syncDevice) {
+export async function mergeHistory(incoming, liveIds, edits, preferences, notes, { syncDevice, checkpoint, personalization } = {}) {
   const db = await database();
   const transaction = db.transaction(["sessions", "edits", "tracking"], "readwrite");
   const done = transactionDone(transaction);
   const store = transaction.objectStore("sessions");
+  const tracker = transaction.objectStore("tracking");
+  if (checkpoint) writeCheckpoint(tracker, store, checkpoint);
   const request = store.getAll();
   const editStore = transaction.objectStore("edits");
   for (const entry of edits) editStore.put(entry);
-  const tracker = transaction.objectStore("tracking");
   if (preferences) tracker.put(preferences, "preferences");
   if (notes) tracker.put(notes, "daily-notes");
+  if (personalization) writePersonalization(tracker, personalization);
   let added = 0;
   let extended = 0;
 
@@ -237,6 +247,7 @@ export async function mergeHistory(incoming, liveIds, edits, preferences, notes,
   };
 
   await done;
+  if (personalization) notifyPersonalization();
   return { added, extended };
 }
 
