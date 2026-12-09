@@ -413,9 +413,11 @@ a { color: inherit; text-decoration: none; }
 .range-bar { justify-content: space-between; margin-bottom: 18px; }
 .page-header > .range-bar { flex: 1 0 100%; margin-bottom: 0; }
 .segmented { display: inline-flex; align-items: stretch; gap: 3px; padding: 4px; background: var(--soft); border: 1px solid var(--border); border-radius: calc(10px * var(--corner-scale, 1)); }
-.segmented button { padding: 5px 13px; min-height: 30px; border: 0; border-radius: calc(7px * var(--corner-scale, 1)); color: var(--muted); font-size: calc(13px * var(--text-scale, 1)); font-weight: 600; background: transparent; }
-.segmented button:hover { color: var(--ink); }
-.segmented button[aria-pressed="true"] { color: var(--accent); background: var(--surface); box-shadow: 0 1px 3px #1d276a19; }
+.segmented :is(button, a) { padding: 5px 13px; min-height: 30px; border: 0; border-radius: calc(7px * var(--corner-scale, 1)); color: var(--muted); font-size: calc(13px * var(--text-scale, 1)); font-weight: 600; background: transparent; }
+.segmented :is(button, a):hover { color: var(--ink); }
+.segmented :is(button[aria-pressed="true"], a[aria-current="page"]) { color: var(--accent); background: var(--surface); box-shadow: 0 1px 3px #1d276a19; }
+.insights-tabs { flex-wrap: wrap; max-width: 100%; margin-top: 12px; }
+.insights-tabs a { display: inline-flex; align-items: center; }
 .range-bar .segmented { flex-wrap: wrap; max-width: 100%; }
 .day-picker { display: inline-flex; align-items: stretch; }
 .segmented .day-arrow { display: inline-grid; place-items: center; width: 28px; padding: 0; }

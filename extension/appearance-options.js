@@ -1,4 +1,4 @@
-import { graphPanels, styledPanels, widgets } from "./customization.js";
+import { graphPanels, insightViews, styledPanels, widgets } from "./customization.js";
 import { prepareImage, wallpaperPalette } from "./image-assets.js";
 import { hostFromInput } from "./preferences.js";
 import { byId, element } from "./view.js";
@@ -207,21 +207,23 @@ export function bindLayoutOptions(stage, prepare) {
     let last;
     controls.push(() => {
       const order = layout[orderKey];
-      const hidden = layout[hiddenKey];
+      const hidden = hiddenKey ? layout[hiddenKey] : [];
       const key = JSON.stringify([order, hidden]);
       if (last === key) return;
       last = key;
       byId(list).replaceChildren(...order.map((id, index) => {
         const row = element("li");
-        const label = element("label", "appearance-toggle", labels[id]);
-        const checked = element("input");
-        checked.type = "checkbox";
-        checked.checked = !hidden.includes(id);
-        checked.addEventListener("change", () => {
-          const next = checked.checked ? hidden.filter(item => item !== id) : [...hidden, id];
-          stage({ [hiddenKey]: next });
-        });
-        label.prepend(checked);
+        const label = hiddenKey ? element("label", "appearance-toggle", labels[id]) : element("span", "", labels[id]);
+        if (hiddenKey) {
+          const checked = element("input");
+          checked.type = "checkbox";
+          checked.checked = !hidden.includes(id);
+          checked.addEventListener("change", () => {
+            const next = checked.checked ? hidden.filter(item => item !== id) : [...hidden, id];
+            stage({ [hiddenKey]: next });
+          });
+          label.prepend(checked);
+        }
         const move = amount => {
           const next = [...order];
           [next[index + amount], next[index]] = [next[index], next[index + amount]];
@@ -240,6 +242,7 @@ export function bindLayoutOptions(stage, prepare) {
   }
 
   arrange("custom-widgets", widgets, "widgetOrder", "hiddenWidgets");
+  arrange("custom-insights-tabs", insightViews, "insightOrder");
   arrange("custom-graphs", graphPanels, "graphOrder", "hiddenGraphs");
 
   const site = byId("custom-icon-site");

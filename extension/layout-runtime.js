@@ -23,7 +23,7 @@ export function watchLayouts(onChange, onError) {
   return refresh;
 }
 
-function arrangePanels(container, attribute, order, hidden) {
+function arrangePanels(container, attribute, order, hidden = []) {
   const panels = new Map([...container.querySelectorAll(`[${attribute}]`)]
     .map(panel => [panel.getAttribute(attribute), panel]));
   const reordered = [...panels.keys()].join("/") !== order.filter(id => panels.has(id)).join("/");
@@ -59,8 +59,10 @@ export function paintLayout(layout) {
   root.dataset.chartLegend = layout.chartLegend;
   root.style.setProperty("--chart-half-stroke", `${layout.chartStroke / 2}px`);
   const widgetsChanged = arrangePanels(overview, "data-widget", layout.widgetOrder, layout.hiddenWidgets);
+  const insightsChanged = arrangePanels(byId("insights-tabs"), "data-page", layout.insightOrder);
   const graphsChanged = arrangePanels(byId("graphs-content"), "data-graph-panel", layout.graphOrder, layout.hiddenGraphs);
   byId("graphs-layout-empty").hidden = layout.hiddenGraphs.length !== layout.graphOrder.length;
   if (widgetsChanged) document.dispatchEvent(new Event("widget-layout"));
+  if (insightsChanged) document.dispatchEvent(new Event("insights-layout"));
   if (graphsChanged) document.dispatchEvent(new Event("graph-layout"));
 }

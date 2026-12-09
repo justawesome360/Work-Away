@@ -19,9 +19,10 @@ import { bindFocusTimer } from "./focus-ui.js";
 import { bindOfflineClock } from "./offline-clock-ui.js";
 import { bindLayoutSettings } from "./layout-settings.js";
 import { bindChartGrouping, createChartGroups } from "./chart-grouping.js";
+import { insightViews } from "./customization.js";
 
 const PAGE_SIZE = 30;
-const headings = { overview: "Overview", timeline: "Timeline", graphs: "Graphs", calendar: "Calendar", totals: "Totals",
+const headings = { overview: "Overview", timeline: "Timeline", ...insightViews,
   appearance: "Appearance", layout: "Layout", backups: "Backups", settings: "Settings", about: "About" };
 const pageDescriptions = {
   totals: "Grouped hours for your spreadsheet",
@@ -33,6 +34,7 @@ const pageDescriptions = {
 const pagePanels = Object.fromEntries(Object.keys(headings).map(name => [name, byId(`${name}-panel`)]));
 const sectionPages = new Map(Object.entries(pagePanels).flatMap(([name, panel]) =>
   Array.from(panel.querySelectorAll("[data-page-section]"), section => [section.id, name])));
+const insightsTabs = byId("insights-tabs");
 const contentsNav = byId("page-contents");
 const contentsList = byId("page-contents-list");
 const presets = { today: 1, week: 7, month: 30 };
@@ -103,6 +105,9 @@ document.addEventListener("widget-layout", () => {
 document.addEventListener("graph-layout", () => {
   if (page === "graphs") renderCurrentPage();
 });
+document.addEventListener("insights-layout", () => {
+  if (location.hash === "#insights") showPage();
+});
 const openNote = bindWorkflows({
   reload: () => page === "calendar" ? calendar.load() : load(),
   current: () => ({ rows: page === "backups" ? reportRows() : page === "timeline" ? filtered : sessions, notes, from, to, preferences }),
@@ -125,22 +130,24 @@ function showPage() {
   const previousPage = page;
   const route = location.hash.slice(1) || "overview";
   const sectionPage = sectionPages.get(route);
-  const nextPage = sectionPage ?? route;
+  const nextPage = sectionPage ?? (route === "insights" ? insightsTabs.firstElementChild.dataset.page : route);
   if (Object.hasOwn(headings, nextPage)) page = nextPage;
   if (currentRoute !== route) {
     currentRoute = route;
     sectionToFocus = sectionPage ? byId(route) : undefined;
-    if (!sectionPage && Object.hasOwn(headings, route)) window.scrollTo(0, 0);
+    if (!sectionPage && Object.hasOwn(headings, nextPage)) window.scrollTo(0, 0);
   }
   if (previousPage !== page) {
     byId("report-notice").hidden = true;
     document.querySelector(".tab-details:popover-open")?.hidePopover();
   }
-  byId("heading").textContent = headings[page];
-  for (const [name, panel] of Object.entries(pagePanels)) {
-    panel.hidden = name !== page;
-    const link = document.querySelector(`[data-page="${name}"]`);
-    if (page === name) link.setAttribute("aria-current", "page");
+  const insights = Object.hasOwn(insightViews, page);
+  insightsTabs.hidden = !insights;
+  byId("heading").textContent = insights ? "Insights" : headings[page];
+  for (const [name, panel] of Object.entries(pagePanels)) panel.hidden = name !== page;
+  for (const link of document.querySelectorAll("a[data-page]")) {
+    const target = link.dataset.page;
+    if (target === page || (insights && target === "insights")) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   }
   const hasDescription = Object.hasOwn(pageDescriptions, page);
@@ -148,7 +155,7 @@ function showPage() {
   const header = byId("page-header");
   const rangeBar = byId("range-bar");
   byId("main").dataset.page = page;
-  header.classList.toggle("card", overview || hasDescription);
+  header.classList.toggle("card", overview || insights || hasDescription);
   if (overview && rangeBar.parentElement !== header) header.append(rangeBar);
   else if (!overview && rangeBar.parentElement === header) byId("main").insertBefore(rangeBar, byId("range-note"));
   rangeBar.classList.toggle("range-panel", !overview);

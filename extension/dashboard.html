@@ -34,9 +34,7 @@
       <nav class="navigation" aria-label="Dashboard">
         <a href="#overview" data-page="overview" aria-current="page"><span class="icon" aria-hidden="true">bar_chart</span>Overview</a>
         <a href="#timeline" data-page="timeline"><span class="icon" aria-hidden="true">history</span>Timeline</a>
-        <a href="#graphs" data-page="graphs"><span class="icon" aria-hidden="true">monitoring</span>Graphs</a>
-        <a href="#calendar" data-page="calendar"><span class="icon" aria-hidden="true">calendar_today</span>Calendar</a>
-        <a href="#totals" data-page="totals"><span class="icon" aria-hidden="true">schedule</span>Totals</a>
+        <a href="#insights" data-page="insights"><span class="icon" aria-hidden="true">monitoring</span>Insights</a>
         <a href="#appearance" data-page="appearance">
           <svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">
             <path d="M21 11.5A8.9 8.9 0 0 0 12 3a9 9 0 0 0 0 18h1.3a1.6 1.6 0 0 0 1.5-2.1l-.3-.8a1.6 1.6 0 0 1 1.5-2.1h1.8c2 0 3.2-1.8 3.2-4.5Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
@@ -71,6 +69,11 @@
       <div>
         <h1 id="heading">Overview</h1>
         <p class="page-description" id="period-label"></p>
+        <nav class="segmented insights-tabs" id="insights-tabs" aria-label="Insights views" hidden>
+          <a href="#graphs" data-page="graphs">Graphs</a>
+          <a href="#calendar" data-page="calendar">Calendar</a>
+          <a href="#totals" data-page="totals">Totals</a>
+        </nav>
       </div>
       <div class="page-actions">
         <button class="button secondary" type="button" id="toggle" disabled>
@@ -1120,16 +1123,22 @@
           </div>
         </div>
       </section>
-      <section class="card settings-card" id="appearance-layout-settings" data-page-section="Overview widgets">
-        <header class="card-header"><h2 id="layout-widgets-title">Overview widgets</h2></header>
+      <section class="card settings-card" id="appearance-layout-settings" data-page-section="Overview">
+        <header class="card-header"><h2 id="layout-widgets-title">Overview</h2></header>
         <fieldset class="appearance-fields editable-rows" data-layout-controls aria-labelledby="layout-widgets-title" disabled>
           <p class="field-help">Choose which cards appear on Overview and move them into the order you want.</p>
           <ol id="custom-widgets" class="settings-list"></ol>
         </fieldset>
       </section>
-      <section class="card settings-card" id="layout-graph-panels" data-page-section="Graph panels">
-        <header class="card-header"><h2 id="layout-graph-panels-title">Graph panels</h2></header>
+      <section class="card settings-card" id="layout-graph-panels" data-page-section="Insights" aria-labelledby="layout-insights-title">
+        <header class="card-header"><h2 id="layout-insights-title">Insights</h2></header>
+        <fieldset class="appearance-fields editable-rows" data-layout-controls aria-labelledby="layout-insights-tabs-title" disabled>
+          <h3 id="layout-insights-tabs-title">Tab order</h3>
+          <p class="field-help">Choose the order of the tabs. Insights opens on the first tab.</p>
+          <ol id="custom-insights-tabs" class="settings-list"></ol>
+        </fieldset>
         <fieldset class="appearance-fields editable-rows" data-layout-controls aria-labelledby="layout-graph-panels-title" disabled>
+          <h3 id="layout-graph-panels-title">Graph panels</h3>
           <p class="field-help">Choose which panels appear on Graphs and move them into the order you want.</p>
           <ol id="custom-graphs" class="settings-list"></ol>
         </fieldset>

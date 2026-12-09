@@ -28,7 +28,7 @@ Use the arrows in the Overview header to browse one day at a time. Select the da
 
 Use **Show dashboard** at the top of the toolbar popup. The popup also shows activity and top sites for today or the past seven days and provides shortcuts to the timeline and settings.
 
-Open **Totals** to choose a week, month, year, or custom date range. Choose **Daily**, **Weekly**, **Monthly**, or **Yearly** under **Group by**. Year view opens with monthly tiles until you choose a grouping. Under **Week starts**, choose a weekday or a day of the month. The month-based option starts new seven-day groups on that day each month. A shorter month uses its last date, and the group immediately before a new anchor can be shorter than seven days. This setting applies to both the Week range and Weekly grouping.
+Open **Insights → Totals** to choose a week, month, year, or custom date range. Choose **Daily**, **Weekly**, **Monthly**, or **Yearly** under **Group by**. Year view opens with monthly tiles until you choose a grouping. Under **Week starts**, choose a weekday or a day of the month. The month-based option starts new seven-day groups on that day each month. A shorter month uses its last date, and the group immediately before a new anchor can be shorter than seven days. This setting applies to both the Week range and Weekly grouping.
 
 Active time and short idle count by default. Use **Include short idle** and **Include long idle** to adjust the period total and every tile. **Copy hours** copies the period total for one spreadsheet cell. The copy button above the tiles copies every group in the selected range as two columns, period and decimal hours. For example, 7 hours and 30 minutes copies as `7.50`.
 
@@ -42,7 +42,7 @@ In **Settings → Offline clock**, turn on **Clock out when I return to the brow
 
 ## Explore your activity
 
-Open **Graphs** and choose a date range. Switch between stacked bars and line trends, review the activity mix, and pick a day on the session map to see its recorded time blocks. The heatmap groups active time by weekday and local hour. The session-length histogram counts active entries in each duration range.
+Open **Insights → Graphs** and choose a date range. Switch between stacked bars and line trends, review the activity mix, and pick a day on the session map to see its recorded time blocks. The heatmap groups active time by weekday and local hour. The session-length histogram counts active entries in each duration range.
 
 In **Top activity** and **Active time breakdown**, choose websites, categories, or recorded tab titles. In the ring chart's Categories view, expand a category to see its leading websites. Select a chart bar, time block, or legend entry to open the matching sessions in Timeline. Graphs uses history from this browser profile.
 
@@ -110,13 +110,15 @@ Use **Export preset** to share a single saved appearance, including its backgrou
 
 ## Layout
 
-Open **Layout** from the sidebar. Reorder or hide cards under **Overview widgets** or **Graph panels**, style individual panels, customize graphs, or assign an emoji or image to a website. Click **Save layout** to apply your edits. **New layout** copies the current saved layout. Use **Active layout** to switch between your named layouts. The selection carries across theme previews and automatic theme changes.
+Open **Layout** from the sidebar. Reorder or hide dashboard cards under **Overview**. Under **Insights**, arrange the Graphs, Calendar, and Totals tabs and choose which graph cards appear and in what order. Insights opens on the first tab in your saved layout.
+
+You can also style individual panels, customize graphs, or assign an emoji or image to a website. Click **Save layout** to apply your edits. **New layout** copies the current saved layout. Use **Active layout** to switch between your named layouts. The selection carries across theme previews and automatic theme changes.
 
 On upgrade, distinct layouts previously saved with themes become named layouts. The layout from the theme in use when you first open the extension becomes the active one.
 
 ## Calendar, focus, and reports
 
-Use **Calendar** to switch between a week of activity blocks and a year of daily active-time squares. Click a block to edit it or a day to open its Timeline. Use **Day note** to add context to a date. When printing a timesheet from **Backups**, you can include individual entries and notes.
+Open **Insights → Calendar** to switch between a week of activity blocks and a year of daily active-time squares. Click a block to edit it or a day to open its Timeline. Use **Day note** to add context to a date. When printing a timesheet from **Backups**, you can include individual entries and notes.
 
 Use **Review idle** in Timeline to label one or more idle periods together. Select Active work to count time you spent on calls or in other apps. Timeline entries can have a project and multiple tags. **Graphs** shows totals by project or tag and compares the selected range with the preceding range of the same length.
 

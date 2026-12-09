@@ -1,4 +1,5 @@
 import { changeAppearanceLibrary, upgradeAppearance } from "./appearance-presets.js";
+import { readLayout } from "./customization.js";
 import { changeLayoutLibrary, detachLegacyLayouts, migrateLayouts } from "./layout-presets.js";
 
 let appearanceChannel;
@@ -98,7 +99,9 @@ export function readPersonalization(scheme) {
 export async function readLayouts(scheme) {
   const db = await database();
   const existing = await requestResult(db.transaction("tracking").objectStore("tracking").get("layouts"));
-  return existing ?? (await readPersonalization(scheme)).layouts;
+  if (!existing) return (await readPersonalization(scheme)).layouts;
+  const presets = existing.presets.map(preset => ({ ...preset, layout: readLayout(preset.layout) }));
+  return { ...existing, presets };
 }
 
 export async function changeAppearance(action, scheme) {

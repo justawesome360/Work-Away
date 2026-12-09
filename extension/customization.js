@@ -15,6 +15,8 @@ export const widgets = {
   recent: "Recent sessions",
 };
 
+export const insightViews = { graphs: "Graphs", calendar: "Calendar", totals: "Totals" };
+
 export const graphPanels = {
   comparison: "Period comparison",
   projects: "Projects and tags",
@@ -83,6 +85,7 @@ export function readLayout(saved = {}) {
   return {
     widgetOrder: panelOrder(widgets, saved.widgetOrder),
     hiddenWidgets: hiddenPanels(widgets, saved.hiddenWidgets),
+    insightOrder: panelOrder(insightViews, saved.insightOrder),
     graphOrder: panelOrder(graphPanels, saved.graphOrder),
     hiddenGraphs: hiddenPanels(graphPanels, saved.hiddenGraphs),
     panelOverrides: readPanelOverrides(saved),
