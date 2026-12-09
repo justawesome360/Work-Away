@@ -100,7 +100,7 @@
     </div>
 
     <div class="range-bar range-panel" id="range-bar" role="group" aria-label="Date range">
-      <div class="segmented">
+      <div class="segmented" id="dashboard-range-shortcuts">
         <div class="day-picker" role="group" aria-label="Browse days">
           <button class="day-arrow" id="previous-day" type="button" aria-label="Previous day"><span class="icon" aria-hidden="true">chevron_left</span></button>
           <button type="button" data-range="today" aria-pressed="true" title="Return to today"><span id="day-label" aria-live="polite">Today</span></button>
@@ -109,9 +109,29 @@
         <button type="button" data-range="week" aria-pressed="false">7 days</button>
         <button type="button" data-range="month" aria-pressed="false">30 days</button>
       </div>
+      <div class="segmented" id="timeline-ranges" role="group" aria-label="Timeline period" hidden>
+        <button type="button" data-timeline-period="day" aria-pressed="true">Day</button>
+        <button type="button" data-timeline-period="week" aria-pressed="false">Week</button>
+        <button type="button" data-timeline-period="month" aria-pressed="false">Month</button>
+        <button type="button" data-timeline-period="year" aria-pressed="false">Year</button>
+        <button type="button" data-timeline-period="recent" aria-pressed="false">Last X days</button>
+      </div>
       <button class="button secondary" type="button" id="custom-range">
         <span class="icon" aria-hidden="true">calendar_today</span>Custom range
       </button>
+      <div class="input-actions timeline-range-fields" id="timeline-period-picker" role="group" aria-label="Browse Timeline periods" hidden>
+        <button class="icon-button secondary" type="button" id="timeline-range-previous" aria-label="Previous day"><span class="icon" aria-hidden="true">chevron_left</span></button>
+        <input type="date" id="timeline-range-date" min="0001-01-01" aria-label="Date">
+        <input type="month" id="timeline-range-month" min="0001-01" aria-label="Month" hidden>
+        <input type="number" id="timeline-range-year" min="1" step="1" aria-label="Year" hidden>
+        <button class="icon-button secondary" type="button" id="timeline-range-next" aria-label="Next day"><span class="icon" aria-hidden="true">chevron_right</span></button>
+        <button class="button subtle small" type="button" id="timeline-range-current">Today</button>
+      </div>
+      <form class="input-actions timeline-range-fields" id="timeline-recent-form" novalidate hidden>
+        <label>Days including today <input type="number" id="timeline-recent-days" min="1" step="1" value="7" required aria-describedby="timeline-recent-error"></label>
+        <button class="button secondary small" type="submit">Apply</button>
+        <span class="field-help is-error" id="timeline-recent-error" role="status" hidden></span>
+      </form>
     </div>
 
     <p class="notice daily-note" id="range-note" hidden></p>
@@ -287,8 +307,9 @@
           </div>
           <div class="input-actions">
             <button type="button" class="button secondary small" id="calendar-today">Today</button>
-            <div class="segmented" role="group" aria-label="Calendar view">
+            <div class="segmented calendar-modes" role="group" aria-label="Calendar view">
               <button type="button" data-calendar-mode="week" aria-pressed="true">Week</button>
+              <button type="button" data-calendar-mode="month" aria-pressed="false">Month</button>
               <button type="button" data-calendar-mode="year" aria-pressed="false">Year</button>
             </div>
           </div>

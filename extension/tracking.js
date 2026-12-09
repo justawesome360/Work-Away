@@ -21,6 +21,12 @@ export function offsetDay(day, offset) {
   return localDay(date);
 }
 
+export function monthEnd(day, offset = 0) {
+  const date = new Date(`${day.slice(0, 7)}-01T00:00:00Z`);
+  date.setUTCMonth(date.getUTCMonth() + offset + 1, 0);
+  return date.toISOString().slice(0, 10);
+}
+
 export function isDay(day) {
   if (typeof day !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return false;
   const date = new Date(`${day}T00:00:00Z`);

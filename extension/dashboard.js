@@ -20,6 +20,7 @@ import { bindOfflineClock } from "./offline-clock-ui.js";
 import { bindLayoutSettings } from "./layout-settings.js";
 import { bindChartGrouping, createChartGroups } from "./chart-grouping.js";
 import { insightViews } from "./customization.js";
+import { bindTimelineRange } from "./timeline-range.js";
 
 const PAGE_SIZE = 30;
 const headings = { overview: "Overview", timeline: "Timeline", ...insightViews,
@@ -125,6 +126,7 @@ function withSavedSettings(operation, reload = false) {
   return afterAppearanceSaves(() => layoutSettings.afterSaves(operation, reload), reload);
 }
 bindBackupControls({ withSettings: withSavedSettings, onStatus: renderLiveStatus, reload: load, notice });
+const timelineRange = bindTimelineRange(() => ({ from, to, preset, weeks: preferences.totalsWeeks }), setRange);
 
 function showPage() {
   const previousPage = page;
@@ -314,6 +316,9 @@ async function refreshStatus() {
 }
 
 function renderRangeControls() {
+  const timeline = page === "timeline";
+  byId("dashboard-range-shortcuts").hidden = timeline;
+  timelineRange.render(timeline);
   const today = localDay();
   const day = from === to ? to : today;
   const label = day === today ? "Today"
@@ -962,6 +967,7 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden) return;
   if (page === "calendar") calendar.load();
   if (page === "totals") totals.load();
+  if (timelineRange.refresh()) return;
   if (Object.hasOwn(presets, preset) && to !== localDay()) choosePreset(preset);
   else {
     renderRangeControls();

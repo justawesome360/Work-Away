@@ -56,6 +56,8 @@ Use **Timeline → Add entry** to record a call, offline work, or a break. Open 
 
 Sort Timeline by newest, oldest, shortest, longest, or website name in either direction. Turn on **Combine website sessions** and choose whether to match by website or by website and tab title. Each group shows the sum of the matching sessions. Expand a group to see and edit its individual entries.
 
+In **Timeline**, select **Day**, **Week**, **Month**, or **Year** and use the arrows or date field to browse periods. Week follows your **Totals → Week starts** settings. Current periods show activity through today. Choose **Last X days** for a rolling range that includes today or **Custom range** to choose both dates.
+
 In **Settings → Reporting**, assign a category to a website and its subdomains. A specific website rule takes priority over a broader one. A category on an individual entry overrides its website rule. The dashboard shows active work by category. Reporting also includes optional daily and weekly goals for active work and an option to show the combined total in the toolbar popup. Weekly goals start on Monday.
 
 In **Settings → Tracking**, choose days and local tracking hours. An overnight window continues into the next day, and matching start and end times run until the same time the next day. The tracker closes any open session or break when scheduled tracking ends. Select **Track for 1 hour** in the dashboard or popup to temporarily track outside those hours. During a live gap, the timer shows the elapsed time and how it counts.
@@ -118,7 +120,7 @@ On upgrade, distinct layouts previously saved with themes become named layouts. 
 
 ## Calendar, focus, and reports
 
-Open **Insights → Calendar** to switch between a week of activity blocks and a year of daily active-time squares. Click a block to edit it or a day to open its Timeline. Use **Day note** to add context to a date. When printing a timesheet from **Backups**, you can include individual entries and notes.
+Open **Insights → Calendar** to switch between a week of activity blocks, a month of daily totals, and a year of active-time squares. In Month view, each recorded day shows its active time and a color bar for active, short idle, and long idle. Hover over the day for exact durations. Click a block in Week view to edit it or select a day in any view to open its Timeline. Use **Day note** to add context to a date. When printing a timesheet from **Backups**, you can include individual entries and notes.
 
 Use **Review idle** in Timeline to label one or more idle periods together. Select Active work to count time you spent on calls or in other apps. Timeline entries can have a project and multiple tags. **Graphs** shows totals by project or tag and compares the selected range with the preceding range of the same length.
 
