@@ -1,4 +1,5 @@
 import { paintPopupFocus } from "./focus-ui.js";
+import { renderPopupGoal } from "./goal-view.js";
 import { bindOfflineClock } from "./offline-clock-ui.js";
 import { summarize } from "./analytics.js";
 import { paintAppearance } from "./appearance.js";
@@ -22,6 +23,7 @@ const renderOfflineClock = bindOfflineClock(update, () => openPage("offline-cloc
 
 function paint(data) {
   paintPopupFocus(data.focus);
+  renderPopupGoal(data, period === "today");
   renderOfflineClock(data);
   preferences = readPreferences(data.preferences);
   observedAt = data.observedAt ?? Date.now();

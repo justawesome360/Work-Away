@@ -129,7 +129,7 @@ export function bindTimelineRange(currentRange, setRange) {
 
   return {
     render,
-    refresh() {
+    refresh(previousDay) {
       const { from, to, preset, weeks } = currentRange();
       const today = localDay();
       if (preset === "recent" && to !== today) {
@@ -137,7 +137,7 @@ export function bindTimelineRange(currentRange, setRange) {
         return true;
       }
       if (!preset.startsWith("calendar-")) return false;
-      const range = periodRange(modeFor(preset), from, weeks);
+      const range = periodRange(modeFor(preset), to === previousDay ? today : from, weeks);
       const end = range.to > today ? today : range.to;
       if (range.from === from && end === to) return false;
       setRange(range.from, end, preset);

@@ -48,9 +48,19 @@ export async function tickFocus(at = Date.now()) {
 
 export async function changeFocus(action, at = Date.now()) {
   const current = await tickFocus(at);
-  const { end, ...settings } = current;
+  const { end, remaining, ...settings } = current;
+  // The alarm may have advanced to a break since the user clicked.
+  if (action.phase && action.phase !== current.phase) return current;
   if (action.type === "stop") await save({ ...settings, phase: "ready" });
-  else if (action.type === "break" && current.phase === "break-ready") {
+  else if (action.type === "pause" && Number.isFinite(end)) {
+    await save({ ...settings, remaining: end - at });
+  } else if (action.type === "resume" && Number.isFinite(remaining)) {
+    await save({ ...settings, end: at + remaining });
+  } else if (action.type === "extend" && Number.isFinite(end)) {
+    await save({ ...settings, end: end + 5 * 60_000 });
+  } else if (action.type === "extend" && Number.isFinite(remaining)) {
+    await save({ ...settings, remaining: remaining + 5 * 60_000 });
+  } else if (action.type === "break" && current.phase === "break-ready") {
     await save({ ...settings, phase: "break", end: at + settings.rest * 60_000 });
   } else if (action.type === "start" && ["ready", "break-ready"].includes(current.phase)) {
     const { work, rest, automatic, reminders } = action;

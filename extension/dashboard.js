@@ -8,6 +8,7 @@ import { bindEntryEditor } from "./entry-editor.js";
 import { afterAppearanceSaves, showPresetEditor } from "./appearance-settings.js";
 import { tabDetails } from "./timeline-tab-details.js";
 import { combineTimelineSessions, sortTimeline } from "./timeline-grouping.js";
+import { filterSessions } from "./timeline-filter.js";
 import { bindGraphs } from "./report-graphs.js";
 import { bindWorkflowSettings, feedback } from "./workflow-settings.js";
 import { bindCalendar } from "./calendar-view.js";
@@ -16,6 +17,7 @@ import { bindBackupControls } from "./backup-controls.js";
 import { activityCsv } from "./activity-export.js";
 import { bindWorkflows, bindExtraReports } from "./workflow-reports.js";
 import { bindFocusTimer } from "./focus-ui.js";
+import { refreshEstimate, renderWorkGoals } from "./goal-view.js";
 import { bindOfflineClock } from "./offline-clock-ui.js";
 import { bindLayoutSettings } from "./layout-settings.js";
 import { bindChartGrouping, createChartGroups } from "./chart-grouping.js";
@@ -41,6 +43,8 @@ const contentsList = byId("page-contents-list");
 const presets = { today: 1, week: 7, month: 30 };
 const chartPhases = ["work", "pause", "idle"];
 const domainSearch = byId("search");
+const matchedDecimal = byId("matched-decimal");
+const matchedFeedback = byId("matched-feedback");
 const phaseFilter = byId("phase-filter");
 const categoryFilter = byId("category-filter");
 const projectFilter = byId("project-filter");
@@ -67,6 +71,7 @@ let timelineSort = sort.querySelector("option[selected]").value;
 let preset = "today";
 let from = localDay();
 let to = from;
+let observedDay = from;
 let loaded = false;
 let loadedRange = "";
 let preferences = readPreferences();
@@ -94,7 +99,7 @@ const openEntry = bindEntryEditor(async (entry, type, previousEntry) => {
   if (type === "remove-entry") notice(previousEntry?.origin ? "Correction undone." : "Entry removed.");
   else notice("Entry saved.");
   const day = entry && localDay(entry.start);
-  if (page === "calendar") return calendar.load();
+  if (page === "calendar") return reloadCalendar();
   if (day && (day < from || day > to)) await setRange(day, day, "custom");
   else await load();
 });
@@ -109,19 +114,22 @@ document.addEventListener("graph-layout", () => {
 document.addEventListener("insights-layout", () => {
   if (location.hash === "#insights") showPage();
 });
+// Calendar has its own range. Keep the shared report fresh when a note or
+// session is edited here and the user returns to an already open day.
+function reloadCalendar() {
+  return Promise.all([calendar.load(), load()]);
+}
 const openNote = bindWorkflows({
-  reload: () => page === "calendar" ? calendar.load() : load(),
+  reload: () => page === "calendar" ? reloadCalendar() : load(),
   current: () => ({ rows: page === "backups" ? reportRows() : page === "timeline" ? filtered : sessions, notes, from, to, preferences }),
 });
-const calendar = bindCalendar({
-  openNote, openEntry,
-  openDay: day => {
-    showTimeline();
-    setRange(day, day, day === localDay() ? "today" : "day");
-  },
-});
+function openTimelineRange(first, last = first) {
+  showTimeline();
+  setRange(first, last, first !== last ? "custom" : first === localDay() ? "today" : "day");
+}
+const calendar = bindCalendar({ openNote, openEntry, openDay: openTimelineRange });
 const layoutSettings = bindLayoutSettings();
-const totals = bindTotals((weeks, feedback) => applyPreferences({ totalsWeeks: weeks }, "", feedback));
+const totals = bindTotals((weeks, feedback) => applyPreferences({ totalsWeeks: weeks }, "", feedback), openTimelineRange);
 function withSavedSettings(operation, reload = false) {
   return afterAppearanceSaves(() => layoutSettings.afterSaves(operation, reload), reload);
 }
@@ -209,12 +217,14 @@ function renderIdleHelp() {
 
 function renderPreferences() {
   totals.setWeeks(preferences.totalsWeeks);
+  calendar.setWeeks(preferences.totalsWeeks);
   byId("idle-grace").value = String(preferences.idleGraceMinutes);
   byId("cutoff").value = String(preferences.idleMinutes);
   byId("idle-max").value = String(preferences.idleMaxMinutes);
   renderIdleHelp();
   byId("offline-auto-stop").checked = preferences.offlineAutoStop;
   showTabTitles.checked = preferences.showTabTitles;
+  domainSearch.placeholder = preferences.showTabTitles ? "Search sites, titles, notes…" : "Search sites, labels, notes…";
   if (chartFilter?.needsTabTitles && !preferences.showTabTitles) chartFilter = null;
   toggle.querySelector(".icon").textContent = preferences.paused ? "play_arrow" : "pause";
   byId("toggle-label").textContent = preferences.paused ? "Resume tracking" : "Pause tracking";
@@ -272,9 +282,11 @@ async function load() {
   try {
     const data = await send("report", { from, to });
     if (token !== request) return;
+    preferences = readPreferences(data.preferences);
+    // A week picked in Timeline also follows later changes in Totals.
+    if (preset === "calendar-week" && timelineRange.refresh(observedDay)) return;
     sessions = data.sessions;
     notes = data.notes ?? [];
-    preferences = readPreferences(data.preferences);
     progress = data.goals;
     loaded = true;
     loadedRange = key;
@@ -294,7 +306,9 @@ async function load() {
 }
 
 async function refreshStatus() {
-  if (document.hidden || statusLoading || !loaded) return;
+  if (document.hidden || statusLoading) return;
+  if (observedDay !== localDay()) return refreshDates();
+  if (!loaded) return;
   statusLoading = true;
   const token = request;
   try {
@@ -303,9 +317,11 @@ async function refreshStatus() {
       const breakEnded = liveStatus?.status === "break" && data.status !== "break";
       const idleWorkEnded = idleCountsAsWork(liveStatus) && !idleCountsAsWork(data);
       const clockChanged = liveStatus?.offlineClock?.id !== data.offlineClock?.id;
+      const preferencesChanged = JSON.stringify(preferences) !== JSON.stringify(data.preferences);
       renderLiveStatus(data);
+      if (page === "overview") refreshEstimate(progress, data);
       if (clockChanged && page === "calendar") await calendar.load();
-      else if (clockChanged || ((breakEnded || idleWorkEnded) && ["overview", "backups"].includes(page))) await load();
+      if (preferencesChanged || clockChanged || breakEnded || idleWorkEnded) await load();
       if (page === "totals" && (clockChanged || breakEnded || idleWorkEnded)) await totals.load(true);
     }
   } catch {
@@ -347,6 +363,10 @@ function setRange(first, last, mode) {
     overviewDecimal.hidden = true;
     overviewCopyFeedback.textContent = "";
     byId("categories-card").hidden = byId("goals-card").hidden = true;
+    byId("timeline-summary").hidden = true;
+    byId("timeline-empty").hidden = true;
+    byId("review-idle").disabled = true;
+    byId("pages").hidden = true;
     for (const id of ["chart", "domains", "recent-rows", "timeline-rows"]) byId(id).replaceChildren();
     byId("results-count").textContent = "Loading sessions…";
   }
@@ -397,7 +417,7 @@ function renderOverview() {
     meter.setAttribute("aria-label", `Share of active work for ${site}`);
     details.append(line, meter);
     row.append(details);
-    row.addEventListener("click", () => showTimeline({ site }));
+    row.addEventListener("click", () => showTimeline({ site, phase: "work" }));
     item.append(row);
     return item;
   }));
@@ -432,28 +452,7 @@ function renderInsights(workTime) {
     return item;
   }) : []));
 
-  const goals = [
-    ["Today", preferences.dailyGoal, progress?.daily ?? 0],
-    ["This week", preferences.weeklyGoal, progress?.weekly ?? 0],
-  ].filter(([, minutes]) => minutes > 0);
-  goals.push(...(progress?.scoped ?? []).map(goal => [
-    `${goal.name} · ${goal.period === "week" ? "weekly" : "daily"} ${goal.limit ? "limit" : "target"}`,
-    goal.minutes, goal.elapsed,
-  ]));
-  byId("goal-progress").replaceChildren(...goals.map(([name, minutes, elapsed]) => {
-    const item = element("li");
-    const line = element("span", "domain-line");
-    const target = minutes * 60_000;
-    line.append(element("strong", "", name),
-      element("span", "duration", duration(elapsed, true) + " / " + duration(target)));
-    const meter = element("progress");
-    meter.max = target;
-    meter.value = Math.min(elapsed, target);
-    meter.setAttribute("aria-label", "Goal progress for " + name.toLowerCase());
-    item.append(line, meter);
-    return item;
-  }));
-  byId("goals-card").hidden = !goals.length;
+  renderWorkGoals(progress, liveStatus);
 }
 
 function renderChart(rows, select) {
@@ -473,7 +472,11 @@ function sessionRow(row, editable = false) {
   if (phase === "work") {
     name = row.label || row.site || row.app || "Offline work";
     if (row.site) content.append(siteMark(row.site));
-    else content.append(element("span", "phase-icon work icon", "edit_note"));
+    else {
+      const badge = element("span", "phase-icon work");
+      badge.append(symbol(row.app ? "desktop" : "edit"));
+      content.append(badge);
+    }
   } else {
     const badge = element("span", `phase-icon ${phase}`, phase === "pause" ? "pause" : "schedule");
     badge.classList.add("icon");
@@ -631,17 +634,26 @@ function combinedRows(group, index) {
 }
 
 function matchingTimelineRows() {
-  const search = domainSearch.value.trim().toLowerCase();
-  const phase = phaseFilter.value;
-  const category = categoryFilter.value;
-  return sessions.filter(row =>
-    (selectedSite ? row.site === selectedSite
-      : [row.site, row.app, row.label, row.note, row.project, row.breakType, ...(row.tags ?? [])].some(value => (value ?? "").toLowerCase().includes(search)))
-    && (phase === "all" || phaseOf(row) === phase)
-    && (!category || categoryKey(sessionCategory(row, preferences.categories)) === category)
-    && (!projectFilter.value || row.project?.toLowerCase() === projectFilter.value)
-    && (!tagFilter.value || row.tags?.some(tag => tag.toLowerCase() === tagFilter.value))
-    && (!chartFilter || chartFilter.matches(row, preferences.categories)));
+  return filterSessions(sessions, preferences, {
+    search: domainSearch.value, site: selectedSite, phase: phaseFilter.value, category: categoryFilter.value,
+    project: projectFilter.value, tag: tagFilter.value, chart: chartFilter,
+  });
+}
+
+function renderTimelineSummary() {
+  byId("clear-filters").hidden = !(domainSearch.value || selectedSite || chartFilter || phaseFilter.value !== "all"
+    || categoryFilter.value || projectFilter.value || tagFilter.value);
+  byId("timeline-summary").hidden = !filtered.length;
+  matchedFeedback.textContent = "";
+  matchedDecimal.hidden = true;
+  const totals = { work: 0, pause: 0, idle: 0 };
+  for (const row of filtered) totals[phaseOf(row)] += row.end - row.start;
+  for (const phase of chartPhases) byId("matched-" + phase).textContent = duration(totals[phase], true);
+  const total = totals.work + totals.pause;
+  byId("matched-total").textContent = duration(total, true);
+  matchedDecimal.value = decimalHours(total);
+  byId("copy-matched").textContent = `Copy ${matchedDecimal.value} h`;
+  byId("copy-matched").title = "Copy active + short idle as decimal hours for all matching sessions";
 }
 
 function reportRows() {
@@ -654,11 +666,13 @@ function renderExportControls() {
 }
 
 function renderTimeline() {
+  if (!loaded) return;
   sort.value = timelineSort;
   byId("timeline-match-field").hidden = !combineSessions.checked;
   timelineMatch.querySelector('option[value="title"]').disabled = !preferences.showTabTitles;
   if (!preferences.showTabTitles && timelineMatch.value === "title") timelineMatch.value = "site";
   filtered = matchingTimelineRows();
+  renderTimelineSummary();
   sortTimeline(filtered, timelineSort);
   const entries = combineSessions.checked
     ? sortTimeline(combineTimelineSessions(filtered, timelineMatch.value === "title"), timelineSort)
@@ -841,6 +855,20 @@ byId("clear-bucket").addEventListener("click", () => {
   pageIndex = 0;
   renderTimeline();
 });
+byId("clear-filters").addEventListener("click", () => {
+  selectedSite = domainSearch.value = categoryFilter.value = projectFilter.value = tagFilter.value = "";
+  phaseFilter.value = "all";
+  chartFilter = null;
+  pageIndex = 0;
+  renderTimeline();
+  domainSearch.focus();
+});
+byId("copy-matched").addEventListener("click", () => {
+  const selection = filtered;
+  copyHoursField(matchedDecimal, matchedFeedback, {
+    current: () => page === "timeline" && loaded && filtered === selection, hide: true,
+  });
+});
 byId("previous-page").addEventListener("click", () => { pageIndex -= 1; renderTimeline(); });
 byId("next-page").addEventListener("click", () => { pageIndex += 1; renderTimeline(); });
 for (const control of [csvDetail, exportFilters]) control.addEventListener("change", renderExportControls);
@@ -963,17 +991,20 @@ settingsFile.addEventListener("change", () => {
   if (file) transferSettings(file);
 });
 
-document.addEventListener("visibilitychange", () => {
+function refreshDates() {
   if (document.hidden) return;
+  const previousDay = observedDay;
+  observedDay = localDay();
   if (page === "calendar") calendar.load();
   if (page === "totals") totals.load();
-  if (timelineRange.refresh()) return;
+  if (timelineRange.refresh(previousDay)) return;
   if (Object.hasOwn(presets, preset) && to !== localDay()) choosePreset(preset);
   else {
     renderRangeControls();
     load();
   }
-});
+}
+document.addEventListener("visibilitychange", refreshDates);
 const locationParameters = new URLSearchParams(location.search);
 const shortcut = locationParameters.get("settings");
 if (location.hash === "#settings" && ["history", "popup"].includes(shortcut)) {

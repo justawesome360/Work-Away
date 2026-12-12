@@ -131,6 +131,7 @@ export function readPreferences(saved = {}) {
     offlineAutoStop: saved.offlineAutoStop === true,
     dailyGoal: lengthInMinutes(saved.dailyGoal, 1440),
     weeklyGoal: lengthInMinutes(saved.weeklyGoal, 10080),
+    goalShortIdle: saved.goalShortIdle === true,
   };
 }
 

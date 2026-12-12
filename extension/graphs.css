@@ -55,8 +55,6 @@
 .graph-trend .plot { height: 179px; position: relative; }
 .graph-trend .chart-axis { height: 181px; }
 .graph-trend .chart-column { position: relative; z-index: 1; }
-.graph-trend .chart-dates span:first-child { justify-self: start; }
-.graph-trend .chart-dates span:last-child { justify-self: end; }
 .chart-curves { position: absolute; inset: 0 3px; pointer-events: none; }
 .chart-curve { position: absolute; inset: 0; }
 .chart-point {
@@ -81,7 +79,7 @@
 }
 
 #mix-card { display: flex; flex-direction: column; }
-#graph-mix { flex: 1; display: grid; align-items: center; }
+#graph-mix { flex: 1; display: grid; align-items: center; container-type: inline-size; }
 .graph-ring-layout {
   display: grid;
   grid-template-columns: minmax(100px, .74fr) minmax(0, 1.26fr);
@@ -91,6 +89,7 @@
 #graph-categories .graph-ring-layout { grid-template-columns: minmax(0, 1fr); justify-content: stretch; }
 .graph-ring {
   position: relative;
+  container-type: inline-size;
   width: min(100%, 164px);
   aspect-ratio: 1;
   display: grid;
@@ -101,16 +100,21 @@
 .graph-ring-outer { mask-image: radial-gradient(circle closest-side, transparent 65%, black 66%, black 99%, transparent 100%); }
 .category-ring .graph-ring-outer { mask-image: radial-gradient(circle closest-side, transparent 77.5%, black 78.5%, black 99%, transparent 100%); }
 .graph-ring-inner { mask-image: radial-gradient(circle closest-side, transparent 54.5%, black 55.5%, black 76%, transparent 77%); }
-.graph-ring-label { text-align: center; }
+.graph-ring-label { max-width: 60%; text-align: center; line-height: 1.1; }
+.category-ring .graph-ring-label { max-width: 50%; }
 .graph-ring-label strong {
   display: block;
-  font-size: calc(clamp(12px, 1.25vw, 18px) * var(--text-scale, 1));
+  font-size: min(12cqi, calc(18px * var(--text-scale, 1)));
   line-height: 1.15;
   letter-spacing: -.04em;
   font-weight: 730;
   font-variant-numeric: tabular-nums;
 }
-.graph-ring-label span { font-size: calc(10px * var(--text-scale, 1)); color: var(--muted); }
+.graph-ring-label span { font-size: min(8cqi, calc(11px * var(--text-scale, 1))); color: var(--muted); }
+@container (max-width: 115px) {
+  .graph-ring-label span { display: none; }
+}
+.graph-switch { flex-wrap: wrap; max-width: 100%; }
 .graph-legend-list { display: grid; gap: 4px; min-width: 0; }
 .graph-legend-button, .graph-legend-static, .graph-category-detail summary {
   width: 100%;
@@ -300,4 +304,8 @@
   .graph-map { --lane-label: 62px; --lane-gap: 6px; }
   .graph-lane-label { font-size: calc(10px * var(--text-scale, 1)); gap: 3px; }
   .graph-map-tick:nth-child(even):not(:last-child) { display: none; }
+}
+
+@container (max-width: 22em) {
+  #graph-mix .graph-ring-layout { grid-template-columns: minmax(0, 1fr); }
 }

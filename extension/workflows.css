@@ -9,13 +9,27 @@
 .overview-widgets > [data-widget="websites"] { grid-column: span 5; }
 .overview-widgets > :is([data-widget="goals"], [data-widget="categories"]) {
   grid-column: span 6;
+  padding: calc(17px * var(--layout-density, 1)) 19px;
 }
+.overview-widgets:not(:has(#categories-card:not([hidden], [data-widget-hidden]))) > #goals-card,
+.overview-widgets:not(:has(#goals-card:not([hidden], [data-widget-hidden]))) > #categories-card {
+  grid-column: span 12;
+}
+.overview-widgets :is(#goal-progress, #category-totals) { max-height: 300px; overflow: auto; }
 .overview-widgets > [data-widget-hidden] { display: none; }
 .graphs-grid > [data-widget-hidden] { display: none !important; }
 #backup-dialog { width: min(540px, calc(100vw - 28px)); max-height: calc(100dvh - 28px); }
 #backup-dialog .settings-block { padding-bottom: 8px; }
 #backup-dialog .save-feedback:empty, #quick-restore-status:empty { display: none; }
 #backup-dialog .input-actions label { font-weight: 620; }
+.restore-preview {
+  display: grid;
+  gap: 5px;
+  padding: 12px;
+  border-radius: calc(10px * var(--corner-scale, 1));
+  background: var(--selected);
+}
+.restore-preview p { margin: 0; font-variant-numeric: tabular-nums; }
 .backup-intro, .report-export-controls { margin-block: 10px; }
 .report-export-layout { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px; }
 .report-export-layout > * { flex: 1 1 19em; min-width: 0; }
@@ -35,6 +49,28 @@
 .timeline-range-fields label { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .timeline-range-fields input { min-width: 0; max-width: 100%; }
 #timeline-range-year, #timeline-recent-days { width: 8ch; }
+.timeline-header .search-field { flex: 1 1 235px; max-width: 100%; }
+.timeline-header .search-field input { min-width: 0; width: 100%; }
+.timeline-controls { min-width: 0; max-width: 100%; }
+.timeline-controls select { max-width: min(100%, 24ch); padding-inline: 6px; text-overflow: ellipsis; }
+.results-label { flex-wrap: wrap; }
+.filter-chip { max-width: 100%; }
+.timeline-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+  padding: 13px 16px;
+  margin-bottom: 14px;
+  background: color-mix(in srgb, var(--soft) 70%, transparent);
+  border-radius: calc(11px * var(--corner-scale, 1));
+}
+.timeline-amount { flex: 1 0 9em; display: grid; gap: 2px; font-variant-numeric: tabular-nums; }
+.timeline-amount > span { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: calc(12px * var(--text-scale, 1)); }
+.timeline-amount strong { font-size: calc(17px * var(--text-scale, 1)); }
+.timeline-copy { display: grid; justify-items: start; gap: 4px; }
+.timeline-copy input { width: 10ch; }
+#matched-feedback:empty { display: none; }
 .overview-copy-hours { display: grid; justify-items: start; gap: 4px; margin-top: 9px; }
 .overview-copy-hours input { width: 9ch; max-width: 100%; }
 #overview-copy-feedback:empty { display: none; }
@@ -89,11 +125,14 @@
   grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(112px * var(--text-scale, 1))), 1fr));
   gap: calc(8px * var(--layout-density, 1));
   padding: 0;
-  margin: 0;
+  margin: 10px 0 0;
   list-style: none;
 }
 .totals-day {
   display: grid;
+  width: 100%;
+  height: 100%;
+  text-align: start;
   align-content: start;
   gap: 4px;
   min-width: 0;
@@ -103,7 +142,9 @@
   background: var(--control-tint, var(--soft));
   overflow-wrap: anywhere;
 }
-.totals-day[aria-current="date"] { border-color: var(--accent); background: var(--selected); }
+.totals-day-grid [aria-current="date"] .totals-day,
+.totals-day:enabled:hover { border-color: var(--accent); background: var(--selected); }
+.totals-day:enabled:hover time { text-decoration: underline; }
 .totals-day :is(time, .totals-day-hours) { color: var(--muted); font-size: calc(12px * var(--text-scale, 1)); }
 .totals-day-duration { font-size: calc(16px * var(--text-scale, 1)); }
 .totals-day :is(strong, .totals-day-hours), .totals-daily-text { font-variant-numeric: tabular-nums; }
@@ -147,8 +188,7 @@
 .calendar-modes { flex-wrap: wrap; }
 .calendar-week {
   display: grid;
-  grid-template-columns: 56px repeat(7, minmax(95px, 1fr));
-  min-width: 730px;
+  grid-template-columns: 56px repeat(var(--week-days, 7), minmax(95px, 1fr));
   padding-block: 4px 14px;
 }
 .calendar-day-heading {

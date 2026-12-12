@@ -1,5 +1,5 @@
 import { PHASE_LABELS, summarize } from "./analytics.js";
-import { weekStart } from "./schedule.js";
+import { FIRST_DAY, readTotalsWeeks, shiftDate, totalsWeek } from "./totals-weeks.js";
 import { daysInRange, isDay, localDay, monthEnd, offsetDay, phaseOf } from "./tracking.js";
 import { byId, dateLabel, duration, element, rangeLabel, send, timeLabel } from "./view.js";
 
@@ -8,10 +8,9 @@ const monthName = new Intl.DateTimeFormat(undefined, { month: "long", year: "num
 const monthDayName = new Intl.DateTimeFormat(undefined, {
   weekday: "long", month: "long", day: "numeric", year: "numeric", timeZone: "UTC",
 });
-const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-const firstDay = "0001-01-01";
+const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
-function calendarRange(day, mode) {
+function calendarRange(day, mode, weeks) {
   if (mode === "month") {
     const from = `${day.slice(0, 7)}-01`;
     return { from, to: monthEnd(day), title: monthName.format(new Date(from)) };
@@ -20,8 +19,7 @@ function calendarRange(day, mode) {
     const year = day.slice(0, 4);
     return { from: `${year}-01-01`, to: `${year}-12-31`, title: year };
   }
-  const from = weekStart(day);
-  const to = offsetDay(from, 6);
+  const { from, to } = totalsWeek(day, weeks);
   return { from, to, title: rangeLabel(from, to) };
 }
 
@@ -44,12 +42,14 @@ const notedDays = notes => new Set(notes.filter(note => note.text).map(note => n
 function dayButton(day, caption, openDay) {
   const button = element("button", "calendar-day-button", caption);
   button.type = "button";
+  button.disabled = day > localDay();
   button.addEventListener("click", () => openDay(day));
   return button;
 }
 
-function weekGrid(from, sessions, notes, openDay, openEntry, openNote) {
+function weekGrid(from, to, sessions, notes, openDay, openEntry, openNote) {
   const table = element("div", "calendar-week");
+  table.style.setProperty("--week-days", daysInRange(from, to));
   const axis = element("div", "calendar-axis");
   for (let hour = 0; hour <= 24; hour += 3) {
     const time = element("span", "", String(hour).padStart(2, "0") + ":00");
@@ -59,8 +59,8 @@ function weekGrid(from, sessions, notes, openDay, openEntry, openNote) {
   const axisColumn = element("div", "calendar-axis-column");
   axisColumn.append(element("div", "calendar-day-heading"), axis);
   table.append(axisColumn);
-  weekdays.forEach((weekday, index) => {
-    const day = offsetDay(from, index);
+  for (let day = from; day <= to; day = shiftDate(day, 1)) {
+    const weekday = weekdays[new Date(day).getUTCDay()];
     const column = element("div", "calendar-day");
     const heading = element("div", "calendar-day-heading");
     const dayLink = dayButton(day, weekday + " " + dateLabel(day), openDay);
@@ -90,17 +90,19 @@ function weekGrid(from, sessions, notes, openDay, openEntry, openNote) {
     }
     column.append(heading, track);
     table.append(column);
-  });
+  }
   return table;
 }
 
-function monthGrid(from, to, sessions, notes, openDay) {
+function monthGrid(from, to, sessions, notes, openDay, firstWeekday) {
   const grid = element("div", "calendar-month");
   const totals = dailyActivity(sessions);
   const noted = notedDays(notes);
   const today = localDay();
-  const leadingDays = (new Date(from).getUTCDay() + 6) % 7;
-  grid.append(...weekdays.map(weekday => element("span", "calendar-month-weekday", weekday)));
+  const leadingDays = (new Date(from).getUTCDay() - firstWeekday + 7) % 7;
+  for (let index = 0; index < 7; index += 1) {
+    grid.append(element("span", "calendar-month-weekday", weekdays[(index + firstWeekday) % 7]));
+  }
   for (let number = 1; number <= Number(to.slice(8)); number += 1) {
     const day = from.slice(0, 8) + String(number).padStart(2, "0");
     const recorded = totals.get(day);
@@ -110,7 +112,7 @@ function monthGrid(from, to, sessions, notes, openDay) {
     button.toggleAttribute("data-note", noted.has(day));
     const summary = recorded ? activitySummary(recorded, true) : "No recorded activity";
     button.title = `${monthDayName.format(new Date(day))} · ${summary}${noted.has(day) ? " · Day note" : ""}`;
-    button.setAttribute("aria-label", `${button.title}. Open Timeline`);
+    button.setAttribute("aria-label", button.disabled ? button.title : `${button.title}. Open Timeline`);
 
     const caption = element("time", "", String(number));
     caption.dateTime = day;
@@ -131,11 +133,11 @@ function monthGrid(from, to, sessions, notes, openDay) {
   return grid;
 }
 
-function yearGrid(from, to, sessions, notes, openDay) {
+function yearGrid(from, to, sessions, notes, openDay, firstWeekday) {
   const grid = element("div", "calendar-year");
   const totals = dailyActivity(sessions);
   const noted = notedDays(notes);
-  const first = weekStart(from);
+  const first = totalsWeek(from, { mode: "weekday", weekday: firstWeekday }).from;
   const colors = [0, 1, 2, 4, 6];
   for (let day = first; day <= to; day = offsetDay(day, 1)) {
     if (day < from) {
@@ -168,6 +170,8 @@ function yearGrid(from, to, sessions, notes, openDay) {
 export function bindCalendar({ openDay, openEntry, openNote }) {
   let mode = "week";
   let day = localDay();
+  let today = day;
+  let weeks = readTotalsWeeks();
   let request = 0;
   let lastRange;
   let visible = false;
@@ -178,12 +182,14 @@ export function bindCalendar({ openDay, openEntry, openNote }) {
 
   async function load() {
     if (!visible) return;
+    if (day === today) day = localDay();
+    today = localDay();
     const period = mode;
-    const { from, to, title } = calendarRange(day, period);
+    const { from, to, title } = calendarRange(day, period, weeks);
     const token = ++request;
     byId("calendar-title").textContent = title;
-    previous.disabled = from <= firstDay;
-    next.disabled = to >= localDay();
+    previous.disabled = from <= FIRST_DAY;
+    next.disabled = to >= today;
     previous.setAttribute("aria-label", `Previous ${period}`);
     next.setAttribute("aria-label", `Next ${period}`);
     feedback.textContent = "Loading activity…";
@@ -192,9 +198,11 @@ export function bindCalendar({ openDay, openEntry, openNote }) {
       const { sessions, notes = [] } = await send("report", { from, to });
       if (token !== request) return;
       let grid;
-      if (period === "month") grid = monthGrid(from, to, sessions, notes, openDay);
-      else if (period === "year") grid = yearGrid(from, to, sessions, notes, openDay);
-      else grid = weekGrid(from, sessions, notes, openDay, openEntry, openNote);
+      // A monthly anchor can produce short weeks. Month and year grids still
+      // need a fixed weekday for each column or row.
+      if (period === "month") grid = monthGrid(from, to, sessions, notes, openDay, weeks.weekday);
+      else if (period === "year") grid = yearGrid(from, to, sessions, notes, openDay, weeks.weekday);
+      else grid = weekGrid(from, to, sessions, notes, openDay, openEntry, openNote);
       body.replaceChildren(grid);
       lastRange = from + "/" + to;
       const { totals } = summarize(sessions);
@@ -208,13 +216,15 @@ export function bindCalendar({ openDay, openEntry, openNote }) {
 
   function step(amount) {
     let target;
-    if (mode === "week") target = offsetDay(day, amount * 7);
-    else if (mode === "month") {
+    if (mode === "week") {
+      const span = totalsWeek(day, weeks);
+      target = shiftDate(amount < 0 ? span.from : span.to, amount);
+    } else if (mode === "month") {
       const last = monthEnd(day, amount);
       const date = Math.min(Number(day.slice(8)), Number(last.slice(8)));
       target = last.slice(0, 8) + String(date).padStart(2, "0");
     } else target = String(Number(day.slice(0, 4)) + amount).padStart(4, "0") + "-01-01";
-    if (!isDay(target) || target < firstDay) return;
+    if (!isDay(target) || target < FIRST_DAY) return;
     const today = localDay();
     day = target > today ? today : target;
     load();
@@ -233,6 +243,11 @@ export function bindCalendar({ openDay, openEntry, openNote }) {
     });
   }
   return {
+    setWeeks(updated) {
+      if (updated.mode === weeks.mode && updated.weekday === weeks.weekday && updated.monthDay === weeks.monthDay) return;
+      weeks = updated;
+      load();
+    },
     show(active) {
       if (visible === active) return;
       visible = active;

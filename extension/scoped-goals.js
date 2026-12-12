@@ -16,6 +16,6 @@ export function scopedGoalProgress(at, rows, settings) {
       return matches ? sum + row.end - row.start : sum;
     }, 0);
     return { ...goal, elapsed, reached: elapsed >= goal.minutes * minutes,
-      key: [start, goal.scope, goal.name.toLowerCase(), goal.minutes, goal.limit].join("/") };
+      key: [start, goal.period, goal.scope, goal.name.toLowerCase(), goal.minutes, goal.limit].join("/") };
   });
 }

@@ -3,6 +3,7 @@ import { advance, canContinue, INPUT_IDLE_SECONDS, isDay, localDay, phaseOf, rea
 import { changePreferences, isExcluded, readCategoryRules, readPreferences } from "./preferences.js";
 import { makeBackup, readBackup } from "./backup.js";
 import { fullBackup } from "./backup-files.js";
+import { bindBackupTransfers } from "./backup-transfer.js";
 import { backupDueAt, trackingWindow, weekStart } from "./schedule.js";
 import { editConflict, mergeEdits, readEdit, readOrigin, visibleSessions } from "./sessions.js";
 import { makeSettingsFile, readSettingsFile } from "./settings-file.js";
@@ -10,6 +11,7 @@ import { makeSettingsFile, readSettingsFile } from "./settings-file.js";
 import { breakTypeAt, labelsFor, matchesHost } from "./organize.js";
 import { readDayNotes } from "./day-notes.js";
 import { scopedGoalProgress } from "./scoped-goals.js";
+import { workProgress } from "./work-goals.js";
 import { FOCUS_ALARM, changeFocus, focusStatus, sendReminder, tickFocus } from "./focus-timer.js";
 import {
   OFFLINE_ALARM, offlineEntries, offlineReminderDue, resetOfflineReminder,
@@ -258,15 +260,7 @@ async function goalProgress(at, edits, from, to, sessions) {
   const monday = preferences.weeklyGoal || preferences.scopedGoals.some(goal => goal.period === "week") ? weekStart(today) : today;
   const rows = from <= monday && to >= today ? sessions
     : visibleSessions(await sessionsForRange(monday, today), edits ?? await allEdits(), monday, today);
-  let daily = 0;
-  let weekly = 0;
-  for (const row of rows) {
-    if (row.day < monday || row.day > today || phaseOf(row) !== "work") continue;
-    const elapsed = row.end - row.start;
-    weekly += elapsed;
-    if (row.day === today) daily += elapsed;
-  }
-  return { daily, weekly, scoped: scopedGoalProgress(at, rows, preferences) };
+  return { ...workProgress(at, rows, preferences), scoped: scopedGoalProgress(at, rows, preferences) };
 }
 
 function report(from, to) {
@@ -548,6 +542,7 @@ chrome.alarms.onAlarm.addListener(alarm => {
 chrome.permissions.onRemoved.addListener(() => refresh());
 chrome.runtime.onStartup.addListener(() => refresh());
 chrome.runtime.onInstalled.addListener(() => refresh());
+bindBackupTransfers(handleMessage);
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
   if (sender.id !== chrome.runtime.id || typeof message?.type !== "string") return false;
   Promise.resolve().then(() => handleMessage(message)).then(

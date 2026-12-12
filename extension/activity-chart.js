@@ -67,7 +67,10 @@ export function renderActivityChart(container, buckets, {
   const dates = element("div", "chart-dates");
   if (isLine) addCurves(plot, buckets, drawnPhases, ceiling, colors);
 
-  const spacing = Math.ceil(buckets.length / 7);
+  // Distribute ticks across the full range, including both endpoints.
+  const steps = Math.min(6, buckets.length - 1);
+  const ticks = Array.from({ length: steps + 1 }, (_, i) =>
+    Math.round(i * (buckets.length - 1) / (steps || 1)));
   buckets.forEach((item, index) => {
     const name = bucketName(item);
     const details = phases.filter(phase => item[phase]).map(phase => `${labels[phase]} ${duration(item[phase], true)}`);
@@ -100,9 +103,12 @@ export function renderActivityChart(container, buckets, {
     }
     plot.append(button);
 
-    const visible = index % spacing === 0 || index === buckets.length - 1;
-    const label = item.hour !== undefined ? hourLabel(item.hour) : dateLabel(item.from);
-    dates.append(element("span", "", visible ? label : ""));
+    if (ticks.includes(index)) {
+      const label = item.hour !== undefined ? hourLabel(item.hour) : dateLabel(item.from);
+      const tick = element("span", "", label);
+      tick.style.gridColumnStart = index + 1;
+      dates.append(tick);
+    }
   });
 
   grid.append(plot, dates);

@@ -105,7 +105,7 @@ export function setImageProperty(element, property, image) {
 
 export function applyBackground(root, { background, backgroundMode, canvasColor, blur, overlay, slides }) {
   const show = backgroundMode === "slideshow" ? slides?.[0] : backgroundMode === "image" && background;
-  setImageProperty(root, "--wallpaper-image", show ? background : null);
+  setImageProperty(root, "--wallpaper-image", show || null);
   root.toggleAttribute("data-wallpaper", Boolean(show));
   root.toggleAttribute("data-solid-background", Boolean(canvasColor));
   root.style.setProperty("--solid-background", canvasColor ?? "");

@@ -1,12 +1,47 @@
 import { backupParts } from "./backup-files.js";
+import { readBackup } from "./backup.js";
+import { readSettingsFile } from "./settings-file.js";
 import { localDay } from "./tracking.js";
-import { byId, deviceTheme, download, send } from "./view.js";
+import { byId, deviceTheme, download, rangeLabel, send } from "./view.js";
 
 const modes = {
   both: { label: "Settings and history", action: "backup-all", suffix: "full-backup" },
   settings: { label: "Settings only", action: "export-settings", suffix: "settings" },
   history: { label: "History only", action: "backup", suffix: "backup" },
 };
+
+const count = (number, name) => number.toLocaleString() + " " + name + (number === 1 ? "" : "s");
+
+// Validate with the same readers as the worker, without writing any data.
+// These are source counts, since merging may skip duplicates or overlaps.
+async function describeBackup(parts) {
+  const result = {};
+  if (parts.history) {
+    const { sessions, edits, notes } = readBackup(parts.history);
+    let first;
+    let last;
+    function include(day) {
+      if (!first || day < first) first = day;
+      if (!last || day > last) last = day;
+    }
+    for (const row of sessions) include(row.day);
+    for (const row of edits) {
+      if (row.deleted) continue;
+      include(localDay(row.start));
+      include(localDay(row.end - 1));
+    }
+    const savedNotes = notes.filter(note => note.text);
+    for (const note of savedNotes) include(note.day);
+    result.history = [first && rangeLabel(first, last), count(sessions.length, "recorded session"),
+      count(edits.length, "timeline change"), count(savedNotes.length, "day note")].filter(Boolean).join(" · ");
+  }
+  if (parts.settings) {
+    const { appearance, layouts } = await readSettingsFile(parts.settings, Date.now(), {}, deviceTheme());
+    result.settings = ["Preferences", count(appearance.presets.length, "appearance preset"),
+      count(layouts.presets.length, "layout")].join(" · ");
+  }
+  return result;
+}
 
 export function bindBackupControls({ withSettings, onStatus, reload, notice }) {
   const quickBackup = byId("quick-backup");
@@ -23,6 +58,7 @@ export function bindBackupControls({ withSettings, onStatus, reload, notice }) {
   const restore = byId("restore-backup");
   const downloadStatus = byId("backup-download-status");
   const restoreStatus = byId("backup-restore-status");
+  const preview = byId("restore-preview");
   let available = {};
   let reading = 0;
   let busy = false;
@@ -38,7 +74,14 @@ export function bindBackupControls({ withSettings, onStatus, reload, notice }) {
     restore.disabled = restoreScope.disabled = busy || !restoreScope.value;
   }
 
-  function setSources(parts) {
+  function updatePreview() {
+    const scope = restoreScope.value;
+    preview.hidden = !scope;
+    byId("restore-preview-history").hidden = scope === "settings";
+    byId("restore-preview-settings").hidden = scope === "history";
+  }
+
+  function setSources(parts, summary = {}) {
     available = parts;
     const options = [];
     if (parts.settings && parts.history) options.push("both");
@@ -47,6 +90,9 @@ export function bindBackupControls({ withSettings, onStatus, reload, notice }) {
       ? options.map(key => new Option(modes[key].label, key))
       : [new Option("Choose backup files", "")]));
     restoreScope.value = options[0] ?? "";
+    byId("restore-preview-history").textContent = summary.history ?? "";
+    byId("restore-preview-settings").textContent = summary.settings ?? "";
+    updatePreview();
     controls();
   }
 
@@ -127,6 +173,7 @@ export function bindBackupControls({ withSettings, onStatus, reload, notice }) {
     event.preventDefault();
     create(backupScope.value, (message, error) => show(downloadStatus, message, error));
   });
+  restoreScope.addEventListener("change", updatePreview);
   files.addEventListener("change", async () => {
     const token = ++reading;
     const chosen = Array.from(files.files);
@@ -143,7 +190,9 @@ export function bindBackupControls({ withSettings, onStatus, reload, notice }) {
         }
       }
       if (token !== reading) return;
-      setSources(parts);
+      const summary = await describeBackup(parts);
+      if (token !== reading) return;
+      setSources(parts, summary);
       show(restoreStatus, "");
     } catch (error) {
       if (token !== reading) return;

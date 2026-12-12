@@ -22,6 +22,16 @@
   </svg>
   <div class="wallpaper" aria-hidden="true"></div>
   <div class="background-glass" aria-hidden="true"></div>
+  <template id="icon-edit">
+    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
+      <path d="M4 16.5 16.5 4a2.5 2.5 0 0 1 3.5 3.5L7.5 20H4zM14 6.5l3.5 3.5"/>
+    </svg>
+  </template>
+  <template id="icon-desktop">
+    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+      <rect x="2" y="4" width="20" height="13" rx="2"/><path d="M12 17v4M8 21h8"/>
+    </svg>
+  </template>
   <a class="skip-link" href="#main">Skip to content</a>
   <aside class="rail">
     <div class="rail-content">
@@ -36,7 +46,7 @@
         <a href="#timeline" data-page="timeline"><span class="icon" aria-hidden="true">history</span>Timeline</a>
         <a href="#insights" data-page="insights"><span class="icon" aria-hidden="true">monitoring</span>Insights</a>
         <a href="#appearance" data-page="appearance">
-          <svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">
+          <svg id="appearance-palette" class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">
             <path d="M21 11.5A8.9 8.9 0 0 0 12 3a9 9 0 0 0 0 18h1.3a1.6 1.6 0 0 0 1.5-2.1l-.3-.8a1.6 1.6 0 0 1 1.5-2.1h1.8c2 0 3.2-1.8 3.2-4.5Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
             <circle cx="7.6" cy="12" r="1.25" fill="currentColor"/>
             <circle cx="10.1" cy="7.9" r="1.25" fill="currentColor"/>
@@ -194,7 +204,8 @@
         </section>
         <section class="card" data-widget="goals" id="goals-card" data-page-section="Work goals" aria-labelledby="goals-title" hidden>
           <header class="card-header">
-            <div><h2 id="goals-title">Work goals</h2><p>Active work against your targets</p></div>
+            <div><h2 id="goals-title">Work goals</h2><p id="goal-basis">Active work</p></div>
+            <a href="#reporting-settings" class="text-link">Edit goals <span aria-hidden="true" class="icon">arrow_forward</span></a>
           </header>
           <ul class="goal-list" id="goal-progress"></ul>
         </section>
@@ -214,6 +225,8 @@
           <div class="input-actions">
             <button type="submit" class="button primary" id="focus-start">Start focus</button>
             <button type="button" class="button secondary" id="focus-break" hidden>Start break</button>
+            <button type="button" class="button primary" id="focus-pause" hidden>Pause timer</button>
+            <button type="button" class="button secondary" id="focus-extend" hidden>+5 min</button>
             <button type="button" class="button secondary" id="focus-stop" hidden>Stop</button>
             <span id="focus-feedback" class="save-feedback" role="status"></span>
           </div>
@@ -238,7 +251,7 @@
       <header class="card-header timeline-header" id="timeline-filters" data-page-section="Search and filters" role="group" aria-label="Search and filters">
         <label class="search-field">
           <span class="icon" aria-hidden="true">search</span>
-          <input type="search" id="search" aria-label="Search websites, labels, and notes" placeholder="Search sessions" autocomplete="off">
+          <input type="search" id="search" aria-label="Search websites, tab titles, categories, projects, tags, labels, and notes" placeholder="Search sites, titles, notes…" autocomplete="off">
         </label>
         <div class="timeline-controls">
           <label class="sr-only" for="phase-filter">Activity type</label>
@@ -260,10 +273,12 @@
             <option value="shortest">Shortest first</option><option value="longest">Longest first</option>
             <option value="site-asc">Website A–Z</option><option value="site-desc">Website Z–A</option>
           </select>
-          <button class="button secondary" id="review-idle" type="button" disabled>Review idle</button>
-          <button class="button primary" id="add-entry" type="button" disabled>
-            <span class="icon" aria-hidden="true">add</span>Add entry
-          </button>
+          <div class="input-actions">
+            <button class="button secondary" id="review-idle" type="button" disabled>Review idle</button>
+            <button class="button primary" id="add-entry" type="button" disabled>
+              <span class="icon" aria-hidden="true">add</span>Add entry
+            </button>
+          </div>
         </div>
       </header>
       <div class="timeline-tab-option" id="timeline-titles" data-page-section="Tab titles" role="group" aria-label="Tab title settings">
@@ -282,6 +297,18 @@
         <button class="filter-chip" id="clear-bucket" type="button" hidden>
           <span id="bucket-label"></span><span class="icon" aria-hidden="true">close</span>
         </button>
+        <button class="button subtle small" type="button" id="clear-filters" hidden>Clear filters</button>
+      </div>
+      <div class="timeline-summary" id="timeline-summary" role="group" aria-label="Hours across all matching sessions" hidden>
+        <div class="timeline-amount"><span><i class="phase-dot work"></i>Active</span><strong id="matched-work"></strong></div>
+        <div class="timeline-amount"><span><i class="phase-dot pause"></i>Short idle</span><strong id="matched-pause"></strong></div>
+        <div class="timeline-amount"><span><i class="phase-dot idle"></i>Long idle</span><strong id="matched-idle"></strong></div>
+        <div class="timeline-amount"><span>Active + short idle</span><strong id="matched-total"></strong></div>
+        <div class="timeline-copy">
+          <button class="button secondary small" type="button" id="copy-matched" aria-describedby="matched-total">Copy hours</button>
+          <input id="matched-decimal" type="text" readonly hidden aria-label="Matching active and short idle hours">
+          <span id="matched-feedback" class="save-feedback" role="status"></span>
+        </div>
       </div>
       <div class="table-scroll">
         <table>
@@ -486,10 +513,14 @@
       <section class="card settings-card" id="totals-daily" data-page-section="Grouped hours" aria-labelledby="totals-daily-heading">
         <header class="card-header totals-summary-header">
           <h2 id="totals-daily-heading">Daily hours</h2>
-          <button class="button secondary" type="button" id="totals-copy-days" disabled>Copy daily hours</button>
+          <div class="input-actions">
+            <label class="check-label"><input type="checkbox" id="totals-hours-only">Copy hours without dates</label>
+            <button class="button secondary" type="button" id="totals-copy-days" disabled>Copy daily hours</button>
+          </div>
         </header>
+        <p class="field-help">Select a period to review its sessions in Timeline.</p>
         <p id="totals-daily-feedback" class="save-feedback" role="status"></p>
-        <textarea class="totals-daily-text" id="totals-daily-text" aria-label="Dates and decimal hours" rows="5" readonly hidden></textarea>
+        <textarea class="totals-daily-text" id="totals-daily-text" aria-label="Spreadsheet data" rows="5" readonly hidden></textarea>
         <ul class="totals-day-grid" id="totals-days"></ul>
         <div class="pagination" id="totals-pages" hidden>
           <button class="button secondary small" type="button" id="totals-less">Previous</button>
@@ -562,7 +593,10 @@
       </section>
       <section class="card settings-card" id="bundled-themes" data-page-section="Bundled themes" aria-labelledby="bundled-themes-title">
         <header class="card-header">
-          <div class="settings-title"><span class="metric-icon icon" aria-hidden="true">palette</span><h2 id="bundled-themes-title">Bundled themes</h2></div>
+          <div class="settings-title">
+            <span class="metric-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><use href="#appearance-palette"/></svg></span>
+            <h2 id="bundled-themes-title">Bundled themes</h2>
+          </div>
         </header>
         <fieldset class="preset-controls" id="bundled-theme-controls" aria-labelledby="bundled-themes-title" disabled>
           <p class="field-help">Choose a theme to preview it. Click <strong>Save to presets</strong> to keep a copy.</p>
@@ -1291,11 +1325,13 @@
           <input id="combined-toggle" type="checkbox">
         </div>
         <form class="settings-block" id="goals-form">
-          <div><h3>Work goals</h3><p>In minutes of active work. Weeks start Monday. Enter 0 to turn a goal off.</p></div>
+          <div><h3>Work goals</h3><p>Set targets in minutes. A daily goal shows your remaining time and estimated finish in Overview and the popup. Weekly goals start Monday. Enter 0 to turn a goal off.</p></div>
           <div class="form-fields">
             <label>Daily goal<input id="daily-goal" type="number" inputmode="numeric" min="0" max="1440" step="1" value="0" required></label>
             <label>Weekly goal<input id="weekly-goal" type="number" inputmode="numeric" min="0" max="10080" step="1" value="0" required></label>
           </div>
+          <label class="check-label"><input type="checkbox" id="goal-short-idle">Count short idle toward daily and weekly work goals</label>
+          <p class="field-help">Website and category goals always use active time. Offline work counts once you clock out.</p>
           <div class="input-actions">
             <button class="button secondary" type="submit">Save goals</button>
             <span class="save-feedback" id="goals-feedback" role="status"></span>
@@ -1522,6 +1558,11 @@
       <h3>Restore from files</h3>
       <p class="field-help" id="restore-help">Choose a combined backup or separate settings and history JSON files. History merges with your records. Settings replace your saved preferences, themes, and layouts.</p>
       <label class="backup-file-label">Backup files<input id="restore-files" type="file" multiple accept=".json,application/json" aria-describedby="restore-help"></label>
+      <div class="restore-preview" id="restore-preview" role="status" hidden>
+        <h3>Backup contents</h3>
+        <p id="restore-preview-history"></p>
+        <p id="restore-preview-settings"></p>
+      </div>
       <div class="input-actions">
         <label for="restore-scope">Restore</label>
         <select id="restore-scope" disabled><option value="">Choose backup files</option></select>

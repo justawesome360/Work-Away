@@ -49,7 +49,7 @@ function summarizePeriod(sessions, unit, weeks) {
   return { totals, groups };
 }
 
-export function bindTotals(saveWeeks) {
+export function bindTotals(saveWeeks, openRange) {
   const modes = document.querySelectorAll("[data-totals-period]");
   const week = byId("totals-week");
   const month = byId("totals-month");
@@ -73,6 +73,7 @@ export function bindTotals(saveWeeks) {
   const days = byId("totals-days");
   const dailyText = byId("totals-daily-text");
   const copyDays = byId("totals-copy-days");
+  const hoursOnly = byId("totals-hours-only");
   const dailyFeedback = byId("totals-daily-feedback");
   const pager = byId("totals-pages");
   const less = byId("totals-less");
@@ -84,7 +85,7 @@ export function bindTotals(saveWeeks) {
   let period = "week";
   let selectedGroup;
   let visible = false;
-  let renderedOn;
+  let renderedOn = today;
   let range;
   let loadingRange;
   let sessions;
@@ -144,16 +145,28 @@ export function bindTotals(saveWeeks) {
     const start = tilePage * pageSize;
     const stop = Math.min(count, start + pageSize);
     const today = localDay();
+    const last = range.to > today ? today : range.to;
     const currentKey = periodStart(today, unit, weeks);
     for (let i = start; i < stop; i += 1) {
       const key = weekly ? weekly[i].from : movePeriod(first, unit, i);
-      const tile = element("li", "totals-day");
+      const tile = element("li");
+      const button = element("button", "totals-day");
+      button.type = "button";
+      const from = key < range.from ? range.from : key;
+      const end = weekly ? weekly[i].to : shiftDate(movePeriod(key, unit, 1), -1);
+      const to = end > last ? last : end;
+      button.disabled = from > today;
+      if (!button.disabled) {
+        button.title = "Open in Timeline · " + rangeLabel(from, to);
+        button.addEventListener("click", () => openRange(from, to));
+      }
       const date = element("time", "", groupLabel(key, weekly?.[i].to));
       date.dateTime = groupIso(key);
       if (key === currentKey && today >= range.from && today <= range.to) tile.setAttribute("aria-current", "date");
       const amount = element("strong", "totals-day-duration");
       const hours = element("span", "totals-day-hours");
-      tile.append(date, amount, hours);
+      button.append(date, amount, hours);
+      tile.append(button);
       tiles.push({ key, tile, amount, hours });
     }
     days.replaceChildren(...tiles.map(({ tile }) => tile));
@@ -168,7 +181,8 @@ export function bindTotals(saveWeeks) {
     const rows = [];
     for (let i = 0; i < count; i += 1) {
       const key = weekly ? weekly[i].from : movePeriod(first, unit, i);
-      rows.push(`${groupIso(key)}\t${decimalHours(includedTime(report.groups.get(key)))}`);
+      const value = decimalHours(includedTime(report.groups.get(key)));
+      rows.push(hoursOnly.checked ? value : `${groupIso(key)}\t${value}`);
     }
     return rows.join("\n");
   }
@@ -230,6 +244,12 @@ export function bindTotals(saveWeeks) {
 
   function renderPeriod(regroup = false) {
     const date = localDay();
+    if (renderedOn !== date) {
+      for (const unit of ["week", "month", "year"]) {
+        if (periodStart(selected[unit], unit, weeks) === periodStart(renderedOn, unit, weeks)) selected[unit] = date;
+      }
+      regroup = true;
+    }
     renderedOn = date;
     const custom = period === "custom";
     const weekRange = period === "week" ? totalsWeek(selected.week, weeks) : undefined;
@@ -266,7 +286,7 @@ export function bindTotals(saveWeeks) {
       range = { from, to };
       sessions = report = undefined;
       renderGrouping();
-    } else if (regroup || groupUnit() !== grouping.unit) {
+    } else if (regroup || groupUnit() !== grouping?.unit) {
       renderGrouping();
     } else {
       renderWeekOptions();
@@ -364,7 +384,7 @@ export function bindTotals(saveWeeks) {
   previous.addEventListener("click", () => select(period === "week" ? shiftDate(range.from, -1) : movePeriod(range.from, period, -1)));
   next.addEventListener("click", () => select(period === "week" ? shiftDate(range.to, 1) : movePeriod(range.from, period, 1)));
   current.addEventListener("click", () => select(localDay()));
-  for (const option of [shortBreaks, longIdle]) {
+  for (const option of [shortBreaks, longIdle, hoursOnly]) {
     option.addEventListener("change", () => {
       clearCopyFeedback();
       renderHours();
@@ -380,7 +400,7 @@ export function bindTotals(saveWeeks) {
     const requested = grouping;
     copyHoursField(dailyText, dailyFeedback, {
       current: () => visible && grouping === requested,
-      success: grouping.unit === "day" ? "Dates and hours copied." : "Periods and hours copied.",
+      success: hoursOnly.checked ? "Hours copied." : grouping.unit === "day" ? "Dates and hours copied." : "Periods and hours copied.",
       hide: true,
     });
   });
@@ -396,7 +416,10 @@ export function bindTotals(saveWeeks) {
     setWeeks(updated) {
       if (updated.mode === weeks.mode && updated.weekday === weeks.weekday && updated.monthDay === weeks.monthDay) return;
       weeks = updated;
-      if (!visible) return;
+      if (!visible) {
+        if (grouping?.unit === "week") grouping = undefined;
+        return;
+      }
       renderPeriod(true);
       load();
     },

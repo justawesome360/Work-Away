@@ -69,6 +69,7 @@ export function bindReportingSettings(apply) {
     apply({
       dailyGoal: byId("daily-goal").valueAsNumber,
       weeklyGoal: byId("weekly-goal").valueAsNumber,
+      goalShortIdle: byId("goal-short-idle").checked,
     }, "Work goals saved.", savingFeedback("goals"));
   });
   byId("combined-toggle").addEventListener("change", () => {
@@ -101,6 +102,7 @@ export function bindReportingSettings(apply) {
     }
     if (lastSettings?.dailyGoal !== dailyGoal) byId("daily-goal").value = dailyGoal;
     if (lastSettings?.weeklyGoal !== weeklyGoal) byId("weekly-goal").value = weeklyGoal;
+    if (lastSettings?.goalShortIdle !== settings.goalShortIdle) byId("goal-short-idle").checked = settings.goalShortIdle;
     byId("combined-toggle").checked = combinedTotal;
 
     if (JSON.stringify(lastSettings?.categories) !== JSON.stringify(categories)) {

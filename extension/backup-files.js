@@ -6,13 +6,19 @@ export function fullBackup(settings, history) {
   return { format: fullFormat, version: 1, settings, history };
 }
 
+export function supportsBackup(file, format) {
+  return file?.format === format && [1, 2, 3].includes(file.version);
+}
+
 export function backupParts(file) {
-  if (file?.format === SETTINGS_FORMAT && [1, 2, 3].includes(file.version)) return { settings: file };
-  if (file?.format === HISTORY_FORMAT && [1, 2, 3].includes(file.version)) return { history: file };
+  if (supportsBackup(file, SETTINGS_FORMAT)) return { settings: file };
+  if (supportsBackup(file, HISTORY_FORMAT)) return { history: file };
   if (file?.format === fullFormat && file.version === 1) {
-    const settings = file.settings?.format === SETTINGS_FORMAT ? file.settings : undefined;
-    const history = file.history?.format === HISTORY_FORMAT ? file.history : undefined;
-    if (settings || history) return { settings, history };
+    const { settings, history } = file;
+    if (!supportsBackup(settings, SETTINGS_FORMAT) || !supportsBackup(history, HISTORY_FORMAT)) {
+      throw new Error("This combined backup is incomplete or uses an unsupported version. Nothing was restored.");
+    }
+    return { settings, history };
   }
   throw new Error("Choose a settings, history, or full backup exported from Work & Away.");
 }

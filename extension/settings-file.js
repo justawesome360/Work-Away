@@ -4,7 +4,7 @@ import { readLayout } from "./customization.js";
 import { migrateLayouts, validateLayoutLibrary } from "./layout-presets.js";
 import { readPreferences } from "./preferences.js";
 import { localDay } from "./tracking.js";
-import { SETTINGS_FORMAT } from "./backup-files.js";
+import { SETTINGS_FORMAT, supportsBackup } from "./backup-files.js";
 
 const objectRecord = value => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 
@@ -93,7 +93,7 @@ export async function makeSettingsFile(preferences, { appearance, layouts }) {
 }
 
 export async function readSettingsFile(file, at, current, scheme) {
-  if (file?.format !== SETTINGS_FORMAT || ![1, 2, 3].includes(file.version) || !objectRecord(file.preferences)
+  if (!supportsBackup(file, SETTINGS_FORMAT) || !objectRecord(file.preferences)
     || !objectRecord(file.appearance) || (file.version === 1 && !objectRecord(file.appearance.popupAppearance))) {
     throw new Error("Choose a settings JSON file exported from Work & Away.");
   }

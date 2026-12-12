@@ -3,14 +3,14 @@ import { readLabels } from "./organize.js";
 import { isDay, localDay, readTabTitle } from "./tracking.js";
 import { hostFromInput, readCategoryRules } from "./preferences.js";
 import { readEdit, validId } from "./sessions.js";
-import { HISTORY_FORMAT } from "./backup-files.js";
+import { HISTORY_FORMAT, supportsBackup } from "./backup-files.js";
 
 export function makeBackup(sessions, edits, categories, notes = []) {
   return { format: HISTORY_FORMAT, version: 3, createdAt: new Date().toISOString(), sessions, edits, categories, notes };
 }
 
 export function readBackup(backup) {
-  if (backup?.format !== HISTORY_FORMAT || ![1, 2, 3].includes(backup.version) || !Array.isArray(backup.sessions)) {
+  if (!supportsBackup(backup, HISTORY_FORMAT) || !Array.isArray(backup.sessions)) {
     throw new Error("Choose a JSON backup from Work & Away.");
   }
 
@@ -37,5 +37,9 @@ export function readBackup(backup) {
       throw new Error("The backup contains an invalid timeline entry. No history was imported.");
     }
   });
-  return { sessions, edits, categories: readCategoryRules(backup.categories), notes: readDayNotes(backup.notes) };
+  const notes = readDayNotes(backup.notes);
+  if (backup.version === 3 && (!Array.isArray(backup.notes) || notes.length !== backup.notes.length)) {
+    throw new Error("The backup has missing or invalid day notes. No history was imported.");
+  }
+  return { sessions, edits, categories: readCategoryRules(backup.categories), notes };
 }

@@ -32,6 +32,10 @@ Open **Insights → Totals** to choose a week, month, year, or custom date range
 
 Active time and short idle count by default. Use **Include short idle** and **Include long idle** to adjust the period total and every tile. **Copy hours** copies the period total for one spreadsheet cell. The copy button above the tiles copies every group in the selected range as two columns, period and decimal hours. For example, 7 hours and 30 minutes copies as `7.50`.
 
+If your spreadsheet already lists the dates, check **Copy hours without dates** to paste a single column. Each group keeps its place, including days with zero hours. Select a tile to inspect its sessions in Timeline. Partial weeks open only the dates inside the selected range, through today.
+
+![A week of example totals with a single-column copy option](../docs/totals-hours.png)
+
 ## Clock in for offline work
 
 Select **Offline clock** in the Overview header or **Clock in** in the toolbar popup. Add a title and description, or leave them blank to use the defaults. Work & Away saves your start time. When you **Clock out**, it uses the two timestamps to save an editable Active work entry in Timeline. You can shut down the computer between those actions. Automatic tracking resumes under your usual tracking settings.
@@ -54,15 +58,29 @@ Use **Timeline → Add entry** to record a call, offline work, or a break. Open 
 
 **Show tab titles** is on by default in the timeline. Use the checkbox to choose whether to save and display titles for active work entries. Long titles appear shortened beneath the website. Hover over a title or click it to see the full title and session details. Saved titles stay in your browser profile and are included in history backups.
 
+Search across websites, desktop apps, categories, labels, projects, tags, break names, and entry notes. Saved titles are searchable while **Show tab titles** is on. The summary adds up all matching sessions across every page, even when entries are combined. Use **Copy** to copy active work plus short idle as decimal hours. **Clear filters** keeps the date range.
+
+![A sample Timeline search finds three Bluebird sessions totaling 2.78 decimal hours](../docs/timeline-search.png)
+
 Sort Timeline by newest, oldest, shortest, longest, or website name in either direction. Turn on **Combine website sessions** and choose whether to match by website or by website and tab title. Each group shows the sum of the matching sessions. Expand a group to see and edit its individual entries.
 
 In **Timeline**, select **Day**, **Week**, **Month**, or **Year** and use the arrows or date field to browse periods. Week follows your **Totals → Week starts** settings. Current periods show activity through today. Choose **Last X days** for a rolling range that includes today or **Custom range** to choose both dates.
 
-In **Settings → Reporting**, assign a category to a website and its subdomains. A specific website rule takes priority over a broader one. A category on an individual entry overrides its website rule. The dashboard shows active work by category. Reporting also includes optional daily and weekly goals for active work and an option to show the combined total in the toolbar popup. Weekly goals start on Monday.
+In **Settings → Reporting**, assign a category to a website and its subdomains. A specific website rule takes priority over a broader one. A category on an individual entry overrides its website rule. The dashboard shows active work by category.
+
+In **Settings → Reporting → Work goals**, enter your targets in minutes. The daily goal shows time remaining and an estimated finish on Overview and in the popup's Today view. The estimate assumes uninterrupted work from now until the target. It disappears during a break, while paused or clocked in offline, or if reaching the goal would carry you beyond this tracking window or into tomorrow.
+
+Daily and weekly work goals count active time by default. You can include short idle too. Website and category goals always use active time. Weekly goals start on Monday. Offline work counts once you clock out.
+
+![Example daily and weekly goals alongside focus timer controls](../docs/overview-goals.png)
 
 In **Settings → Tracking**, choose days and local tracking hours. An overnight window continues into the next day, and matching start and end times run until the same time the next day. The tracker closes any open session or break when scheduled tracking ends. Select **Track for 1 hour** in the dashboard or popup to temporarily track outside those hours. During a live gap, the timer shows the elapsed time and how it counts.
 
-Open **Backups** in the sidebar. **Quick backup** downloads settings and history in one JSON file. **Quick restore** detects and restores the settings, history, or both from the JSON file you select. History merges with your existing records, and settings replace your saved preferences, appearance presets, and layouts. For more control, open **Backup and restore** to choose which parts to download or restore from one or more files. Turn on **Backup reminders** to see a badge on the toolbar icon and a reminder in the dashboard and popup. Starting a backup that includes history resets the reminder.
+Open **Backups** in the sidebar. **Quick backup** downloads settings and history in one JSON file. **Quick restore** immediately restores settings, history, or both from the JSON file you select. History merges with your existing records. Settings replace your saved preferences, appearance presets, and layouts.
+
+To check a file first, open **Backup and restore**. Select a combined file or separate history and settings files. The preview shows date coverage and counts for the selected contents before you choose **Restore selected**. Counts describe the files, so a merge that skips duplicates can add fewer entries. If a combined file is missing either section, restore stops without applying the other section.
+
+Turn on **Backup reminders** to see a badge on the toolbar icon and a reminder in the dashboard and popup. Starting a backup that includes history resets the reminder.
 
 Under **Backups → Activity exports**, choose the date range and CSV format. Turn on **Use Timeline filters** to limit CSV exports and timesheets to the matching sessions. Choose **Print timesheet** to print or save a PDF.
 
@@ -124,7 +142,9 @@ Open **Insights → Calendar** to switch between a week of activity blocks, a mo
 
 Use **Review idle** in Timeline to label one or more idle periods together. Select Active work to count time you spent on calls or in other apps. Timeline entries can have a project and multiple tags. **Graphs** shows totals by project or tag and compares the selected range with the preceding range of the same length.
 
-**Focus timer** on Overview runs alongside automatic tracking. Set the focus and break lengths, choose whether a break starts automatically, and optionally enable notifications. The popup shows the running countdown.
+The Calendar week follows **Insights → Totals → Week starts**, including short weeks at a monthly reset. The month and year grids use the selected weekday to keep columns and rows aligned.
+
+**Focus timer** on Overview runs alongside automatic tracking. Set the focus and break lengths, choose whether a break starts automatically, and optionally enable notifications. Use **Pause timer**, **Resume timer**, or **+5 min** during a focus session or break. Pausing the countdown keeps your remaining time and lets activity tracking continue. The popup shows the countdown and its paused state.
 
 In **Settings → Tracking**, add separate tracking windows for individual days, including split and overnight shifts. Named break thresholds label recorded breaks based on their duration. **Website title privacy** omits titles for future sessions on chosen domains and subdomains.
 
@@ -143,6 +163,10 @@ Open **About** in the sidebar for the installed version, privacy information, cr
 Settings also includes excluded domains. Use the toolbar popup or dashboard to pause or resume the tracker.
 
 Website hostnames, timestamps, and preferences are stored in your local browser profile. Removing the extension deletes that profile's records. Fonts are bundled alongside their licenses in `assets`.
+
+## Development
+
+Run `node --test tests/*.test.mjs` from the repository root with Node.js 24. The tests use the built-in test runner and require no package installation.
 
 ## Credits
 

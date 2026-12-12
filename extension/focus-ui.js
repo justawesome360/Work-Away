@@ -4,7 +4,8 @@ const labels = { ready: "Ready to focus", work: "Focus session", break: "Break",
   "break-ready": "Focus finished · take a break" };
 
 function timeLeft(state) {
-  const seconds = state.end ? Math.max(0, Math.ceil((state.end - Date.now()) / 1000))
+  const remaining = state.end ? state.end - Date.now() : state.remaining;
+  const seconds = Number.isFinite(remaining) ? Math.max(0, Math.ceil(remaining / 1000))
     : (state.phase === "break-ready" ? state.rest : state.work) * 60;
   return String(Math.floor(seconds / 60)).padStart(2, "0") + ":" + String(seconds % 60).padStart(2, "0");
 }
@@ -15,6 +16,8 @@ export function bindFocusTimer(refresh) {
   const automatic = byId("focus-auto");
   const reminders = byId("focus-remind");
   const start = byId("focus-start");
+  const pause = byId("focus-pause");
+  const extend = byId("focus-extend");
   const stop = byId("focus-stop");
   const takeBreak = byId("focus-break");
   let state;
@@ -23,13 +26,16 @@ export function bindFocusTimer(refresh) {
 
   function paint() {
     if (!state) return;
-    byId("focus-status").textContent = labels[state.phase];
+    const paused = Number.isFinite(state.remaining);
+    byId("focus-status").textContent = labels[state.phase] + (paused ? " paused" : "");
     byId("focus-clock").textContent = timeLeft(state);
-    const running = Boolean(state.end);
-    for (const input of [work, rest, automatic, reminders, start]) input.disabled = busy || running;
-    start.hidden = running;
+    const active = Boolean(state.end) || paused;
+    for (const input of [work, rest, automatic, reminders, start]) input.disabled = busy || active;
+    start.hidden = active;
+    pause.hidden = extend.hidden = !active;
+    pause.textContent = paused ? "Resume timer" : "Pause timer";
     stop.hidden = state.phase === "ready";
-    stop.disabled = takeBreak.disabled = busy;
+    stop.disabled = takeBreak.disabled = pause.disabled = extend.disabled = busy;
     takeBreak.hidden = state.phase !== "break-ready";
   }
 
@@ -74,6 +80,8 @@ export function bindFocusTimer(refresh) {
       automatic: automatic.checked, reminders: reminders.checked });
   });
   stop.addEventListener("click", () => change({ type: "stop" }));
+  pause.addEventListener("click", () => change({ type: state.remaining ? "resume" : "pause", phase: state.phase }));
+  extend.addEventListener("click", () => change({ type: "extend", phase: state.phase }));
   takeBreak.addEventListener("click", () => change({ type: "break" }));
   setInterval(paint, 1000);
   return receive;
@@ -85,5 +93,5 @@ export function paintPopupFocus(focus) {
   clock.hidden = !focus || focus.phase === "ready";
   byId("popup-app-name").hidden = !clock.hidden;
   if (!clock.hidden) clock.textContent = focus.phase === "break-ready"
-    ? "Focus finished · break ready" : `${labels[focus.phase]} · ${timeLeft(focus)}`;
+    ? "Focus finished · break ready" : `${labels[focus.phase]}${focus.remaining ? " paused" : ""} · ${timeLeft(focus)}`;
 }

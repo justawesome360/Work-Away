@@ -1,11 +1,14 @@
 ## How to Install
-Since this isn't on the Chrome Web Store **YET**, you can load it manually in about 30 seconds:
+
+To install the extension manually from GitHub, follow these steps.
 
 1. Click the green **Code** button near the top of this page and select **Download ZIP**.
 2. Extract the downloaded ZIP.
 3. Open `vivaldi://extensions` in Vivaldi or `chrome://extensions` in Chrome.
 4. Turn on **Developer mode**.
 5. Click **Load unpacked** and select the extracted **extension** folder. It contains `manifest.json`.
+
+When updating an unpacked installation, copy the contents of the new **extension** folder into the same folder your browser already loads. Click **Reload** on the existing card to keep your history. **Backups → Quick backup** gives you a copy of your settings and history before you update.
 
 For more details, see the [Work & Away guide](extension/README.md) and the optional [Linux desktop tracking and self-hosted sync setup](companion/README.md).
 
@@ -17,7 +20,7 @@ For more details, see the [Work & Away guide](extension/README.md) and the optio
 
 * **100% Free & Open Source:** Look at the code all you want, copy it, change it, and use it for your own purposes, I don't mind one single bit.
 
-* **Zero Data Harvesting:** Work & Away will never harvest your data, sell it, or save it anywhere outside of your PC, everything is stored fully locally and fully offline.
+* **Privacy** · Work & Away keeps your data in your browser profile by default. If you enable history sync, it uses the server you configure. Work & Away never harvests or sells your data.
 
 # Work & Away
 A Chromium extension (Chrome, Vivaldi, Brave, Opera) that automatically tracks your work, break, and away time, and personal browsing habits. Features customizable "soft idle" thresholds for paid short breaks.
@@ -41,7 +44,7 @@ If it does not work, please let me know and I will try to fix it.
 
 No support for Gecko based browsers like Firefox yet. Sorry. If this somehow becomes super popular I will add Gecko support.
 
-# Appearence
+# Appearance
 
 The extension also features a massive amount of customization options, allowing you to make it look however you want it to look! 
 

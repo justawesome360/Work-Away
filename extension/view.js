@@ -1,4 +1,5 @@
 import { paintSiteIcon } from "./site-icons.js";
+import { isBackupAction, transferBackup } from "./backup-transfer.js";
 
 export const byId = id => document.getElementById(id);
 
@@ -10,6 +11,8 @@ export function element(tag, className, content) {
 }
 
 export function symbol(name) {
+  const template = byId("icon-" + name);
+  if (template) return template.content.firstElementChild.cloneNode(true);
   const node = element("span", "icon", name);
   node.setAttribute("aria-hidden", "true");
   return node;
@@ -107,7 +110,8 @@ export function siteMark(site) {
 }
 
 export async function send(type, fields) {
-  const reply = await chrome.runtime.sendMessage({ type, ...fields });
+  const request = { type, ...fields };
+  const reply = await (isBackupAction(type) ? transferBackup(request) : chrome.runtime.sendMessage(request));
   if (!reply?.ok) throw new Error(reply?.error || "Couldn’t reach the timer. Try opening it again.");
   return reply;
 }
