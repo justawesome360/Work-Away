@@ -234,16 +234,17 @@ function currentStatus(observation) {
   const window = trackingWindow(at, preferences.schedule, preferences.overrideUntil);
   const quiet = previous.quiet;
   let breakStart = quiet?.start;
-  if (quiet?.workUntil !== undefined) breakStart = at < quiet.until ? quiet.workUntil : quiet.until;
+  if (quiet && !quiet.wholeGap && quiet.workUntil !== undefined) breakStart = at < quiet.until ? quiet.workUntil : quiet.until;
   return {
     status: previous.status,
     site: quiet?.site ?? previous.visit?.site ?? observation.front.site,
-    app: previous.visit?.app ?? quiet?.graceVisit?.app,
+    app: previous.visit?.app ?? quiet?.workVisits?.at(-1)?.app ?? quiet?.graceVisit?.app,
     focus: focusStatus(),
     offlineClock: previous.offlineClock ?? null,
     desktop: desktopState(),
     breakType: quiet && breakTypeAt(quiet.tiers, at - breakStart),
     breakStarted: quiet?.start,
+    breakWhole: quiet?.wholeGap === true,
     breakWorkUntil: quiet?.workUntil,
     pauseUntil: quiet?.until,
     breakSkipAt: quiet?.skipAt,
@@ -340,6 +341,7 @@ function changeSessions(items, idleOnly = false) {
 
 async function mergeBackup(backup, { syncDevice, restored, checkpoint } = {}) {
   const liveIds = new Set([previous?.visit?.id, previous?.quiet?.id, previous?.quiet?.graceVisit?.id,
+    ...(previous?.quiet?.workVisits ?? []).map(visit => visit.id),
     ...(previous?.recentVisits ?? []).map(visit => visit.id)]);
   for (const row of checkpoint?.changes ?? []) liveIds.add(row.id);
   const edits = mergeEdits(await allEdits(), backup.edits);

@@ -69,16 +69,22 @@ export function timerStatus(data) {
   if (data.status === "break") {
     const at = data.observedAt ?? Date.now();
     const staged = data.breakWorkUntil !== undefined;
-    if (at >= (data.breakSkipAt ?? Infinity)) {
-      return { label: "Idle maximum reached", detail: staged ? "Time after the maximum is skipped." : "This gap will be skipped." };
+    const maximum = data.breakSkipAt ?? Infinity;
+    if (data.breakWhole ? at > maximum : at >= maximum) {
+      return { label: "Idle maximum reached", detail: !data.breakWhole && staged ? "Time after the maximum is skipped." : "This entire gap will not be logged." };
     }
     const elapsed = Number.isFinite(data.breakStarted) ? " · " + duration(Math.max(0, at - data.breakStarted), true) : "";
     if (idleCountsAsWork(data)) {
       const remaining = duration(data.breakWorkUntil - at, true);
-      return { label: "Idle counted as work" + elapsed, detail: `Counts as Active work for another ${remaining}.` };
+      return data.breakWhole
+        ? { label: "Idle in progress" + elapsed, detail: "Active work if you return now. Finalized when the gap ends." }
+        : { label: "Idle counted as work" + elapsed, detail: `Counts as Active work for another ${remaining}.` };
     }
-    const phase = data.breakType || (at < data.pauseUntil ? "Short idle" : "Long idle");
-    return { label: "Break in progress" + elapsed, detail: staged ? phase : phase + " if you return now" };
+    const phase = at < data.pauseUntil ? "Short idle" : "Long idle";
+    const named = data.breakType ? `${data.breakType} · ${phase}` : phase;
+    return { label: "Break in progress" + elapsed,
+      detail: data.breakWhole ? named + " if you return now. Finalized when the gap ends."
+        : staged ? data.breakType || phase : (data.breakType || phase) + " if you return now" };
   }
   if (data.status === "scheduled") {
     return { label: "Outside tracking hours", detail: data.nextStart ? "Next window " + calendarTime(data.nextStart) : "" };

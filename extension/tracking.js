@@ -74,7 +74,22 @@ function addBreak(changes, quiet, kind, start, end, id = quiet.id) {
 
 function finishQuiet(changes, quiet, end) {
   const limit = quiet.skipAt ?? Infinity;
-  if (quiet.workUntil !== undefined) {
+  if (quiet.wholeGap) {
+    if (end > limit) return;
+    if (quiet.workUntil !== undefined && end < quiet.workUntil) {
+      // Restore the original visit(s), including titles and labels. They were
+      // shortened when inactivity was detected and might span midnight.
+      for (const [index, visit] of quiet.workVisits.entries()) {
+        const previousEnd = Math.min(visit.end, Math.max(visit.start, quiet.start));
+        const restoredEnd = index === quiet.workVisits.length - 1 ? end : visit.end;
+        updateSegment(changes, visit, previousEnd, restoredEnd);
+      }
+    } else {
+      addBreak(changes, quiet, end < quiet.until ? "pause" : "idle", quiet.start, end);
+    }
+  } else if (quiet.workUntil !== undefined) {
+    // Finish an in-progress gap recorded by an older version using the rules
+    // that were in effect when it started.
     const stop = Math.min(end, limit);
     addBreak(changes, quiet, "pause", quiet.workUntil, Math.min(stop, quiet.until));
     addBreak(changes, quiet, "idle", quiet.until, stop, `${quiet.id}-idle`);
@@ -109,19 +124,18 @@ export function advance(previous, sample, browserId) {
     const start = Math.max(earlierVisits[0]?.start ?? working.start, Math.min(quietSince ?? at, at));
     const workUntil = start + (idleGraceMinutes ?? 0) * 60_000;
     quiet = {
-      start, until: workUntil + pauseMinutes * 60_000, site: working.site,
-      ...(idleGraceMinutes ? { workUntil, graceVisit: working } : {}),
+      start, until: start + pauseMinutes * 60_000, site: working.site, wholeGap: true,
+      ...(idleGraceMinutes ? { workUntil, workVisits: [...earlierVisits, working] } : {}),
       ...(idleMaxMinutes ? { skipAt: start + idleMaxMinutes * 60_000 } : {}),
       id: crypto.randomUUID(), pending: true, ...(breakTiers?.length ? { tiers: breakTiers } : {}),
     };
-    const workEnd = Math.min(at, workUntil);
     for (const visit of earlierVisits) {
-      if (visit.end > workEnd) updateSegment(changes, visit, visit.end, Math.max(visit.start, workEnd));
+      if (visit.end > start) updateSegment(changes, visit, visit.end, Math.max(visit.start, start));
     }
-    updateSegment(changes, working, working.end, Math.max(working.start, workEnd));
+    updateSegment(changes, working, working.end, Math.max(working.start, start));
   } else if (working) {
     updateSegment(changes, working, working.end, at);
-  } else if (quiet?.graceVisit && prior.checkedAt < quiet.workUntil) {
+  } else if (!quiet?.wholeGap && quiet?.graceVisit && prior.checkedAt < quiet.workUntil) {
     updateSegment(changes, quiet.graceVisit, prior.checkedAt, Math.min(at, quiet.workUntil));
   }
 

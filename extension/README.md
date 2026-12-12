@@ -10,13 +10,27 @@ To update an existing installation, copy the contents of the new `extension` fol
 
 ## How the timer counts
 
-- **Active work** includes time on a website in the focused browser window, time logged with the offline clock, and any initial idle time you choose to count as work.
+- **Active work** includes time on a website in the focused browser window, time logged with the offline clock, and idle gaps short enough to count as work.
 - **Short idle** records short breaks and time away from the browser, such as work in another app.
 - **Not working / Idle** records long idle time. You can review it in the timeline and CSV.
 
-In **Settings → Tracking → Idle logging**, set **Count idle as work** to log the start of each gap as Active work. Then **Short idle duration** sets how long to record Short idle, followed by Long idle up to the **Maximum idle gap**. The maximum is measured from the start of inactivity. For example, enter 2, 5, and 37 minutes to record 2 minutes of Active work, 5 minutes of Short idle, and up to 30 minutes of Long idle. Any remaining time is skipped.
+In **Settings → Tracking → Idle logging**, set the maximum durations for Active idle, Short idle, and Long idle. Each limit is measured from the start of the gap. The entire gap receives one classification based on its total duration.
 
-**Count idle as work** starts at 0. In this mode, the idle cutoff classifies the entire gap. With the default cutoff of five minutes, a three-minute gap counts as Short idle and a seven-minute gap counts as seven minutes of Not working. A gap that reaches the maximum is skipped in full. In either mode, a maximum of 0 leaves idle duration unlimited. Saving the limits applies them to the next gap.
+For example, with the limits set to 1, 5, and 15 minutes, a gap of 52 seconds counts entirely as Active, 1 minute 52 seconds counts entirely as Short idle, and 5 minutes 52 seconds counts entirely as Long idle. A gap of 15 minutes 52 seconds is not logged.
+
+Gaps exactly at the Active or Short idle maximum move to the next category. A gap exactly at the Long idle maximum counts as Long idle. Longer gaps are not logged. Set the Active or Short idle maximum to 0 to disable that category. Set the Long idle maximum to 0 for no maximum. The Short idle maximum, when enabled, must be at least the Active maximum. The Long idle maximum, when set, must be at least both other limits.
+
+The final category is saved when the gap ends, so an open gap is not yet included in history or totals. The live status shows what the current gap would count as if it ended now. These examples show the status at the four durations above.
+
+![A 52-second gap currently qualifies as Active work](../docs/idle-work.png)
+
+![A 1-minute-52-second gap currently qualifies as Short idle](../docs/idle-pause.png)
+
+![A 5-minute-52-second gap currently qualifies as Long idle](../docs/idle-idle.png)
+
+![A gap exceeding the maximum will not be logged](../docs/idle-skipped.png)
+
+Changing the limits applies to the next gap. An already open gap retains the rules in effect when it began. Existing recorded history is not changed. Saved limit values are retained when updating, and they now measure the total gap length. Check the limits after updating, especially if the previous Active setting was greater than the Short idle setting.
 
 The browser reports inactivity after about 15 seconds. The tracker estimates the start of the gap from the last input, including those first seconds. Pauses shorter than the detection interval count as Active work. Switching away from Vivaldi also starts a gap, even if you continue using another desktop or app. Returning to an active Vivaldi website ends the gap. Screen lock also starts a gap. If the browser restarts, an unfinished gap is closed at its last saved observation.
 

@@ -204,24 +204,13 @@ function renderCurrentPage() {
   renderPageContents();
 }
 
-function renderIdleHelp() {
-  const staged = byId("idle-grace").valueAsNumber > 0;
-  byId("idle-cutoff-label").textContent = staged ? "Short idle duration (minutes)" : "Idle cutoff (minutes)";
-  byId("idle-cutoff-help").textContent = staged
-    ? "Short idle starts after the time counted as work. Long idle starts after Short idle."
-    : "Gaps shorter than the cutoff count as Short idle. Long idle starts at the cutoff.";
-  byId("idle-max-help").textContent = staged
-    ? "Measure from the start of inactivity. Time after the maximum is skipped. Enter 0 for no maximum."
-    : "Gaps at or above the maximum are skipped in full. Enter 0 for no maximum.";
-}
-
 function renderPreferences() {
   totals.setWeeks(preferences.totalsWeeks);
   calendar.setWeeks(preferences.totalsWeeks);
   byId("idle-grace").value = String(preferences.idleGraceMinutes);
   byId("cutoff").value = String(preferences.idleMinutes);
   byId("idle-max").value = String(preferences.idleMaxMinutes);
-  renderIdleHelp();
+  byId("idle-order-warning").hidden = !preferences.idleMinutes || preferences.idleGraceMinutes <= preferences.idleMinutes;
   byId("offline-auto-stop").checked = preferences.offlineAutoStop;
   showTabTitles.checked = preferences.showTabTitles;
   domainSearch.placeholder = preferences.showTabTitles ? "Search sites, titles, notes…" : "Search sites, labels, notes…";
@@ -314,6 +303,7 @@ async function refreshStatus() {
   try {
     const data = await send("status");
     if (token === request) {
+      const breakStarted = liveStatus?.status !== "break" && data.status === "break";
       const breakEnded = liveStatus?.status === "break" && data.status !== "break";
       const idleWorkEnded = idleCountsAsWork(liveStatus) && !idleCountsAsWork(data);
       const clockChanged = liveStatus?.offlineClock?.id !== data.offlineClock?.id;
@@ -321,8 +311,8 @@ async function refreshStatus() {
       renderLiveStatus(data);
       if (page === "overview") refreshEstimate(progress, data);
       if (clockChanged && page === "calendar") await calendar.load();
-      if (preferencesChanged || clockChanged || breakEnded || idleWorkEnded) await load();
-      if (page === "totals" && (clockChanged || breakEnded || idleWorkEnded)) await totals.load(true);
+      if (preferencesChanged || clockChanged || breakStarted || breakEnded || idleWorkEnded) await load();
+      if (page === "totals" && (clockChanged || breakStarted || breakEnded || idleWorkEnded)) await totals.load(true);
     }
   } catch {
     // Full report reloads surface connection errors in the dashboard.
@@ -900,14 +890,13 @@ toggle.addEventListener("click", async () => {
   await applyPreferences({ paused: !preferences.paused });
   toggle.disabled = false;
 });
-byId("idle-grace").addEventListener("input", renderIdleHelp);
 byId("cutoff-form").addEventListener("submit", event => {
   event.preventDefault();
   applyPreferences({
     idleGraceMinutes: byId("idle-grace").valueAsNumber,
     idleMinutes: byId("cutoff").valueAsNumber,
     idleMaxMinutes: byId("idle-max").valueAsNumber,
-  }, "Idle limits saved for the next gap.");
+  }, "Idle limits saved for the next gap.", (message, error) => feedback("idle-limits-feedback", message, error));
 });
 byId("offline-clock-settings-form").addEventListener("submit", async event => {
   event.preventDefault();

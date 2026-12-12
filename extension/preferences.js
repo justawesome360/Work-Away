@@ -109,7 +109,7 @@ export function readPreferences(saved = {}) {
   return {
     idleMinutes,
     idleGraceMinutes,
-    idleMaxMinutes: idleMaxMinutes >= idleGraceMinutes + idleMinutes ? idleMaxMinutes : 0,
+    idleMaxMinutes: idleMaxMinutes >= Math.max(idleGraceMinutes, idleMinutes) ? idleMaxMinutes : 0,
     theme: THEMES.includes(saved.theme) ? saved.theme : defaults.theme,
     paused: saved.paused === true,
     excluded: Array.isArray(saved.excluded)
@@ -149,13 +149,18 @@ export function changePreferences(current, patch, at = Date.now()) {
     backupReminder: current.backupReminder,
   });
   if (patch.idleGraceMinutes !== undefined && patch.idleGraceMinutes !== next.idleGraceMinutes) {
-    throw new Error("Enter a nonnegative whole number of minutes to count idle time as work.");
+    throw new Error("Enter a nonnegative whole number for the Active idle maximum.");
   }
-  if ((patch.idleMaxMinutes ?? current.idleMaxMinutes ?? 0) !== next.idleMaxMinutes) {
-    if (next.idleGraceMinutes) {
-      throw new Error("Set the maximum to at least the work and short idle minutes added together, or enter 0 for no maximum.");
-    }
-    throw new Error("Enter a whole-minute maximum at least as large as the idle cutoff, or 0 for no maximum.");
+  if (patch.idleMinutes !== undefined && patch.idleMinutes !== next.idleMinutes) {
+    throw new Error("Enter a whole number from 0 to 60 for the Short idle maximum.");
+  }
+  const changingIdleLimits = ["idleGraceMinutes", "idleMinutes", "idleMaxMinutes"]
+    .some(key => patch[key] !== undefined);
+  if (changingIdleLimits && next.idleMinutes && next.idleGraceMinutes > next.idleMinutes) {
+    throw new Error("The Active idle maximum must be no greater than the Short idle maximum. Set Short idle to 0 to disable it.");
+  }
+  if (changingIdleLimits && (patch.idleMaxMinutes ?? current.idleMaxMinutes ?? 0) !== next.idleMaxMinutes) {
+    throw new Error("Set the Long idle maximum to at least the other limits, or enter 0 for no maximum.");
   }
   if (patch.addHost !== undefined) {
     const site = hostFromInput(patch.addHost);

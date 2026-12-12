@@ -159,7 +159,7 @@
         <section class="metric metric-long" id="overview-long-idle" data-page-section="Long Idle" data-widget="long-idle" aria-labelledby="long-label">
           <div class="metric-heading"><span class="metric-icon icon" aria-hidden="true">schedule</span><h2 id="long-label">Long Idle</h2></div>
           <strong class="metric-number" id="idle-total">—</strong>
-          <p>Recorded breaks at or above your idle cutoff</p>
+          <p>Longer recorded idle gaps</p>
         </section>
         <section class="metric" id="overview-total" data-page-section="Total" data-widget="total" aria-labelledby="total-label">
           <div class="metric-heading"><span class="metric-icon icon" aria-hidden="true">add</span><h2 id="total-label">Total</h2></div>
@@ -1244,17 +1244,21 @@
         <form id="cutoff-form" class="settings-block">
           <div>
             <h3>Idle logging</h3>
-            <p id="idle-grace-help">Count the first minutes of detected idle time as Active work. Enter 0 to turn this off.</p>
+            <p>Each idle gap is classified as a whole using its total length. Limits are measured from when the gap began.</p>
           </div>
           <div class="form-fields">
-            <label>Count idle as work (minutes)<input id="idle-grace" type="number" inputmode="numeric" min="0" step="1" value="0" aria-describedby="idle-grace-help" required></label>
-            <label><span id="idle-cutoff-label">Idle cutoff (minutes)</span><input id="cutoff" type="number" inputmode="numeric" min="0" max="60" step="1" value="5" aria-describedby="idle-cutoff-help" required></label>
-            <label>Maximum idle gap (minutes)<input id="idle-max" type="number" inputmode="numeric" min="0" step="1" value="0" aria-describedby="idle-max-help" required></label>
+            <label>Active idle maximum (minutes)<input id="idle-grace" type="number" inputmode="numeric" min="0" step="1" value="0" aria-describedby="idle-grace-help" required></label>
+            <label>Short idle maximum (minutes)<input id="cutoff" type="number" inputmode="numeric" min="0" max="60" step="1" value="5" aria-describedby="idle-cutoff-help" required></label>
+            <label>Long idle maximum (minutes)<input id="idle-max" type="number" inputmode="numeric" min="0" step="1" value="0" aria-describedby="idle-max-help" required></label>
           </div>
-          <p id="idle-cutoff-help">Gaps shorter than the cutoff count as Short idle. Long idle starts at the cutoff.</p>
-          <p id="idle-max-help">Gaps at or above the maximum are skipped in full. Enter 0 for no maximum.</p>
+          <p id="idle-grace-help">Gaps shorter than the Active maximum count entirely as Active. Enter 0 to disable this.</p>
+          <p id="idle-cutoff-help">Other gaps shorter than the Short idle maximum count entirely as Short idle. Enter 0 to disable Short idle.</p>
+          <p id="idle-max-help">Longer gaps count entirely as Long idle. Gaps exceeding its maximum are not logged. Enter 0 for no maximum.</p>
+          <p class="field-help">The final category is saved when the gap ends. Saving new limits applies them to the next gap.</p>
+          <p class="field-help" id="idle-order-warning" role="status" hidden>Your saved Active idle maximum is above your Short idle maximum, so no gaps qualify as Short idle. Adjust and save the limits.</p>
           <div class="input-actions">
             <button class="button primary" type="submit">Save idle limits</button>
+            <span class="save-feedback" id="idle-limits-feedback" role="status"></span>
           </div>
         </form>
         <div class="settings-row exclusions">
@@ -1284,7 +1288,7 @@
           </div>
         </form>
         <form class="settings-block" id="break-tier-form">
-          <div><h3>Named breaks</h3><p>The longest matching minimum labels each break. The idle cutoff still determines the Short Idle and Long Idle totals.</p></div>
+          <div><h3>Named breaks</h3><p>The longest matching minimum labels each break. Idle limits determine whether the whole gap counts as Short idle or Long idle.</p></div>
           <div class="form-fields">
             <label>Break name<input id="break-tier-name" maxlength="64" placeholder="Lunch" required></label>
             <label>Minimum minutes<input id="break-tier-minutes" type="number" min="0" max="1440" required></label>
