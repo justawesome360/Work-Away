@@ -12,6 +12,7 @@ export function summarize(sessions) {
   const sites = new Map();
 
   for (const session of sessions) {
+    if (session.personal) continue;
     const phase = phaseOf(session);
     const elapsed = session.end - session.start;
     totals[phase] += elapsed;
@@ -30,7 +31,7 @@ export const categoryKey = name => name ? "category/" + name.toLowerCase() : "un
 export function workByCategory(sessions, rules, { includeSites = false } = {}) {
   const groups = new Map();
   for (const row of sessions) {
-    if (phaseOf(row) !== "work") continue;
+    if (row.personal || phaseOf(row) !== "work") continue;
     const name = sessionCategory(row, rules);
     const key = categoryKey(name);
     const group = groups.get(key) ?? { key, name: name || "Uncategorized", elapsed: 0 };
@@ -60,6 +61,7 @@ export function activityBuckets(sessions, from, to, keys = ["work", "pause", "id
   if (from === to) {
     const hours = Array.from({ length: 24 }, (_, hour) => ({ hour, ...emptyTotals() }));
     for (const row of sessions) {
+      if (row.personal) continue;
       const series = seriesFor(row);
       for (const { hour, elapsed } of hourlySlices(row)) hours[hour][series] += elapsed;
     }
@@ -74,6 +76,7 @@ export function activityBuckets(sessions, from, to, keys = ["work", "pause", "id
     ...emptyTotals(),
   }));
   for (const row of sessions) {
+    if (row.personal) continue;
     const index = Math.floor((daysInRange(from, row.day) - 1) / width);
     const bucket = buckets[index];
     if (bucket) bucket[seriesFor(row)] += row.end - row.start;

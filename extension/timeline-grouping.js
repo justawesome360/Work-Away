@@ -11,10 +11,11 @@ export function combineTimelineSessions(rows, byTitle) {
       continue;
     }
     const title = byTitle ? row.tabTitle : "";
-    const key = JSON.stringify([row.site, title]);
+    const key = JSON.stringify([row.site, title, Boolean(row.personal)]);
     let group = groups.get(key);
     if (!group) {
       group = {
+        personal: Boolean(row.personal),
         site: row.site, title, start: row.start, end: row.end, latestStart: row.start,
         day: row.day, lastDay: row.day, elapsed: 0, members: [],
       };

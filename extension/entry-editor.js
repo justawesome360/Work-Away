@@ -57,6 +57,7 @@ export function bindEntryEditor(onChange) {
       start: start.value === initialStart ? originalStart : Date.parse(start.value),
       end: end.value === initialEnd ? originalEnd : Date.parse(end.value),
       kind: byId("entry-kind").value,
+      personal: byId("entry-personal").checked,
       site: byId("entry-site").value,
       label: byId("entry-label").value,
       category: byId("entry-category").value,
@@ -79,6 +80,7 @@ export function bindEntryEditor(onChange) {
     initialStart = start.value;
     initialEnd = end.value;
     byId("entry-kind").value = row ? phaseOf(row) : "work";
+    byId("entry-personal").checked = Boolean(row?.personal);
     for (const name of ["site", "label", "category", "note", "project"]) byId("entry-" + name).value = row?.[name] ?? "";
     byId("entry-tags").value = (row?.tags ?? []).join(", ");
     byId("entry-heading").textContent = row ? "Edit entry" : "Add entry";

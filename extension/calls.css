@@ -1,0 +1,77 @@
+.calls-page { max-width: 880px; }
+.calls-page .card-header,
+.call-dialog .segmented { flex-wrap: wrap; }
+.calls-page .card-header { row-gap: 12px; }
+.call-feedback:empty, .call-calendar-summary:empty { display: none; }
+.call-feedback, .call-calendar-summary {
+  margin: 10px 0;
+  font-size: calc(13px * var(--text-scale, 1));
+  overflow-wrap: anywhere;
+}
+.call-calendar-summary { margin-bottom: 0; color: var(--muted); }
+.call-dates, .call-row, .calls-compact .call-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.call-dates { margin-bottom: 16px; align-items: end; }
+.call-dates button { min-height: 36px; }
+.call-field {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+  font-weight: 600;
+  font-size: calc(13px * var(--text-scale, 1));
+}
+.call-field :is(select, input) { min-width: 0; max-width: 100%; font-weight: 450; }
+.call-row {
+  padding: 13px 0;
+  border-top: 1px solid var(--border);
+  font-variant-numeric: tabular-nums;
+}
+.call-row > div { flex: 1 1 250px; min-width: 0; }
+.call-row:first-of-type { margin-top: 12px; }
+.call-row:last-child { padding-bottom: 0; }
+.call-row .call-meeting {
+  display: inline-block;
+  margin-top: 6px;
+  color: var(--accent);
+  font-weight: 600;
+  font-size: calc(13px * var(--text-scale, 1));
+  overflow-wrap: anywhere;
+}
+.call-dialog { max-height: calc(100dvh - 24px); }
+.call-dialog form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.call-dialog .card-header { margin: 0; }
+.call-dialog .segmented button { flex: 1 0 auto; padding-inline: 8px; }
+.call-split, .call-name {
+  display: grid;
+  align-items: end;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 6px 12px;
+}
+.call-name { grid-template-columns: minmax(0, 1fr) auto; }
+.call-name button[hidden] + * { grid-column: 1 / -1; }
+.call-split input[type="range"] {
+  grid-column: 1 / -1;
+  cursor: pointer;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  min-height: 24px;
+  accent-color: var(--accent-color);
+}
+.call-bar {
+  overflow: hidden;
+  height: 8px;
+  border-radius: calc(6px * var(--corner-scale, 1));
+  background: var(--idle-color);
+}
+.call-bar span { display: block; height: 100%; background: var(--active-color); }
+.call-preview { font-variant-numeric: tabular-nums; font-size: calc(13px * var(--text-scale, 1)); }
+.call-dialog .alert { margin: 0; }
+.calls-compact { padding: calc(6px * var(--layout-density, 1)) 11px; }
+.calls-compact .call-list > div { flex: 1 0 auto; }
+.calls-compact .field-help, .calls-compact .text-link { font-size: calc(11px * var(--text-scale, 1)); }
+.calls-compact .call-feedback { margin: 3px 0; }

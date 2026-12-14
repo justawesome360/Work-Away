@@ -72,7 +72,7 @@ function durationCells(time) {
 }
 
 export function activityCsv(sessions, { from, to, detail, categories = [] }) {
-  const selected = sessions.filter(row => row.day >= from && row.day <= to);
+  const selected = sessions.filter(row => !row.personal && row.day >= from && row.day <= to);
   if (detail === "simple") {
     return writeCsv(["date", "active_hours", "short_idle_hours", "long_idle_hours", "total_hours"],
       dailyRows(selected, from, to));

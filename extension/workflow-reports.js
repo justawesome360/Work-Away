@@ -39,7 +39,8 @@ export function bindWorkflows({ reload, current }) {
       const label = element("label", "review-period");
       const input = element("input");
       input.type = "checkbox";
-      label.append(input, element("span", "", row.label || row.breakType || PHASE_LABELS[phaseOf(row)]),
+      const name = row.label || row.breakType || PHASE_LABELS[phaseOf(row)];
+      label.append(input, element("span", "", row.personal ? "Personal · " + name : name),
         element("small", "", `${dateLabel(row.day)} · ${timeLabel(row.start)} · ${duration(row.end - row.start, true)}`));
       return { row, input, label };
     });
@@ -63,6 +64,7 @@ export function bindWorkflows({ reload, current }) {
         const reference = row.entryStart === undefined ? { origin: { id, day, start, end } }
           : { id, revision: row.updatedAt };
         return { ...reference, entry: { label, kind: kind || phaseOf(row),
+          personal: kind === "work" ? false : Boolean(row.personal),
           start: row.entryStart ?? start, end: row.entryEnd ?? end } };
       });
       byId("idle-review-save").disabled = true;

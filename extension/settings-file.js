@@ -80,7 +80,7 @@ function decodeImage(record) {
 export async function makeSettingsFile(preferences, { appearance, layouts }) {
   const saved = readPreferences(preferences);
   // These values describe the browser's current tracking state.
-  const { paused, overrideUntil, backupReminder, desktopEnabled, ...portable } = saved;
+  const { paused, pausedUntil, overrideUntil, backupReminder, desktopEnabled, ...portable } = saved;
   portable.backupReminder = backupReminder && { days: backupReminder.days, time: backupReminder.time };
   return {
     format: SETTINGS_FORMAT,
@@ -101,6 +101,7 @@ export async function readSettingsFile(file, at, current, scheme) {
   const preferences = readPreferences({
     ...file.preferences,
     paused: current.paused,
+    pausedUntil: current.pausedUntil,
     desktopEnabled: current.desktopEnabled,
     idleMaxMinutes: file.preferences.idleMaxMinutes ?? current.idleMaxMinutes,
     showTabTitles: typeof showTabTitles === "boolean" ? showTabTitles : current.showTabTitles,

@@ -125,12 +125,17 @@ export function visibleSessions(raw, edits, from, to) {
   return collapseOverlaps(rows);
 }
 
-// Prefer explicit entries, then work over idle, when devices report the same time.
+// Keep manual corrections first. Active work wins over simultaneous personal
+// browsing on another device, and either active session wins over a break.
 export function collapseOverlaps(rows) {
   const sorted = [...rows].sort((a, b) => a.start - b.start || a.end - b.end || a.id.localeCompare(b.id));
   if (!sorted.some((row, index) => index > 0 && sorted[index - 1].end > row.start)) return sorted;
-  const rank = row => row.entryStart !== undefined ? 5 : row.kind === "idle" ? 0
-    : row.kind === "pause" ? 1 : row.site ? 3 : 2;
+  const rank = row => {
+    if (row.entryStart !== undefined) return 7;
+    if (row.kind === "idle") return row.personal ? 0 : 1;
+    if (row.kind === "pause") return row.personal ? 2 : 3;
+    return row.personal ? 4 : row.site ? 6 : 5;
+  };
   const result = [];
   let active = [];
   let index = 0;

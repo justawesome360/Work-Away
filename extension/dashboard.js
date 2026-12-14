@@ -8,7 +8,7 @@ import { bindEntryEditor } from "./entry-editor.js";
 import { afterAppearanceSaves, showPresetEditor } from "./appearance-settings.js";
 import { tabDetails } from "./timeline-tab-details.js";
 import { combineTimelineSessions, sortTimeline } from "./timeline-grouping.js";
-import { filterSessions } from "./timeline-filter.js";
+import { filterSessions, timelineTotals } from "./timeline-filter.js";
 import { bindGraphs } from "./report-graphs.js";
 import { bindWorkflowSettings, feedback } from "./workflow-settings.js";
 import { bindCalendar } from "./calendar-view.js";
@@ -17,17 +17,27 @@ import { bindBackupControls } from "./backup-controls.js";
 import { activityCsv } from "./activity-export.js";
 import { bindWorkflows, bindExtraReports } from "./workflow-reports.js";
 import { bindFocusTimer } from "./focus-ui.js";
-import { refreshEstimate, renderWorkGoals } from "./goal-view.js";
+import { renderWorkGoals } from "./goal-view.js";
 import { bindOfflineClock } from "./offline-clock-ui.js";
 import { bindLayoutSettings } from "./layout-settings.js";
 import { bindChartGrouping, createChartGroups } from "./chart-grouping.js";
 import { insightViews } from "./customization.js";
 import { bindTimelineRange } from "./timeline-range.js";
+import { bindPause, renderLiveSummary } from "./live-ui.js";
+import { bindPay } from "./pay-ui.js";
+import { bindPatterns } from "./patterns.js";
+import { bindWidgets } from "./widgets.js";
+import { bindCalls } from "./calls.js";
 
 const PAGE_SIZE = 30;
 const headings = { overview: "Overview", timeline: "Timeline", ...insightViews,
+  pay: "Pay", patterns: "Patterns", meetings: "Meetings", widgets: "Widgets",
   appearance: "Appearance", layout: "Layout", backups: "Backups", settings: "Settings", about: "About" };
 const pageDescriptions = {
+  pay: "Estimated gross earnings and submitted timesheets",
+  patterns: "Work habits and a preview of different idle limits",
+  meetings: "Review time away and match calls to your calendar",
+  widgets: "Your clocks, goal progress and desktop appearance",
   totals: "Grouped hours for your spreadsheet",
   appearance: "Themes, colors, and glass finishes",
   layout: "Arrange widgets, style graphs, and manage saved layouts",
@@ -46,6 +56,7 @@ const domainSearch = byId("search");
 const matchedDecimal = byId("matched-decimal");
 const matchedFeedback = byId("matched-feedback");
 const phaseFilter = byId("phase-filter");
+const purposeFilter = byId("purpose-filter");
 const categoryFilter = byId("category-filter");
 const projectFilter = byId("project-filter");
 const tagFilter = byId("tag-filter");
@@ -76,6 +87,7 @@ let loaded = false;
 let loadedRange = "";
 let preferences = readPreferences();
 let sessions = [];
+let timelineSessions = [];
 let notes = [];
 let filtered = [];
 let chartFilter = null;
@@ -93,6 +105,10 @@ const renderWorkflowSettings = bindWorkflowSettings(applyPreferences, load);
 const renderExtraReports = bindExtraReports(showTimeline);
 const renderFocus = bindFocusTimer(refreshStatus);
 const renderOfflineClock = bindOfflineClock(load);
+const renderPay = bindPay({ root: byId("pay-root"), reload: load });
+const renderCalls = bindCalls({ root: byId("calls-root"), reload: load, compact: false });
+const renderWidgets = bindWidgets({ root: byId("widgets-root") });
+const refreshPatterns = bindPatterns({ root: byId("patterns-root") });
 const renderGraphs = bindGraphs(showTimeline);
 const overviewChart = bindChartGrouping("overview-activity", renderChart, showTimeline);
 const openEntry = bindEntryEditor(async (entry, type, previousEntry) => {
@@ -173,6 +189,11 @@ function showPage() {
   rangeBar.hidden = !showNote && page !== "backups";
   byId("open-day-note").hidden = !showNote;
   byId("open-offline-clock").hidden = !overview;
+  byId("open-mini-timer").hidden = !overview;
+  renderLiveSummary(liveStatus?.live, overview);
+  if (page === "patterns") refreshPatterns();
+  if (page === "meetings" && liveStatus?.live) renderCalls(liveStatus);
+  if (page === "pay" && liveStatus?.live) renderPay(liveStatus);
   byId("period-label").textContent = pageDescriptions[page] ?? (page === "calendar" ? "" : rangeLabel(from, to));
   calendar.show(page === "calendar");
   totals.show(page === "totals");
@@ -210,6 +231,7 @@ function renderPreferences() {
   byId("idle-grace").value = String(preferences.idleGraceMinutes);
   byId("cutoff").value = String(preferences.idleMinutes);
   byId("idle-max").value = String(preferences.idleMaxMinutes);
+  byId("break-warning").value = String(preferences.breakWarningMinutes);
   byId("idle-order-warning").hidden = !preferences.idleMinutes || preferences.idleGraceMinutes <= preferences.idleMinutes;
   byId("offline-auto-stop").checked = preferences.offlineAutoStop;
   showTabTitles.checked = preferences.showTabTitles;
@@ -241,6 +263,12 @@ function renderPreferences() {
 
 function renderLiveStatus(data) {
   liveStatus = data;
+  if (data.live) {
+    renderWidgets(data);
+    renderLiveSummary(data.live, page === "overview");
+    if (page === "pay") renderPay(data);
+    if (page === "meetings") renderCalls(data);
+  }
   renderFocus(data.focus);
   renderOfflineClock(data);
   if (preferences.desktopEnabled && data.desktop) feedback("desktop-feedback", data.desktop.detail);
@@ -269,12 +297,13 @@ async function load() {
   const token = ++request;
   const key = `${from}/${to}`;
   try {
-    const data = await send("report", { from, to });
+    const data = await send("report", { from, to, live: true });
     if (token !== request) return;
     preferences = readPreferences(data.preferences);
     // A week picked in Timeline also follows later changes in Totals.
     if (preset === "calendar-week" && timelineRange.refresh(observedDay)) return;
     sessions = data.sessions;
+    timelineSessions = data.personalSessions?.length ? sessions.concat(data.personalSessions) : sessions;
     notes = data.notes ?? [];
     progress = data.goals;
     loaded = true;
@@ -301,7 +330,7 @@ async function refreshStatus() {
   statusLoading = true;
   const token = request;
   try {
-    const data = await send("status");
+    const data = await send("live");
     if (token === request) {
       const breakStarted = liveStatus?.status !== "break" && data.status === "break";
       const breakEnded = liveStatus?.status === "break" && data.status !== "break";
@@ -309,7 +338,8 @@ async function refreshStatus() {
       const clockChanged = liveStatus?.offlineClock?.id !== data.offlineClock?.id;
       const preferencesChanged = JSON.stringify(preferences) !== JSON.stringify(data.preferences);
       renderLiveStatus(data);
-      if (page === "overview") refreshEstimate(progress, data);
+      progress = data.goals;
+      if (page === "overview") renderWorkGoals(progress, data);
       if (clockChanged && page === "calendar") await calendar.load();
       if (preferencesChanged || clockChanged || breakStarted || breakEnded || idleWorkEnded) await load();
       if (page === "totals" && (clockChanged || breakStarted || breakEnded || idleWorkEnded)) await totals.load(true);
@@ -460,7 +490,7 @@ function sessionRow(row, editable = false) {
   const content = element("div", "session-content");
   let name = row.label || row.breakType || PHASE_LABELS[phase];
   if (phase === "work") {
-    name = row.label || row.site || row.app || "Offline work";
+    name = row.label || row.site || row.app || (row.personal ? "Personal time" : "Offline work");
     if (row.site) content.append(siteMark(row.site));
     else {
       const badge = element("span", "phase-icon work");
@@ -480,9 +510,10 @@ function sessionRow(row, editable = false) {
   sessionName.title = name;
   details.append(sessionName);
   const meta = element("div", "session-meta");
+  if (row.personal) meta.append(element("span", "category-tag", "Personal"));
   const category = sessionCategory(row, preferences.categories);
   if (editable && preferences.showTabTitles && row.tabTitle) {
-    details.append(tabDetails(row, PHASE_LABELS[phase], category));
+    details.append(tabDetails(row, row.personal ? "Personal" : PHASE_LABELS[phase], category));
   }
   if ((row.label || row.breakType) && phase !== "work") meta.append(element("span", "", PHASE_LABELS[phase]));
   if (row.label && row.site) {
@@ -525,7 +556,7 @@ function refreshCategoryOptions() {
   const selected = categoryFilter.value;
   const names = new Map();
   for (const { name } of preferences.categories) names.set(categoryKey(name), name);
-  for (const row of sessions) {
+  for (const row of timelineSessions) {
     const name = sessionCategory(row, preferences.categories);
     names.set(categoryKey(name), name || "Uncategorized");
   }
@@ -538,7 +569,7 @@ function refreshCategoryOptions() {
 function refreshLabelsOptions() {
   const projects = new Map();
   const tags = new Map();
-  for (const row of [...preferences.rules, ...sessions]) {
+  for (const row of [...preferences.rules, ...timelineSessions]) {
     if (row.project) projects.set(row.project.toLowerCase(), row.project);
     for (const tag of row.tags ?? []) tags.set(tag.toLowerCase(), tag);
   }
@@ -560,6 +591,7 @@ function combinedRows(group, index) {
   const name = element("strong", "session-name", group.site);
   name.title = group.site;
   text.append(name);
+  if (group.personal) text.append(element("span", "category-tag", "Personal"));
   if (group.title) {
     const title = element("span", "timeline-group-title", group.title);
     title.title = group.title;
@@ -623,8 +655,9 @@ function combinedRows(group, index) {
   return [row, detail];
 }
 
-function matchingTimelineRows() {
-  return filterSessions(sessions, preferences, {
+function matchingTimelineRows(rows = timelineSessions) {
+  return filterSessions(rows, preferences, {
+    purpose: purposeFilter.value,
     search: domainSearch.value, site: selectedSite, phase: phaseFilter.value, category: categoryFilter.value,
     project: projectFilter.value, tag: tagFilter.value, chart: chartFilter,
   });
@@ -632,13 +665,19 @@ function matchingTimelineRows() {
 
 function renderTimelineSummary() {
   byId("clear-filters").hidden = !(domainSearch.value || selectedSite || chartFilter || phaseFilter.value !== "all"
-    || categoryFilter.value || projectFilter.value || tagFilter.value);
+    || purposeFilter.value || categoryFilter.value || projectFilter.value || tagFilter.value);
   byId("timeline-summary").hidden = !filtered.length;
   matchedFeedback.textContent = "";
   matchedDecimal.hidden = true;
-  const totals = { work: 0, pause: 0, idle: 0 };
-  for (const row of filtered) totals[phaseOf(row)] += row.end - row.start;
-  for (const phase of chartPhases) byId("matched-" + phase).textContent = duration(totals[phase], true);
+  const totals = timelineTotals(filtered);
+  const hasWork = totals.work + totals.pause + totals.idle > 0;
+  for (const [phase, time] of Object.entries(totals)) {
+    const amount = byId("matched-" + phase);
+    amount.textContent = duration(time, true);
+    amount.parentElement.hidden = chartPhases.includes(phase) ? !hasWork : !time;
+  }
+  byId("matched-total").parentElement.hidden = !hasWork;
+  byId("copy-matched").closest(".timeline-copy").hidden = !hasWork;
   const total = totals.work + totals.pause;
   byId("matched-total").textContent = duration(total, true);
   matchedDecimal.value = decimalHours(total);
@@ -647,7 +686,7 @@ function renderTimelineSummary() {
 }
 
 function reportRows() {
-  return exportFilters.checked ? matchingTimelineRows() : sessions;
+  return exportFilters.checked ? matchingTimelineRows(sessions) : sessions;
 }
 
 function renderExportControls() {
@@ -705,6 +744,7 @@ function showTimeline({ site = "", bucket, phases = chartPhases, category = "", 
     matches: (row, rules) => filters.every(filter => filter.matches(row, rules)),
   } : null;
   phaseFilter.value = phase;
+  purposeFilter.value = site || chartFilter || category || phase !== "all" ? "work" : "";
   projectFilter.value = tagFilter.value = "";
   categoryFilter.value = category;
   if (location.hash === "#timeline") showPage();
@@ -827,9 +867,10 @@ domainSearch.addEventListener("input", () => {
   pageIndex = 0;
   renderTimeline();
 });
-for (const input of [phaseFilter, categoryFilter, projectFilter, tagFilter, sort, combineSessions, timelineMatch]) {
+for (const input of [phaseFilter, purposeFilter, categoryFilter, projectFilter, tagFilter, sort, combineSessions, timelineMatch]) {
   input.addEventListener("change", () => {
     if (input === sort) timelineSort = sort.value;
+    if (input === purposeFilter && purposeFilter.value === "personal") chartFilter = null;
     pageIndex = 0;
     renderTimeline();
   });
@@ -848,6 +889,7 @@ byId("clear-bucket").addEventListener("click", () => {
 byId("clear-filters").addEventListener("click", () => {
   selectedSite = domainSearch.value = categoryFilter.value = projectFilter.value = tagFilter.value = "";
   phaseFilter.value = "all";
+  purposeFilter.value = "";
   chartFilter = null;
   pageIndex = 0;
   renderTimeline();
@@ -885,14 +927,21 @@ byId("schedule-override").addEventListener("click", async event => {
   button.disabled = false;
 });
 
-toggle.addEventListener("click", async () => {
+bindPause(toggle, () => preferences, async patch => {
   toggle.disabled = true;
-  await applyPreferences({ paused: !preferences.paused });
+  await applyPreferences(patch);
   toggle.disabled = false;
 });
 byId("cutoff-form").addEventListener("submit", event => {
   event.preventDefault();
+  const warning = byId("break-warning").valueAsNumber;
+  const cutoff = byId("cutoff").valueAsNumber;
+  if (warning && (warning >= cutoff || cutoff <= byId("idle-grace").valueAsNumber)) {
+    feedback("idle-limits-feedback", "Choose a warning shorter than the Short idle maximum and enable a Short idle interval.", true);
+    return;
+  }
   applyPreferences({
+    breakWarningMinutes: warning,
     idleGraceMinutes: byId("idle-grace").valueAsNumber,
     idleMinutes: byId("cutoff").valueAsNumber,
     idleMaxMinutes: byId("idle-max").valueAsNumber,

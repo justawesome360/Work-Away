@@ -29,7 +29,7 @@ export function bindWorkflowSettings(apply, reload) {
   let settings;
   let editingRule = -1;
   let settingSync;
-  const ruleFields = ["host", "path", "title", "category", "project", "tags"];
+  const ruleFields = ["host", "path", "title", "purpose", "category", "project", "tags"];
   const listData = {};
   const value = id => byId(id).value.trim();
 
@@ -51,11 +51,12 @@ export function bindWorkflowSettings(apply, reload) {
     const entered = value("rule-host");
     const rule = {
       site: hostFromInput(entered), path: value("rule-path"), title: value("rule-title"),
+      purpose: value("rule-purpose"),
       category: value("rule-category"), project: value("rule-project"), tags: names(value("rule-tags")),
     };
     if ((entered && !rule.site) || (!rule.site && !rule.path && !rule.title) ||
-        (!rule.category && !rule.project && !rule.tags.length)) {
-      return feedback("rules-feedback", "Enter a valid condition and at least one category, project, or tag.", true);
+        (!rule.purpose && !rule.category && !rule.project && !rule.tags.length)) {
+      return feedback("rules-feedback", "Enter a valid condition and choose a purpose, category, project, or tag.", true);
     }
     if (settings.rules.length >= 100 && editingRule < 0) return feedback("rules-feedback", "Keep up to 100 rules.", true);
     const next = [...settings.rules];
@@ -214,7 +215,8 @@ export function bindWorkflowSettings(apply, reload) {
     if (listData.rules !== undefined && listData.rules !== JSON.stringify(settings.rules) && editingRule >= 0) resetRule();
     list("rules", "rules-list", (rule, index) => {
       const conditions = [rule.site, rule.path && `path: ${rule.path}`, rule.title && `title: ${rule.title}`].filter(Boolean);
-      const outputs = [rule.category, rule.project, ...rule.tags].filter(Boolean);
+      const purpose = rule.purpose === "personal" ? "Personal" : rule.purpose === "work" ? "Work" : "";
+      const outputs = [purpose, rule.category, rule.project, ...rule.tags].filter(Boolean);
       const move = async amount => {
         const items = [...settings.rules];
         [items[index + amount], items[index]] = [items[index], items[index + amount]];

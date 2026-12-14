@@ -6,6 +6,7 @@
   <title>Work &amp; Away</title>
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="customization.css">
+  <link rel="stylesheet" href="calls.css">
   <script type="module" src="popup.js"></script>
 </head>
 <body class="popup">
@@ -73,7 +74,12 @@
         <span>Active work + short idle</span><strong id="combined-total">—</strong>
       </div>
       <div class="popup-goal" id="popup-goal" hidden></div>
+      <div id="live-summary" hidden>
+        <button type="button" class="text-link" id="live-earnings"></button>
+        <span id="live-forecast"></span>
+      </div>
     </section>
+    <div id="calls-root"></div>
     <section class="card popup-sites" data-style-panel="popup-websites" aria-labelledby="sites-heading">
       <div class="popup-section-heading">
         <h2 id="sites-heading">Top websites</h2>

@@ -51,12 +51,13 @@ const dayClock = new Intl.DateTimeFormat(undefined, { weekday: "short", hour: "n
 export const calendarTime = timestamp => dayClock.format(timestamp);
 
 export function idleCountsAsWork(data) {
-  return data?.status === "break" && (data.observedAt ?? Date.now()) < data.breakWorkUntil;
+  return data?.status === "break" && !data.personal && (data.observedAt ?? Date.now()) < data.breakWorkUntil;
 }
 
 export function timerStatus(data) {
   const labels = {
-    tracking: data.app || data.site ? "Tracking " + (data.app || data.site) : "Tracking",
+    tracking: data.personal ? "Personal · " + (data.app || data.site) :
+      data.app || data.site ? "Tracking " + (data.app || data.site) : "Tracking",
     idle: "Not working / Idle",
     locked: "Device locked",
     unfocused: "Browser out of focus",
@@ -74,6 +75,9 @@ export function timerStatus(data) {
       return { label: "Idle maximum reached", detail: !data.breakWhole && staged ? "Time after the maximum is skipped." : "This entire gap will not be logged." };
     }
     const elapsed = Number.isFinite(data.breakStarted) ? " · " + duration(Math.max(0, at - data.breakStarted), true) : "";
+    if (data.personal) {
+      return { label: "Personal break" + elapsed, detail: "Excluded from work totals and earnings." };
+    }
     if (idleCountsAsWork(data)) {
       const remaining = duration(data.breakWorkUntil - at, true);
       return data.breakWhole
@@ -85,6 +89,9 @@ export function timerStatus(data) {
     return { label: "Break in progress" + elapsed,
       detail: data.breakWhole ? named + " if you return now. Finalized when the gap ends."
         : staged ? data.breakType || phase : (data.breakType || phase) + " if you return now" };
+  }
+  if (data.status === "manual" && data.preferences?.pausedUntil) {
+    return { label: "Tracking paused", detail: "Resumes " + calendarTime(data.preferences.pausedUntil) };
   }
   if (data.status === "scheduled") {
     return { label: "Outside tracking hours", detail: data.nextStart ? "Next window " + calendarTime(data.nextStart) : "" };

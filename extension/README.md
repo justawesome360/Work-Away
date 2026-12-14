@@ -84,7 +84,9 @@ In **Settings → Reporting**, assign a category to a website and its subdomains
 
 In **Settings → Reporting → Work goals**, enter your targets in minutes. The daily goal shows time remaining and an estimated finish on Overview and in the popup's Today view. The estimate assumes uninterrupted work from now until the target. It disappears during a break, while paused or clocked in offline, or if reaching the goal would carry you beyond this tracking window or into tomorrow.
 
-Daily and weekly work goals count active time by default. You can include short idle too. Website and category goals always use active time. Weekly goals start on Monday. Offline work counts once you clock out.
+Daily and weekly work goals count active time by default. You can include short idle too. Website and category goals always use active time. Weekly goals and reminders follow **Insights → Totals → Week starts**, including shorter weeks at a monthly reset. The same target applies to a short week. Offline work counts once you clock out.
+
+With a weekly goal and tracking hours set, Overview and the popup estimate when you can finish if you work every remaining scheduled minute. The estimate accounts for split shifts, overnight shifts, timed pauses, and tracking overrides. If you’re short, it shows the extra time needed per remaining scheduled workday. Without tracking hours, it shows the average daily pace needed through the end of the week.
 
 ![Example daily and weekly goals alongside focus timer controls](../docs/overview-goals.png)
 
@@ -101,6 +103,38 @@ Under **Backups → Activity exports**, choose the date range and CSV format. Tu
 - **Simple** has one row per day with Active, Short Idle, Long Idle, and Total hours. Total adds Active and Short Idle.
 - **Detailed** adds per-day website and tab-title totals and a timeline of contiguous Active or Idle blocks with minutes shown in UTC.
 - **Full detail** also includes the original sessions with exact UTC timestamps, activity type, recorded titles, and metadata. Select one `row_type` to sum the time for totals, activity blocks, or original sessions.
+
+## Break reminders and timed pauses
+
+In **Settings → Tracking → Idle logging**, set **Break warning** to the number of minutes before the Short idle cutoff. For example, with a 20-minute cutoff and a two-minute warning, you hear one chime 18 minutes into the break. Set it to 0 to turn it off. A break follows the idle limits it started with.
+
+From Overview or the popup, **Pause tracking** offers 15 minutes, one hour, until local midnight, or until you resume it. **Resume tracking** cancels a timed pause early. Your regular tracking hours apply when a pause ends.
+
+## Calls and calendar matches
+
+Select **I was on a call** in the popup or **Meetings** to mark all or part of an automatic break as active work. **Part work** lets you put the call at the beginning or end of the gap and preview the time that stays idle. Undo the change in Timeline.
+
+In **Meetings**, import an `.ics` calendar file and review events that overlap saved idle time. The import supports timed events in local time, UTC, or a recognized time zone, plus common daily and weekly repeats. All-day, cancelled, and unsupported events are skipped. Only the overlapping portion becomes work when you approve a match. The imported calendar stays in this browser profile. Reimport to refresh it. If you use a meeting name as the label for a correction, that label will follow your history into backups and any enabled sync.
+
+## Separate work from personal browsing
+
+In **Settings → Rules and goals → Automatic labeling**, choose **Personal** as a rule’s purpose. For example, put a **Work** rule for `youtube.com` with **Tab title contains** set to `tutorial` above a general **Personal** rule for `youtube.com`. The first rule that matches and sets a purpose wins. Title rules need title recording enabled for that site. Unmatched sessions still count as work.
+
+**Timeline** can filter by purpose and shows separate totals for personal activity and idle. Gaps inherit the purpose of the session where they began. Use **Personal time** in the entry editor to correct a session. Personal time is excluded from work totals, charts, goals, earnings, CSV exports, and printed timesheets. It remains in history backups and optional sync. Use **Excluded websites** to skip recording entirely.
+
+## Pay and timesheets
+
+In **Pay → Pay settings**, turn on **Show estimated earnings** and choose an hourly rate and currency. You can include short idle as paid time. Overview and the popup show today’s estimate. The Pay page shows estimated gross earnings for today, this week, and the current pay period. Open breaks and offline work count once they end.
+
+Choose a weekly, biweekly, semimonthly, monthly, or custom pay period. Weekly pay and optional overtime use the week boundaries from **Insights → Totals**. Biweekly and custom periods use the first date of a known pay period as their anchor. Set the threshold and multiplier for weekly overtime.
+
+**Copy timesheet** copies rows for your spreadsheet. **Mark as submitted** saves a snapshot of the hours and the pay rules in this browser profile. **Compare hours** shows changes from later corrections or sync using those same rules. No timesheet is sent. Settings exports include your rate. Submitted snapshots stay in this profile.
+
+## Work patterns and Time machine
+
+In **Patterns**, choose a date range to see your busiest hours, average and longest stretches of active work, and direct switches between websites per hour of web activity. Breaks and gaps end a stretch of work.
+
+Use **Time machine** to preview how other idle limits would change the totals for saved automatic breaks. The preview leaves history and settings unchanged. It can’t recover gaps that were skipped or already merged into Active work. Manual corrections and visibly incomplete breaks keep their recorded classifications.
 
 ## Appearance
 
@@ -149,6 +183,8 @@ Open **Layout** from the sidebar. Reorder or hide dashboard cards under **Overvi
 You can also style individual panels, customize graphs, or assign an emoji or image to a website. Click **Save layout** to apply your edits. **New layout** copies the current saved layout. Use **Active layout** to switch between your named layouts. The selection carries across theme previews and automatic theme changes.
 
 On upgrade, distinct layouts previously saved with themes become named layouts. The layout from the theme in use when you first open the extension becomes the active one.
+
+Open **Widgets** to arrange, resize, or hide the goal aquarium, analog clock, LCD timer, activity visualizer, and weekly summary. The aquarium adds fish as you approach your daily goal. The visualizer follows tracker activity and does not listen to audio. Use **Wallpaper & themes** to select a live sky that follows local time or to assign saved dashboard presets to work, breaks, and the end of your day. The mini timer opens from Overview or Widgets. It floats above other windows when the browser supports Document Picture-in-Picture and opens in a regular window otherwise. Widget choices are saved in this profile.
 
 ## Calendar, focus, and reports
 

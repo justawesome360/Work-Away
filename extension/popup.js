@@ -9,6 +9,8 @@ import { paintLayout, watchLayouts } from "./layout-runtime.js";
 import { localDay, offsetDay } from "./tracking.js";
 import { backupIsDue, byId, duration, element, overrideAction, send, setTheme, siteMark, timerStatus } from "./view.js";
 import { readPreferences } from "./preferences.js";
+import { bindPause, renderLiveSummary } from "./live-ui.js";
+import { bindCalls } from "./calls.js";
 
 const toggle = byId("toggle");
 const override = byId("schedule-override");
@@ -20,10 +22,13 @@ let changing = false;
 let period = "today";
 let observedAt;
 const renderOfflineClock = bindOfflineClock(update, () => openPage("offline-clock-settings"));
+const renderCalls = bindCalls({ root: byId("calls-root"), reload: update, compact: true });
 
 function paint(data) {
   paintPopupFocus(data.focus);
   renderPopupGoal(data, period === "today");
+  renderLiveSummary(data.live);
+  renderCalls(data);
   renderOfflineClock(data);
   preferences = readPreferences(data.preferences);
   observedAt = data.observedAt ?? Date.now();
@@ -81,7 +86,7 @@ async function update() {
   const today = localDay();
   try {
     const data = requested === "week"
-      ? await send("report", { from: offsetDay(today, -6), to: today })
+      ? await send("report", { from: offsetDay(today, -6), to: today, live: true })
       : await send("day", { day: today });
     if (!changing && requested === period) paint(data);
   } catch (error) {
@@ -109,7 +114,8 @@ async function changeTracking(patch) {
   await update();
 }
 
-toggle.addEventListener("click", () => changeTracking({ paused: !preferences.paused }));
+bindPause(toggle, () => preferences, changeTracking);
+byId("live-earnings").addEventListener("click", () => openPage("pay"));
 override.addEventListener("click", () => changeTracking({ override: preferences.overrideUntil <= observedAt }));
 
 async function openPage(page) {

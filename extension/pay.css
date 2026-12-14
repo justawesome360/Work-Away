@@ -1,0 +1,51 @@
+#pay-root {
+  display: grid;
+  gap: calc(15px * var(--layout-density, 1));
+  grid-template-columns: minmax(0, 1fr);
+}
+#pay-root p {
+  color: var(--muted);
+  line-height: 1.55;
+  font-size: calc(13px * var(--text-scale, 1));
+}
+#pay-root .metric-work p { color: var(--work-ink); }
+#pay-root summary, #pay-root h2 {
+  font-weight: 660;
+  font-size: calc(17px * var(--text-scale, 1));
+}
+#pay-root summary { cursor: pointer; }
+#pay-root [role="status"]:not(:empty) { margin-top: 12px; }
+#pay-form, #pay-form fieldset { display: grid; gap: 11px; }
+#pay-form { margin-top: 17px; }
+#pay-form fieldset { border: none; padding: 0; margin: 0; min-width: 0; }
+#pay-form label { font-weight: 580; }
+#pay-form input[type="checkbox"] { margin: 0 5px 0 0; accent-color: var(--accent-color); }
+#pay-form .pay-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(175px, 100%), 1fr));
+  gap: 12px;
+}
+#pay-form .pay-fields label { display: grid; gap: 6px; }
+#pay-form :is(input, select) { min-width: 0; }
+#pay-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+  gap: 14px;
+}
+#pay-metrics .metric-number { overflow-wrap: anywhere; }
+#pay-sheet header { flex-wrap: wrap; gap: 12px; }
+#pay-sheet table { font-variant-numeric: tabular-nums; white-space: nowrap; }
+#pay-sheet tfoot td { font-weight: 680; border-top: 1px solid var(--border); }
+#pay-sheet :is(th, td):not(:first-child) { text-align: end; }
+#pay-sheet .table-scroll { margin-bottom: 14px; max-height: 50vh; }
+#pay-history li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-block: 12px;
+  border-top: 1px solid var(--border);
+}
+#pay-history li > div:first-child { flex: 1 1 315px; }
+#pay-history .pay-comparison { flex: 1 0 100%; }
+#pay-history .pay-comparison:empty { display: none; }

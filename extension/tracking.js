@@ -69,7 +69,8 @@ function clearProvisional(changes, quiet, checkedAt) {
 function addBreak(changes, quiet, kind, start, end, id = quiet.id) {
   if (end <= start) return;
   const breakType = breakTypeAt(quiet.tiers, end - start);
-  updateSegment(changes, { site: quiet.site, start, id, kind, ...(breakType ? { breakType } : {}) }, start, end);
+  updateSegment(changes, { site: quiet.site, start, id, kind, ...(breakType ? { breakType } : {}),
+    ...(quiet.personal ? { personal: true } : {}) }, start, end);
 }
 
 function finishQuiet(changes, quiet, end) {
@@ -123,8 +124,12 @@ export function advance(previous, sample, browserId) {
   if (working && away) {
     const start = Math.max(earlierVisits[0]?.start ?? working.start, Math.min(quietSince ?? at, at));
     const workUntil = start + (idleGraceMinutes ?? 0) * 60_000;
+    // A title or site can change during the idle detection delay. Attribute
+    // the break to the activity at its start, not a later background update.
+    const origin = earlierVisits.find(visit => visit.end > start) ?? working;
     quiet = {
-      start, until: start + pauseMinutes * 60_000, site: working.site, wholeGap: true,
+      start, until: start + pauseMinutes * 60_000, site: origin.site, wholeGap: true,
+      ...(origin.personal ? { personal: true } : {}),
       ...(idleGraceMinutes ? { workUntil, workVisits: [...earlierVisits, working] } : {}),
       ...(idleMaxMinutes ? { skipAt: start + idleMaxMinutes * 60_000 } : {}),
       id: crypto.randomUUID(), pending: true, ...(breakTiers?.length ? { tiers: breakTiers } : {}),

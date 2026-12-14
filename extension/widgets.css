@@ -1,0 +1,267 @@
+/* Widget board */
+#widgets-root { container-type: inline-size; }
+.wa-toolbar, .wa-board { display: grid; gap: 16px; }
+.wa-toolbar { grid-template-columns: 1fr 1fr auto; margin-block-end: 16px; align-items: start; }
+.wa-toolbar > .button { min-height: 46px; }
+.wa-options summary { cursor: pointer; padding: 12px 16px; font-weight: 630; }
+.wa-option-content, .wa-order { display: grid; gap: 10px; min-width: 0; }
+.wa-option-content { padding: 0 16px 16px; justify-items: start; }
+.wa-order { width: 100%; }
+.wa-board-row, .wa-picker { display: flex; align-items: center; gap: 8px; }
+.wa-picker { justify-content: space-between; flex: 1; width: 100%; font-size: .94rem; }
+.wa-picker select {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  border-radius: calc(8px * var(--corner-scale, 1));
+  max-width: 57%;
+  min-width: 0;
+  padding: 7px;
+}
+.wa-board-row .button { min-width: 32px; font-size: 1.1rem; padding: 2px; }
+.wa-board { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: minmax(250px, auto); }
+.wa-tile {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  padding: 18px;
+  gap: 14px;
+  overflow-wrap: anywhere;
+}
+.wa-tile h2 { font-size: 1.13rem; font-weight: 650; letter-spacing: -.015em; }
+.wa-tile[data-size="wide"] { grid-column: span 2; }
+.wa-tile[data-size="full"] { grid-column: 1 / -1; }
+.wa-board-row { justify-content: space-between; }
+.wa-board-row a { flex-shrink: 0; }
+.wa-clock-label, .wa-tank-label, .wa-estimate { font-size: .93rem; color: var(--muted); }
+.wa-clock-label { text-align: center; font-variant-numeric: tabular-nums; }
+.wa-week-total, .wa-pay { font-size: clamp(1.35rem, 8cqw, 2rem); letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+.wa-week-total { margin-top: auto; }
+.wa-estimate:has(+ [hidden]) { margin-bottom: auto; }
+.wa-pay { margin-bottom: auto; color: var(--work); }
+@container (max-width: 994px) {
+  .wa-board { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .wa-toolbar { grid-template-columns: minmax(0, 1fr) auto; }
+  .wa-options { grid-column: 1; }
+  .wa-toolbar > .button { grid-column: 2; grid-row: 1; }
+}
+@container (max-width: 624px) {
+  .wa-board, .wa-toolbar { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .wa-tile[data-size], .wa-toolbar > .button { grid-column: 1; }
+  .wa-tile { padding: 14px; }
+}
+@container (max-width: 410px) {
+  .wa-order .wa-board-row { flex-wrap: wrap; justify-content: start; }
+  .wa-order .wa-picker { flex-basis: 100%; }
+}
+
+/* Aquarium */
+.wa-reef {
+  position: relative;
+  flex: 1;
+  min-height: clamp(168px, 32cqw, 280px);
+  overflow: hidden;
+  background: #01afda url("widget-reef.svg") center / 100% 100%;
+  box-shadow: inset 0 0 15px #013a7a73;
+  border-radius: calc(14px * var(--corner-scale, 1));
+}
+.wa-reef::after {
+  position: absolute; inset: 0; content: "";
+  background: linear-gradient(166deg, #ffffff70, transparent 30%, transparent 80%, #9ff3ff38);
+  border-radius: inherit;
+  box-shadow: inset 0 2px 1px #ffffffa8, inset 0 -3px 2px #ffffff65;
+}
+.wa-swimmer {
+  position: absolute;
+  translate: -50% -50%;
+  min-width: 32px;
+  max-width: 106px;
+  animation: wa-swim infinite;
+}
+.wa-swimmer img { width: 100%; display: block; animation: wa-drift 4s ease-in-out infinite alternate; }
+.wa-reef span {
+  position: absolute;
+  bottom: -10%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 25%, white 4%, transparent 24%), radial-gradient(transparent 44%, #b5ffffb5 69%, white);
+  animation: wa-bubble linear infinite;
+}
+@keyframes wa-swim {
+  0%, 100% { left: 11%; transform: scaleX(0); }
+  3% { transform: scaleX(1); }
+  47% { transform: scaleX(1); }
+  50% { left: 89%; transform: scaleX(0); }
+  53% { transform: scaleX(-1); }
+  97% { transform: scaleX(-1); }
+}
+@keyframes wa-drift {
+  from { transform: translateY(-13%) rotate(-4deg); }
+  to { transform: translateY(18%) rotate(6deg); }
+}
+@keyframes wa-bubble { 0% { bottom: -10%; } 55% { transform: translateX(14px); } 100% { bottom: 105%; } }
+
+/* Clocks */
+.wa-dial {
+  position: relative;
+  width: min(100%, 194px);
+  aspect-ratio: 1;
+  margin: auto;
+  border-radius: 50%;
+  border: 6px solid #364246;
+  background: radial-gradient(circle, #f9efd4 65%, transparent 65.5%),
+    repeating-conic-gradient(from -.3deg, #354243 .6deg, #f9efd4 .6deg 6deg);
+  box-shadow: inset 0 3px 9px #66432150, 0 2px 7px #15222955;
+  color: #29373a;
+  font: 700 16px/1 system-ui, sans-serif;
+}
+.wa-dial span, .wa-dial::after { position: absolute; translate: -50% -50%; }
+.wa-dial::after { content: ""; top: 50%; left: 50%; width: 12px; height: 12px; background: #e94319; border-radius: 50%; }
+.wa-hand {
+  position: absolute;
+  left: 50%;
+  bottom: 50%;
+  translate: -50% 0;
+  transform-origin: 50% 100%;
+  border-radius: 7px;
+  background: #29373a;
+  width: 6px;
+  height: 27%;
+}
+.wa-minute { height: 38%; width: 4px; }
+.wa-second { height: 43%; width: 2px; background: #e94319; }
+.wa-lcd {
+  margin: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-evenly;
+  width: min(100%, 454px);
+  background: linear-gradient(143deg, #dce8c6, #a5c1a0);
+  border: 6px solid #283636;
+  box-shadow: inset 0 5px 12px #0e392d59, 0 2px 3px #151f224a;
+  border-radius: 12px;
+  padding: 24px 2%;
+}
+.wa-lcd span { position: relative; width: 11.5%; aspect-ratio: .575; }
+.wa-lcd span i, .wa-separator { background: #152e29; }
+.wa-lcd span i { position: absolute; opacity: .065; }
+.wa-lcd span i.lit { opacity: .98; }
+.wa-lcd :is(.a, .d, .g) {
+  width: 88%; height: 10%; left: 6%;
+  clip-path: polygon(0 50%, 12% 0, 88% 0, 100% 50%, 88% 100%, 12% 100%);
+}
+.wa-lcd .a { top: 0; }
+.wa-lcd .d { bottom: 0; }
+.wa-lcd .g { top: 45%; }
+.wa-lcd :is(.b, .c, .e, .f) {
+  height: 44%; width: 17%;
+  clip-path: polygon(50% 0, 100% 13%, 100% 87%, 50% 100%, 0 87%, 0 13%);
+}
+.wa-lcd :is(.b, .f) { top: 3%; }
+.wa-lcd :is(.c, .e) { bottom: 3%; }
+.wa-lcd :is(.b, .c) { right: 0; }
+.wa-lcd :is(.e, .f) { left: 0; }
+.wa-separator { width: 1.75%; aspect-ratio: 1; transform: translateY(-170%); }
+.wa-separator::after { content: ""; display: block; height: 100%; transform: translateY(340%); background: inherit; }
+
+/* Decorative visualizer, no audio access */
+.wa-spectrum {
+  display: flex;
+  align-items: end;
+  flex: 1;
+  min-height: 128px;
+  gap: 1%;
+  padding: 14px;
+  border-radius: calc(12px * var(--corner-scale, 1));
+  background: radial-gradient(ellipse at bottom, #233248, #0c1323 80%);
+  box-shadow: inset 0 0 2px #9ebfff;
+}
+.wa-spectrum i {
+  flex: 1;
+  background: linear-gradient(to top, #68eff7 4%, #48ff99 40%, #ffe770 78%, #ff6e8a 95%);
+  mask: repeating-linear-gradient(to top, #000 0 4px, transparent 4px 6px);
+  clip-path: inset(90% 0 0);
+}
+.wa-playing i { clip-path: none; animation: wa-levels infinite; }
+@keyframes wa-levels {
+  0%, 100% { clip-path: inset(50% 0 0); }
+  12% { clip-path: inset(0% 0 0); }
+  26%, 80% { clip-path: inset(65% 0 0); }
+  40% { clip-path: inset(20% 0 0); }
+  53% { clip-path: inset(76% 0 0); }
+  67%, 90% { clip-path: inset(10% 0 0); }
+}
+
+/* Live wallpaper sits between the saved background and its glass layer. */
+body:has(#main[data-page="appearance"]) > .wa-sky { display: none; }
+.wa-sky {
+  position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none;
+  --zenith: color-mix(in srgb, #09122f, #39a8e6 var(--day));
+  --horizon: color-mix(in srgb, #354584, #edfff8 var(--day));
+  background: linear-gradient(var(--zenith), color-mix(in srgb, var(--horizon), #ff9e71 var(--dusk)) 73%);
+}
+.wa-orb {
+  position: absolute; left: var(--sun-x); top: var(--sun-y); translate: -50% -50%;
+  width: min(13vw, 144px); aspect-ratio: 1; border-radius: 50%;
+  background: #fffede;
+  box-shadow: 0 0 46px 11px #fff5a988, 0 0 150px 65px #fffcc247;
+}
+.wa-night .wa-orb { width: min(8vw, 110px); background: #e2f0ff; box-shadow: 0 0 115px #ccdeffab; }
+.wa-stars {
+  position: absolute; inset: 0;
+  opacity: calc(100% - var(--day));
+  background: radial-gradient(1.5px at 41px 64px, #fff, transparent) 3px 7px / 129px 147px,
+    radial-gradient(2px at 97px 16px, #fff, transparent) 10px 23px / 193px 133px;
+}
+.wa-clouds {
+  position: absolute; inset: 0 -40% 25%;
+  background: radial-gradient(ellipse 17% 5% at 72% 55%, #fff8, transparent),
+    radial-gradient(ellipse 14% 9% at 44% 34%, #fffa, transparent),
+    radial-gradient(ellipse 22% 7% at 38% 40%, #fffa, transparent);
+  animation: wa-cloud 95s ease-in-out infinite alternate;
+}
+.wa-night .wa-clouds { opacity: .23; }
+@keyframes wa-cloud { from { translate: -20% 0; } to { translate: 15% 0; } }
+.wa-peaks, .wa-shore { position: absolute; inset: 29% 0 0; }
+.wa-peaks {
+  background: color-mix(in srgb, #1c275a, #82cbcb var(--day));
+  clip-path: polygon(0 28%, 7% 44%, 22% 24%, 43% 60%, 63% 46%, 70% 51%, 89% 28%, 100% 43%, 100% 100%, 0 100%);
+}
+.wa-shore {
+  top: 72%;
+  background: repeating-linear-gradient(#efffff17, transparent 1px 9px),
+    linear-gradient(165deg, var(--horizon), color-mix(in srgb, #0b1c40, #008ba7 var(--day)));
+}
+[data-view="ridge"] .wa-peaks {
+  background: color-mix(in srgb, #3b4263, #a9c3df var(--day));
+  clip-path: polygon(0 12%, 10% 28%, 15% 24%, 39% 63%, 63% 35%, 69% 48%, 75% 22%, 81% 32%, 89% 0, 100% 28%, 100% 100%, 0 100%);
+}
+[data-view="ridge"] .wa-shore {
+  top: 45%;
+  background: linear-gradient(color-mix(in srgb, #141835, #508986 var(--day)), color-mix(in srgb, #0a172b, #153f47 var(--day)));
+  clip-path: polygon(0 10%, 21% 65%, 29% 45%, 41% 62%, 46% 53%, 66% 18%, 77% 46%, 100% 13%, 100% 100%, 0 100%);
+}
+.wa-still :is(.wa-swimmer, .wa-swimmer img, .wa-reef span, .wa-spectrum i, .wa-clouds) { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  :is(.wa-swimmer, .wa-swimmer img, .wa-reef span, .wa-spectrum i, .wa-clouds) { animation: none; }
+}
+
+/* This sheet also styles the standalone mini timer. */
+body.wa-mini {
+  color-scheme: light dark;
+  min-height: 100vh;
+  margin: 0;
+  padding: 8px;
+  box-sizing: border-box;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 6px;
+  font: 14px/1.25 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  background: #14192c;
+  color: #e9f1ff;
+  text-align: center;
+}
+.wa-mini-time { font-size: clamp(18px, min(21vh, 10vw), 57px); font-weight: 730; }
+.wa-mini-info { color: #a6cdfa; }
+.wa-mini progress { width: min(72vw, 300px); height: 7px; accent-color: #73ecbd; }

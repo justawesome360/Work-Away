@@ -613,6 +613,15 @@ input:not([type="checkbox"]), select { padding: 8px 9px; min-height: 36px; backg
 .amount-field input { width: 55px; color: var(--ink); }
 dialog { width: min(440px, calc(100vw - 28px)); padding: 18px; border: 1px solid var(--border); border-radius: calc(14px * var(--corner-scale, 1)); background: var(--surface); color: var(--ink); box-shadow: 0 18px 45px #10132942; }
 dialog::backdrop { background: #0d0c26a2; }
+.pause-dialog { max-width: 360px; }
+.pause-dialog .field-help { margin-top: 6px; }
+.pause-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 18px 0 8px; }
+.pause-choices .button { white-space: normal; }
+#live-summary { font-size: calc(13px * var(--text-scale, 1)); font-variant-numeric: tabular-nums; gap: 6px 18px; }
+#live-forecast { color: var(--muted); }
+.popup #live-summary { display: grid; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
+.popup #live-earnings { background: none; border: none; justify-self: start; padding: 0; }
+.popup #calls-root:empty { display: none; }
 .date-inputs { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px; }
 .date-inputs label { display: grid; gap: 4px; flex: 1; min-width: 130px; font-weight: 600; }
 

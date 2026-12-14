@@ -57,13 +57,13 @@ export async function returnedToBrowser({ at, front, idle, idleEvent, activity }
   return chrome.runtime.getContexts({ contextTypes: ["POPUP"] }).then(popups => !popups.length, () => false);
 }
 
-async function syncChime(ringing) {
-  if (!ringing && playing === false) return;
+async function syncChime(ringing, once = false) {
+  if (!ringing && !once && playing === false) return;
   const contexts = await chrome.runtime.getContexts({
     contextTypes: ["OFFSCREEN_DOCUMENT"],
     documentUrls: [chrome.runtime.getURL(CHIME_PAGE)],
   });
-  if (!ringing) {
+  if (!ringing && !once) {
     if (contexts.length) await chrome.offscreen.closeDocument();
     playing = false;
     return;
@@ -73,16 +73,19 @@ async function syncChime(ringing) {
     await chrome.offscreen.createDocument({
       url: CHIME_PAGE,
       reasons: ["AUDIO_PLAYBACK"],
-      justification: "Play the repeating offline alarm while the popup is closed.",
+      justification: "Play offline reminders and short break warnings while the popup is closed.",
     });
   }
   if (playing !== true) {
     playing = undefined;
-    const reply = await chrome.runtime.sendMessage({ target: "offline-chime" });
+    const reply = await chrome.runtime.sendMessage({ target: "offline-chime", once });
     if (!reply?.ok) throw new Error(reply?.error || "Couldn’t play the offline alarm.");
-    playing = true;
+    // Chromium closes a silent AUDIO_PLAYBACK document after the one-shot ends.
+    playing = !once;
   }
 }
+
+export const playBreakWarning = () => syncChime(false, true);
 
 async function syncDeadline(next) {
   if (next === alarmAt) return;

@@ -2,6 +2,7 @@ import { isClockTime } from "./schedule.js";
 import { matchesHost, readBreakTiers, readLabels, shortText } from "./organize.js";
 import { isDay, localDay } from "./tracking.js";
 import { readTotalsWeeks } from "./totals-weeks.js";
+import { readPay } from "./pay.js";
 
 export const MAX_PAUSE_MINUTES = 60;
 export const THEMES = ["system", "light", "dark"];
@@ -76,9 +77,10 @@ function readRules(value) {
     const site = hostFromInput(rule?.site);
     const path = shortText(rule?.path, 256).toLowerCase();
     const title = shortText(rule?.title, 256).toLowerCase();
+    const purpose = ["work", "personal"].includes(rule?.purpose) ? rule.purpose : "";
     const { category, project, tags } = readLabels(rule ?? {});
-    if ((site || path || title) && (category || project || tags?.length)) {
-      rules.push({ site, path, title, category: category ?? "", project: project ?? "", tags: tags ?? [] });
+    if ((site || path || title) && (purpose || category || project || tags?.length)) {
+      rules.push({ site, path, title, purpose, category: category ?? "", project: project ?? "", tags: tags ?? [] });
     }
   }
   return rules;
@@ -109,9 +111,12 @@ export function readPreferences(saved = {}) {
   return {
     idleMinutes,
     idleGraceMinutes,
+    breakWarningMinutes: lengthInMinutes(saved.breakWarningMinutes, 1439),
     idleMaxMinutes: idleMaxMinutes >= Math.max(idleGraceMinutes, idleMinutes) ? idleMaxMinutes : 0,
     theme: THEMES.includes(saved.theme) ? saved.theme : defaults.theme,
     paused: saved.paused === true,
+    pausedUntil: saved.paused === true && Number.isSafeInteger(saved.pausedUntil)
+      && saved.pausedUntil > 0 && saved.pausedUntil <= 8.64e15 ? saved.pausedUntil : 0,
     excluded: Array.isArray(saved.excluded)
       ? [...new Set(saved.excluded.map(hostFromInput).filter(Boolean))].sort()
       : [],
@@ -122,6 +127,7 @@ export function readPreferences(saved = {}) {
     overrideUntil: Number.isSafeInteger(saved.overrideUntil) && saved.overrideUntil > 0 ? saved.overrideUntil : 0,
     backupReminder: readReminder(saved.backupReminder),
     totalsWeeks: readTotalsWeeks(saved.totalsWeeks),
+    pay: readPay(saved.pay),
     titlePrivacy: Array.isArray(saved.titlePrivacy)
       ? [...new Set(saved.titlePrivacy.map(hostFromInput).filter(Boolean))] : [],
     breakTiers: readBreakTiers(saved.breakTiers),
@@ -148,6 +154,13 @@ export function changePreferences(current, patch, at = Date.now()) {
     overrideUntil: current.overrideUntil,
     backupReminder: current.backupReminder,
   });
+  if (patch.paused === true && patch.pausedUntil === undefined) next.pausedUntil = 0;
+  if (patch.pausedUntil && (!next.pausedUntil || next.pausedUntil <= at)) {
+    throw new Error("Choose a future time to resume tracking.");
+  }
+  if (patch.breakWarningMinutes !== undefined && patch.breakWarningMinutes !== next.breakWarningMinutes) {
+    throw new Error("Enter a whole number from 0 to 1439 minutes for the break warning.");
+  }
   if (patch.idleGraceMinutes !== undefined && patch.idleGraceMinutes !== next.idleGraceMinutes) {
     throw new Error("Enter a nonnegative whole number for the Active idle maximum.");
   }

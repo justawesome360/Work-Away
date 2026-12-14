@@ -25,6 +25,8 @@ For more details, see the [Work & Away guide](extension/README.md) and the optio
 # Work & Away
 A Chromium extension (Chrome, Vivaldi, Brave, Opera) that automatically tracks your work, break, and away time, and personal browsing habits. Features customizable "soft idle" thresholds for paid short breaks.
 
+You can also split time spent on calls, import calendar meetings, separate personal browsing, estimate weekly finish times and gross pay, and customize a widget dashboard. See the [Work & Away guide](extension/README.md) for setup and examples.
+
 Also added a bunch of appearance customization options to make it look nice and make it yours, including the ability to make it look like **Y2K / Frutiger Aero**.
 
 ## Why I Made This

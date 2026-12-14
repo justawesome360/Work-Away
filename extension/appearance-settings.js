@@ -122,6 +122,7 @@ const previewPresets = new Map();
 let appearance;
 let state;
 let editorOpen = false;
+let activityPresetId = "";
 let editingId = "";
 let bundledPreview;
 let loadingTheme;
@@ -293,7 +294,8 @@ function render() {
   if (drafts.size || imageLoads.size) window.addEventListener("beforeunload", confirmUnsaved);
   else window.removeEventListener("beforeunload", confirmUnsaved);
   if (!editorOpen) {
-    appearance = paintAppearance(state.active.appearance);
+    const temporary = activityPresetId && findAppearancePreset(state.library, activityPresetId);
+    appearance = paintAppearance((temporary || state.active).appearance);
     setTheme(appearance.theme);
     document.dispatchEvent(new Event("appearance-painted"));
     return;
@@ -328,6 +330,18 @@ export function showPresetEditor(page) {
 
 export function currentAppearance() {
   return appearance ?? readAppearanceSettings();
+}
+
+// Activity changes should never change the saved preset, the user's normal
+// switching schedule or the draft shown in the appearance editor.
+export function activityPresets() {
+  return state?.library.presets ?? [];
+}
+
+export function showActivityPreset(id) {
+  if (id === activityPresetId) return;
+  activityPresetId = id;
+  if (!editorOpen) render();
 }
 
 function preview(patch, id = editedPreset().id) {

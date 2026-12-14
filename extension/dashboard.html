@@ -10,6 +10,10 @@
   <link rel="stylesheet" href="graphs.css">
   <link rel="stylesheet" href="appearance-presets.css">
   <link rel="stylesheet" href="workflows.css">
+  <link rel="stylesheet" href="pay.css">
+  <link rel="stylesheet" href="calls.css">
+  <link rel="stylesheet" href="patterns.css">
+  <link rel="stylesheet" href="widgets.css">
   <script type="module" src="dashboard.js"></script>
 </head>
 <body class="dashboard">
@@ -45,6 +49,27 @@
         <a href="#overview" data-page="overview" aria-current="page"><span class="icon" aria-hidden="true">bar_chart</span>Overview</a>
         <a href="#timeline" data-page="timeline"><span class="icon" aria-hidden="true">history</span>Timeline</a>
         <a href="#insights" data-page="insights"><span class="icon" aria-hidden="true">monitoring</span>Insights</a>
+        <a href="#patterns" data-page="patterns">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M2 13h5l3-10 4 18 3-8h5"/>
+          </svg>Patterns
+        </a>
+        <a href="#pay" data-page="pay">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <rect x="2" y="5" width="20" height="14" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M5 12h1m12 0h1"/>
+          </svg>Pay
+        </a>
+        <a href="#meetings" data-page="meetings">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
+            <rect x="2" y="5" width="14" height="14" rx="3"/><path d="m16 10 6-4v12l-6-4z"/>
+          </svg>Meetings
+        </a>
+        <a href="#widgets" data-page="widgets">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="7" rx="2"/><circle cx="17.5" cy="6.5" r="3.5"/>
+            <rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>
+          </svg>Widgets
+        </a>
         <a href="#appearance" data-page="appearance">
           <svg id="appearance-palette" class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">
             <path d="M21 11.5A8.9 8.9 0 0 0 12 3a9 9 0 0 0 0 18h1.3a1.6 1.6 0 0 0 1.5-2.1l-.3-.8a1.6 1.6 0 0 1 1.5-2.1h1.8c2 0 3.2-1.8 3.2-4.5Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
@@ -86,6 +111,7 @@
         </nav>
       </div>
       <div class="page-actions">
+        <button class="button secondary" type="button" id="open-mini-timer">Mini timer</button>
         <button class="button secondary" type="button" id="toggle" disabled>
           <span class="icon" aria-hidden="true">pause</span><span id="toggle-label">Pause tracking</span>
         </button>
@@ -145,6 +171,14 @@
     </div>
 
     <p class="notice daily-note" id="range-note" hidden></p>
+    <section id="patterns-panel" hidden aria-label="Patterns"><div id="patterns-root"></div></section>
+    <section id="pay-panel" hidden aria-label="Pay"><div id="pay-root"></div></section>
+    <section id="meetings-panel" hidden aria-label="Meetings"><div id="calls-root"></div></section>
+    <section id="widgets-panel" hidden aria-label="Widgets"><div id="widgets-root"></div></section>
+    <div id="live-summary" class="card timer-strip" hidden>
+      <a href="#pay" class="text-link" id="live-earnings"></a>
+      <span id="live-forecast"></span>
+    </div>
     <section id="overview-panel" class="overview-widgets">
         <section class="metric metric-work" id="overview-active" data-page-section="Active" data-widget="active" aria-labelledby="work-label">
           <div class="metric-heading"><span class="metric-icon icon" aria-hidden="true">timelapse</span><h2 id="work-label">Active</h2></div>
@@ -254,10 +288,16 @@
           <input type="search" id="search" aria-label="Search websites, tab titles, categories, projects, tags, labels, and notes" placeholder="Search sites, titles, notes…" autocomplete="off">
         </label>
         <div class="timeline-controls">
+          <label class="sr-only" for="purpose-filter">Purpose</label>
+          <select id="purpose-filter">
+            <option value="">Work and personal</option>
+            <option value="work">Work only</option>
+            <option value="personal">Personal only</option>
+          </select>
           <label class="sr-only" for="phase-filter">Activity type</label>
           <select id="phase-filter">
             <option value="all">All activity</option>
-            <option value="work">Active work</option>
+            <option value="work">Active</option>
             <option value="pause">Short idle</option>
             <option value="idle">Not working / Idle</option>
           </select>
@@ -283,7 +323,7 @@
       </header>
       <div class="timeline-tab-option" id="timeline-titles" data-page-section="Tab titles" role="group" aria-label="Tab title settings">
         <label class="check-label"><input id="show-tab-titles" type="checkbox" aria-describedby="tab-titles-help" checked>Show tab titles</label>
-        <span id="tab-titles-help">Saves page titles for new work entries in this browser.</span>
+        <span id="tab-titles-help">Saves page titles for new work and personal sessions in this browser.</span>
       </div>
       <div class="input-actions timeline-group-option" role="group" aria-label="Combine sessions">
         <label class="check-label"><input id="combine-sessions" type="checkbox">Combine website sessions</label>
@@ -300,10 +340,12 @@
         <button class="button subtle small" type="button" id="clear-filters" hidden>Clear filters</button>
       </div>
       <div class="timeline-summary" id="timeline-summary" role="group" aria-label="Hours across all matching sessions" hidden>
-        <div class="timeline-amount"><span><i class="phase-dot work"></i>Active</span><strong id="matched-work"></strong></div>
+        <div class="timeline-amount"><span><i class="phase-dot work"></i>Active work</span><strong id="matched-work"></strong></div>
         <div class="timeline-amount"><span><i class="phase-dot pause"></i>Short idle</span><strong id="matched-pause"></strong></div>
         <div class="timeline-amount"><span><i class="phase-dot idle"></i>Long idle</span><strong id="matched-idle"></strong></div>
-        <div class="timeline-amount"><span>Active + short idle</span><strong id="matched-total"></strong></div>
+        <div class="timeline-amount" hidden><span>Personal activity</span><strong id="matched-personal"></strong></div>
+        <div class="timeline-amount" hidden><span>Personal idle</span><strong id="matched-personalIdle"></strong></div>
+        <div class="timeline-amount"><span>Work + short idle</span><strong id="matched-total"></strong></div>
         <div class="timeline-copy">
           <button class="button secondary small" type="button" id="copy-matched" aria-describedby="matched-total">Copy hours</button>
           <input id="matched-decimal" type="text" readonly hidden aria-label="Matching active and short idle hours">
@@ -1254,6 +1296,12 @@
           <p id="idle-grace-help">Gaps shorter than the Active maximum count entirely as Active. Enter 0 to disable this.</p>
           <p id="idle-cutoff-help">Other gaps shorter than the Short idle maximum count entirely as Short idle. Enter 0 to disable Short idle.</p>
           <p id="idle-max-help">Longer gaps count entirely as Long idle. Gaps exceeding its maximum are not logged. Enter 0 for no maximum.</p>
+          <div class="form-fields">
+            <label>Break warning (minutes before cutoff)
+              <input id="break-warning" type="number" inputmode="numeric" min="0" max="59" step="1" value="0" aria-describedby="break-warning-help" required>
+            </label>
+          </div>
+          <p id="break-warning-help">Play a chime once before Short idle ends. For a warning 18 minutes into a 20-minute break, enter 2. Enter 0 to turn it off.</p>
           <p class="field-help">The final category is saved when the gap ends. Saving new limits applies them to the next gap.</p>
           <p class="field-help" id="idle-order-warning" role="status" hidden>Your saved Active idle maximum is above your Short idle maximum, so no gaps qualify as Short idle. Adjust and save the limits.</p>
           <div class="input-actions">
@@ -1329,7 +1377,7 @@
           <input id="combined-toggle" type="checkbox">
         </div>
         <form class="settings-block" id="goals-form">
-          <div><h3>Work goals</h3><p>Set targets in minutes. A daily goal shows your remaining time and estimated finish in Overview and the popup. Weekly goals start Monday. Enter 0 to turn a goal off.</p></div>
+          <div><h3>Work goals</h3><p>Set targets in minutes. Daily estimates appear in Overview and the popup. Weekly goals follow Week starts in Insights → Totals. Set tracking hours to forecast your weekly finish. Enter 0 to turn a goal off.</p></div>
           <div class="form-fields">
             <label>Daily goal<input id="daily-goal" type="number" inputmode="numeric" min="0" max="1440" step="1" value="0" required></label>
             <label>Weekly goal<input id="weekly-goal" type="number" inputmode="numeric" min="0" max="10080" step="1" value="0" required></label>
@@ -1358,7 +1406,7 @@
       <section class="card settings-card" id="workflows-settings" data-page-section="Rules and goals">
         <header class="card-header"><h2>Rules and goals</h2></header>
         <form class="settings-block" id="rules-form">
-          <div><h3>Automatic labeling</h3><p>Enter at least one condition and one result. The first matching rule with a category or project wins. Tags from matching rules are combined.</p></div>
+          <div><h3>Automatic labeling</h3><p>Choose a condition and a result. For each purpose, category or project, the first matching rule that sets it wins. Tags from matching rules are combined.</p></div>
           <div class="form-fields">
             <label>Website<input id="rule-host" placeholder="example.com"></label>
             <label>URL path contains<input id="rule-path" maxlength="256" placeholder="/projects/"></label>
@@ -1368,7 +1416,13 @@
             <label>Category<input id="rule-category" list="category-names" maxlength="64"></label>
             <label>Project<input id="rule-project" list="project-names" maxlength="64"></label>
             <label>Tags<input id="rule-tags" maxlength="512" placeholder="planning, team"></label>
+            <label>Purpose<select id="rule-purpose">
+              <option value="">No change</option>
+              <option value="work">Work</option>
+              <option value="personal">Personal</option>
+            </select></label>
           </div>
+          <p class="field-help">Personal sessions and their breaks appear in Timeline and history backups, and sync when enabled. They are excluded from work reports, goals and pay. Unmatched sites count as work.</p>
           <div class="input-actions">
             <button type="submit" class="button secondary" id="rule-save">Add rule</button>
             <button type="button" class="button subtle" id="rule-cancel" hidden>Cancel edit</button>
@@ -1458,7 +1512,7 @@
         <header class="card-header"><h2 id="activity-exports-title">Activity exports</h2></header>
         <div class="report-export-layout">
           <div>
-            <p class="field-help">CSV files and timesheets use the date range above.</p>
+            <p class="field-help">CSV files and timesheets use the date range above and exclude personal sessions.</p>
             <div class="input-actions report-export-controls">
               <label class="input-actions" for="csv-detail">CSV format
                 <select id="csv-detail" aria-describedby="csv-format-guide">
@@ -1489,7 +1543,7 @@
             </div>
             <div>
               <h3>Timeline filters</h3>
-              <p class="field-help" id="export-filter-help">Check this to limit both reports to sessions that match the current Timeline filters, such as website, activity type, or category. Leave it unchecked to include all activity in the selected date range.</p>
+              <p class="field-help" id="export-filter-help">Check this to limit both reports to work sessions and breaks matching your Timeline filters. Leave it unchecked to include all work and breaks in the selected date range.</p>
             </div>
           </div>
         </div>
@@ -1698,7 +1752,7 @@
         <label>End<input type="datetime-local" id="entry-end" step="1" required></label>
       </div>
       <div class="form-fields">
-        <label>Activity<select id="entry-kind"><option value="work">Active work</option><option value="pause">Short idle</option><option value="idle">Not working / Idle</option></select></label>
+        <label>Activity<select id="entry-kind"><option value="work">Active</option><option value="pause">Short idle</option><option value="idle">Not working / Idle</option></select></label>
         <label>Website <small>Optional</small><input type="text" id="entry-site" placeholder="example.com" autocomplete="off"></label>
       </div>
       <div class="form-fields">
@@ -1709,7 +1763,8 @@
         <label>Project <small>Optional</small><input id="entry-project" list="project-names" maxlength="64"></label>
         <label>Tags <small>Optional</small><input id="entry-tags" maxlength="512" placeholder="research, team"></label>
       </div>
-      <label class="entry-notes">Notes <small>Optional</small><textarea id="entry-note" rows="3" maxlength="1000" placeholder="What were you working on?"></textarea></label>
+      <label class="check-label"><input type="checkbox" id="entry-personal">Personal time · exclude from work reports, goals and pay</label>
+      <label class="entry-notes">Notes <small>Optional</small><textarea id="entry-note" rows="3" maxlength="1000" placeholder="What were you doing?"></textarea></label>
       <p class="field-help">Overlapping browser time is replaced while this entry exists.</p>
       <p class="alert" id="entry-error" role="alert" hidden></p>
       <footer class="entry-actions">

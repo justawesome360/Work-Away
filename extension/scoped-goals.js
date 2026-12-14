@@ -5,10 +5,10 @@ import { localDay, phaseOf } from "./tracking.js";
 
 export function scopedGoalProgress(at, rows, settings) {
   const today = localDay(at);
-  const monday = weekStart(today);
-  const active = rows.filter(row => phaseOf(row) === "work");
+  const firstDay = weekStart(today, settings.totalsWeeks);
+  const active = rows.filter(row => !row.personal && phaseOf(row) === "work");
   return settings.scopedGoals.map(goal => {
-    const start = goal.period === "week" ? monday : today;
+    const start = goal.period === "week" ? firstDay : today;
     const elapsed = active.reduce((sum, row) => {
       if (row.day < start || row.day > today) return sum;
       const matches = goal.scope === "site" ? matchesHost(row.site, goal.name)

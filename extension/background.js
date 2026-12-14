@@ -1,5 +1,5 @@
 import { allEdits, allSessions, mergeHistory, readPersonalization, readTracker, readNotes, saveEdits, saveNotes, saveTracking, sessionsForRange } from "./history.js";
-import { advance, canContinue, INPUT_IDLE_SECONDS, isDay, localDay, phaseOf, readTabTitle } from "./tracking.js";
+import { advance, canContinue, INPUT_IDLE_SECONDS, isDay, localDay, offsetDay, phaseOf, readTabTitle } from "./tracking.js";
 import { changePreferences, isExcluded, readCategoryRules, readPreferences } from "./preferences.js";
 import { makeBackup, readBackup } from "./backup.js";
 import { fullBackup } from "./backup-files.js";
@@ -11,10 +11,12 @@ import { makeSettingsFile, readSettingsFile } from "./settings-file.js";
 import { breakTypeAt, labelsFor, matchesHost } from "./organize.js";
 import { readDayNotes } from "./day-notes.js";
 import { scopedGoalProgress } from "./scoped-goals.js";
-import { workProgress } from "./work-goals.js";
+import { workProgress, weeklyForecast } from "./work-goals.js";
+import { calculatePay, payRange } from "./pay.js";
+import { WARNING_ALARM, RESUME_ALARM, resumeDue, syncTrackingAlerts, warningTime } from "./tracking-alerts.js";
 import { FOCUS_ALARM, changeFocus, focusStatus, sendReminder, tickFocus } from "./focus-timer.js";
 import {
-  OFFLINE_ALARM, offlineEntries, offlineReminderDue, resetOfflineReminder,
+  OFFLINE_ALARM, offlineEntries, offlineReminderDue, playBreakWarning, resetOfflineReminder,
   restoreOfflineClock, returnedToBrowser, startOfflineClock, syncOfflineReminder,
 } from "./offline-clock.js";
 import { desktopState, updateDesktop } from "./desktop-connection.js";
@@ -145,6 +147,12 @@ function withObservation({ windowId, idleEvent, activity } = {}, task) {
     await initialize();
     const { front, idle, error } = await observed;
     if (error) throw error;
+    // A one-shot alarm might have fired while the browser was closed.
+    if (resumeDue(preferences, at)) {
+      const resumed = changePreferences(preferences, { paused: false }, at);
+      await saveTracking({ state: previous, changes: [] }, resumed);
+      preferences = resumed;
+    }
     return task({ at, front, idle, idleEvent, desktopApp, activity });
   });
 }
@@ -161,13 +169,24 @@ async function checkpoint(observation) {
 }
 
 async function persistCheckpoint(at, update, updatedPreferences, personalization) {
+  const gap = update.state.quiet;
+  const when = warningTime(gap, (updatedPreferences ?? preferences).breakWarningMinutes, at);
+  const warn = when && at >= when && Date.now() < gap.until;
+  // Save this flag with the checkpoint so a worker restart cannot replay the sound.
+  if (warn) gap.warned = true;
   await saveTracking(update, updatedPreferences, personalization);
+  if (update.edits?.length || update.changes.some(row => row.day !== localDay(at))) pastWork = undefined;
   previous = update.state;
   if (updatedPreferences) preferences = updatedPreferences;
   await updateServices(at);
+  if (warn && Date.now() < gap.until) {
+    await playBreakWarning().catch(error => console.warn("Break warning:", error));
+  }
 }
 
 async function updateServices(at) {
+  await syncTrackingAlerts(previous, preferences, at)
+    .catch(error => console.warn("Tracking alarms:", error));
   await syncOfflineReminder(previous.offlineClock, at)
     .catch(error => console.warn("Offline clock alarm:", error));
   await updateIndicators(at);
@@ -237,6 +256,7 @@ function currentStatus(observation) {
   if (quiet && !quiet.wholeGap && quiet.workUntil !== undefined) breakStart = at < quiet.until ? quiet.workUntil : quiet.until;
   return {
     status: previous.status,
+    personal: Boolean(quiet?.personal || previous.visit?.personal),
     site: quiet?.site ?? previous.visit?.site ?? observation.front.site,
     app: previous.visit?.app ?? quiet?.workVisits?.at(-1)?.app ?? quiet?.graceVisit?.app,
     focus: focusStatus(),
@@ -255,25 +275,52 @@ function currentStatus(observation) {
   };
 }
 
-async function goalProgress(at, edits, from, to, sessions) {
-  if (!preferences.dailyGoal && !preferences.weeklyGoal && !preferences.scopedGoals.length) return null;
+// Reuse closed days across popup and mini timer ticks. All history mutations
+// run in this worker's queue and invalidate the cache when they touch the past.
+let pastWork;
+async function liveReport(status, edits, currentRows) {
+  const at = status.observedAt;
   const today = localDay(at);
-  const monday = preferences.weeklyGoal || preferences.scopedGoals.some(goal => goal.period === "week") ? weekStart(today) : today;
-  const rows = from <= monday && to >= today ? sessions
-    : visibleSessions(await sessionsForRange(monday, today), edits ?? await allEdits(), monday, today);
-  return { ...workProgress(at, rows, preferences), scoped: scopedGoalProgress(at, rows, preferences) };
+  const yesterday = offsetDay(today, -1);
+  const start = weekStart(today, preferences.totalsWeeks);
+  const payFrom = payRange(at, preferences.pay, preferences.totalsWeeks).from;
+  const from = [start, payFrom, yesterday].sort()[0];
+  if (pastWork?.from !== from || pastWork.to !== yesterday) {
+    const raw = await sessionsForRange(from, yesterday);
+    const rows = visibleSessions(raw, edits, from, yesterday).filter(row => !row.personal);
+    pastWork = { from, to: yesterday, rows };
+  }
+  const todayRows = currentRows ?? visibleSessions(await sessionsForRange(today, today), edits, today, today)
+    .filter(row => !row.personal);
+  const goalRows = pastWork.rows.filter(row => row.day >= start).concat(todayRows);
+  const goals = { ...workProgress(at, goalRows, preferences), scoped: scopedGoalProgress(at, goalRows, preferences) };
+  const pay = calculatePay(at, preferences.pay.enabled ? pastWork.rows.concat(todayRows) : [], preferences);
+  const recentBreaks = [];
+  for (const rows of [todayRows, pastWork.rows]) {
+    for (let i = rows.length - 1; i >= 0 && recentBreaks.length < 20; i--) {
+      const row = rows[i];
+      if (row.day < yesterday) break;
+      if (row.entryStart === undefined && phaseOf(row) !== "work" && row.end <= at) recentBreaks.push(row);
+    }
+  }
+  const forecast = weeklyForecast({ ...status, goals });
+  const live = { today: goals.daily, weekly: goals.weekly, pay, earnings: pay.todayFormatted, forecast, recentBreaks };
+  return { goals, live };
 }
 
-function report(from, to) {
+function report(from, to, includeLive = false) {
   return withObservation(undefined, async observation => {
     await checkpoint(observation);
     const [raw, edits, notes] = await Promise.all([sessionsForRange(from, to), allEdits(), readNotes()]);
-    const sessions = visibleSessions(raw, edits, from, to);
+    const visible = visibleSessions(raw, edits, from, to);
+    const sessions = visible.filter(row => !row.personal);
+    const status = currentStatus(observation);
+    const today = localDay(observation.at);
+    const todayRows = from <= today && today <= to ? sessions.filter(row => row.day === today) : undefined;
     return {
-      ...currentStatus(observation),
-      sessions,
+      ...status, sessions, personalSessions: visible.filter(row => row.personal),
       notes: notes.filter(note => note.day >= from && note.day <= to),
-      goals: await goalProgress(observation.at, edits, from, to, sessions),
+      ...includeLive && await liveReport(status, edits, todayRows),
     };
   });
 }
@@ -335,6 +382,7 @@ function changeSessions(items, idleOnly = false) {
       changes.push(entry);
     }
     await saveEdits(changes);
+    pastWork = undefined;
     return { count: changes.length };
   });
 }
@@ -353,6 +401,7 @@ async function mergeBackup(backup, { syncDevice, restored, checkpoint } = {}) {
     syncDevice, checkpoint, personalization: restored,
   });
   if (checkpoint) previous = checkpoint.state;
+  pastWork = undefined;
   preferences = updated;
   return { ...result, entries: edits.changes.length, skipped: edits.skipped };
 }
@@ -416,12 +465,12 @@ function runSync(automatic = false) {
 async function checkGoalReminders(at) {
   if (!preferences.scopedGoals.some(goal => goal.remind)) return;
   if (!await chrome.permissions.contains({ permissions: ["notifications"] })) return;
-  const goals = await goalProgress(at);
   const today = localDay(at);
-  const monday = weekStart(today);
+  const firstDay = weekStart(today, preferences.totalsWeeks);
+  const rows = visibleSessions(await sessionsForRange(firstDay, today), await allEdits(), firstDay, today);
   const stored = (await chrome.storage.local.get("goalReminders")).goalReminders ?? [];
-  const sent = new Set(stored.filter(key => key.startsWith(today + "/") || key.startsWith(monday + "/")));
-  for (const goal of goals.scoped) {
+  const sent = new Set(stored.filter(key => key.startsWith(today + "/") || key.startsWith(firstDay + "/")));
+  for (const goal of scopedGoalProgress(at, rows, preferences)) {
     if (!goal.remind || !goal.reached || sent.has(goal.key)) continue;
     if (await sendReminder(crypto.randomUUID(), goal.limit ? "Time limit reached" : "Time goal reached",
       `${goal.name} reached ${goal.minutes} minutes of active time.`)) sent.add(goal.key);
@@ -433,12 +482,12 @@ function handleMessage(message) {
   switch (message.type) {
     case "day": {
       const day = isDay(message.day) ? message.day : localDay();
-      return report(day, day);
+      return report(day, day, true);
     }
     case "report": {
       const { from, to } = message;
       if (!isDay(from) || !isDay(to) || from > to) throw new Error("Choose a valid date range.");
-      return report(from, to);
+      return report(from, to, message.live === true);
     }
     case "preferences":
       return withObservation(undefined, observation =>
@@ -450,6 +499,12 @@ function handleMessage(message) {
       });
     case "import-settings":
       return restoreFiles({ settings: message.settings, scheme: message.scheme });
+    case "live":
+      return withObservation(undefined, async observation => {
+        await checkpoint(observation);
+        const status = currentStatus(observation);
+        return { ...status, ...await liveReport(status, await allEdits()) };
+      });
     case "status":
       return withObservation(undefined, async observation => {
         await checkpoint(observation);
@@ -536,7 +591,7 @@ chrome.alarms.onAlarm.addListener(alarm => {
       await checkGoalReminders(observation.at);
     });
   }
-  if (alarm.name === SCHEDULE_BOUNDARY) refresh();
+  if ([SCHEDULE_BOUNDARY, RESUME_ALARM, WARNING_ALARM].includes(alarm.name)) refresh();
   if (alarm.name === OFFLINE_ALARM) refresh();
   if (alarm.name === FOCUS_ALARM) enqueue(() => tickFocus());
   if (alarm.name === SYNC_ALARM) runSync(true).catch(error => console.error("History sync:", error.message));

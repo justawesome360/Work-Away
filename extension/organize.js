@@ -22,6 +22,7 @@ export function readLabels(value = {}) {
   const app = shortText(value.app, 120);
   const breakType = shortText(value.breakType);
   return {
+    ...(value.personal === true ? { personal: true } : {}),
     ...(project ? { project } : {}),
     ...(tags.length ? { tags } : {}),
     ...(category ? { category } : {}),
@@ -60,6 +61,7 @@ export function labelsFor(front, rules) {
     (!rule.title || title.includes(rule.title)));
   return readLabels({
     app: front.app,
+    personal: matched.find(rule => rule.purpose)?.purpose === "personal",
     category: matched.find(rule => rule.category)?.category,
     project: matched.find(rule => rule.project)?.project,
     tags: matched.flatMap(rule => rule.tags ?? []),

@@ -1,5 +1,7 @@
 import { finishEstimate } from "./work-goals.js";
-import { byId, duration, element } from "./view.js";
+import { localDay } from "./tracking.js";
+import { totalsWeek } from "./totals-weeks.js";
+import { byId, dateLabel, duration, element } from "./view.js";
 
 const finishClock = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
 
@@ -34,7 +36,11 @@ export function renderWorkGoals(progress, status) {
   const { dailyGoal, weeklyGoal, goalShortIdle } = status.preferences;
   const goals = [];
   if (dailyGoal) goals.push({ name: "Today", minutes: dailyGoal, elapsed: progress.daily, daily: true });
-  if (weeklyGoal) goals.push({ name: "This week", minutes: weeklyGoal, elapsed: progress.weekly });
+  if (weeklyGoal) {
+    const { from, to } = totalsWeek(localDay(status.observedAt), status.preferences.totalsWeeks);
+    const dates = from === to ? dateLabel(from) : `${dateLabel(from)} – ${dateLabel(to)}`;
+    goals.push({ name: `This week · ${dates}`, minutes: weeklyGoal, elapsed: progress.weekly });
+  }
   const includesShortIdle = goalShortIdle && goals.length > 0;
   const basis = includesShortIdle ? "Active + short idle" : "Active work";
   byId("goal-basis").textContent = basis;
@@ -57,11 +63,6 @@ export function renderWorkGoals(progress, status) {
     return item;
   }));
   byId("goals-card").hidden = !goals.length;
-}
-
-export function refreshEstimate(progress, status) {
-  const caption = byId("daily-estimate");
-  if (caption && progress) caption.textContent = dailyDetail(progress.daily, status.preferences.dailyGoal * 60_000, status);
 }
 
 export function renderPopupGoal(data, today) {
