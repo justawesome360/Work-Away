@@ -16,6 +16,13 @@ export const widgets = {
 };
 
 export const insightViews = { graphs: "Graphs", calendar: "Calendar", totals: "Totals" };
+export const accountingViews = { pay: "Pay", patterns: "Patterns", meetings: "Meetings" };
+
+export const sidebarSections = {
+  overview: "Overview", timeline: "Timeline", blocking: "Blocking", insights: "Insights",
+  accounting: "Accounting", widgets: "Widgets", appearance: "Appearance", layout: "Layout",
+  backups: "Backups", about: "About", settings: "Settings",
+};
 
 export const graphPanels = {
   comparison: "Period comparison",
@@ -83,6 +90,8 @@ function readPanelOverrides(saved) {
 
 export function readLayout(saved = {}) {
   return {
+    sidebarOrder: panelOrder(sidebarSections, saved.sidebarOrder),
+    hiddenSidebar: hiddenPanels(sidebarSections, saved.hiddenSidebar).filter(id => id !== "layout"),
     widgetOrder: panelOrder(widgets, saved.widgetOrder),
     hiddenWidgets: hiddenPanels(widgets, saved.hiddenWidgets),
     insightOrder: panelOrder(insightViews, saved.insightOrder),

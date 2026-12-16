@@ -46,7 +46,7 @@
           <span>Work &amp; Away</span>
         </a>
       </div>
-      <nav class="navigation" aria-label="Dashboard">
+      <nav class="navigation" id="sidebar-navigation" aria-label="Dashboard">
         <a href="#overview" data-page="overview" aria-current="page"><span class="icon" aria-hidden="true">bar_chart</span>Overview</a>
         <a href="#timeline" data-page="timeline"><span class="icon" aria-hidden="true">history</span>Timeline</a>
         <a href="#blocking" data-page="blocking">
@@ -55,20 +55,10 @@
           </svg>Blocking
         </a>
         <a href="#insights" data-page="insights"><span class="icon" aria-hidden="true">monitoring</span>Insights</a>
-        <a href="#patterns" data-page="patterns">
-          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M2 13h5l3-10 4 18 3-8h5"/>
-          </svg>Patterns
-        </a>
-        <a href="#pay" data-page="pay">
+        <a href="#accounting" data-page="accounting">
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
             <rect x="2" y="5" width="20" height="14" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M5 12h1m12 0h1"/>
-          </svg>Pay
-        </a>
-        <a href="#meetings" data-page="meetings">
-          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
-            <rect x="2" y="5" width="14" height="14" rx="3"/><path d="m16 10 6-4v12l-6-4z"/>
-          </svg>Meetings
+          </svg>Accounting
         </a>
         <a href="#widgets" data-page="widgets">
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
@@ -115,8 +105,17 @@
           <a href="#calendar" data-page="calendar">Calendar</a>
           <a href="#totals" data-page="totals">Totals</a>
         </nav>
+        <nav class="segmented insights-tabs" id="accounting-tabs" aria-label="Accounting views" hidden>
+          <a href="#pay" data-page="pay">Pay</a>
+          <a href="#patterns" data-page="patterns">Patterns</a>
+          <a href="#meetings" data-page="meetings">Meetings</a>
+        </nav>
       </div>
       <div class="page-actions">
+        <div class="input-actions" id="panel-disclosure-actions" hidden>
+          <button class="button secondary small" id="expand-panels" type="button">Expand all panels</button>
+          <button class="button secondary small" id="collapse-panels" type="button">Collapse all panels</button>
+        </div>
         <button class="button secondary" type="button" id="open-mini-timer">Mini timer</button>
         <button class="button secondary" type="button" id="toggle" disabled>
           <span class="icon" aria-hidden="true">pause</span><span id="toggle-label">Pause tracking</span>
@@ -990,7 +989,7 @@
           <label>Text size (%)<input id="popup-custom-text-size" type="number" min="80" max="140" value="100"></label>
           <label>Spacing<select id="popup-custom-density"><option value="compact">Compact</option><option value="comfortable">Comfortable</option><option value="spacious">Spacious</option></select></label>
         </div>
-            <details class="popup-options" open>
+            <details class="popup-options">
               <summary>Background</summary>
               <div class="popup-option-fields">
                 <div class="background-mode">
@@ -1226,6 +1225,16 @@
             <button class="button subtle small" id="layout-delete" type="button" disabled>Delete</button>
           </div>
         </div>
+      </section>
+      <section class="card settings-card" id="layout-sidebar" data-page-section="Sidebar" aria-labelledby="layout-sidebar-title">
+        <header class="card-header"><h2 id="layout-sidebar-title">Sidebar</h2></header>
+        <fieldset class="appearance-fields editable-rows" data-layout-controls aria-labelledby="layout-sidebar-title" disabled>
+          <p class="field-help">Choose which sections appear in the sidebar and move them into the order you want. Layout stays visible so you can always change the list.</p>
+          <ol id="custom-sidebar" class="settings-list"></ol>
+          <div class="input-actions">
+            <button class="button secondary small" id="reset-sidebar" type="button">Restore default sidebar</button>
+          </div>
+        </fieldset>
       </section>
       <section class="card settings-card" id="appearance-layout-settings" data-page-section="Overview">
         <header class="card-header"><h2 id="layout-widgets-title">Overview</h2></header>

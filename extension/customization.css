@@ -72,6 +72,33 @@
 }
 .site-mark img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
 .site-mark { overflow: hidden; }
+.settings-card .disclosure-header, .disclosure-header .settings-title { display: block; margin: 0; }
+.panel-disclosure {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  inline-size: 100%;
+  min-block-size: 36px;
+  padding: 0;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: calc(8px * var(--corner-scale, 1));
+  text-align: start;
+}
+.panel-disclosure-label { flex: 1; }
+.panel-disclosure-chevron {
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  margin-inline: 5px;
+  border: solid var(--muted);
+  border-width: 0 2px 2px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+.panel-disclosure[aria-expanded="true"] .panel-disclosure-chevron { transform: translateY(2px) rotate(225deg); }
+.disclosure-content { padding-block-start: 12px; }
+.disclosure-card-actions { margin-block-end: 12px; justify-content: flex-end; }
 .wallpaper[data-slideshow]::before { display: none; }
 .wallpaper-slide {
   position: absolute;

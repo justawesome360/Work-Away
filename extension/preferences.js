@@ -144,7 +144,7 @@ export function readPreferences(saved = {}) {
 export function changePreferences(current, patch, at = Date.now()) {
   if (patch.expected) {
     const { key, value } = patch.expected;
-    if (!["rules", "breakTiers", "titlePrivacy", "scopedGoals"].includes(key) ||
+    if (!["rules", "breakTiers", "titlePrivacy", "scopedGoals", "pay"].includes(key) ||
         JSON.stringify(current[key]) !== JSON.stringify(value)) {
       throw new Error("These settings changed in another window. Refresh and try again.");
     }

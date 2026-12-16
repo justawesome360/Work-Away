@@ -6,6 +6,7 @@ import { makeSettingsFile, readSettingsFile } from "../extension/settings-file.j
 import { applyBackground } from "../extension/appearance.js";
 import { upgradeAppearance } from "../extension/appearance-presets.js";
 import { migrateLayouts } from "../extension/layout-presets.js";
+import { readLayout, sidebarSections } from "../extension/customization.js";
 import { bindBackupTransfers, transferBackup } from "../extension/backup-transfer.js";
 
 test("a combined backup requires both supported sections", () => {
@@ -43,6 +44,26 @@ test("portable goal and week options round-trip while device settings stay local
   assert.equal(restored.preferences.paused, true);
   assert.equal(restored.preferences.desktopEnabled, true);
   await assert.rejects(readSettingsFile({ ...saved, layouts: {} }, Date.now(), {}, "light"), /layouts/);
+});
+
+test("sidebar preferences survive settings transfer and always leave Layout accessible", async () => {
+  const appearance = upgradeAppearance({}, "dark");
+  const layouts = migrateLayouts(appearance, "light", new Date());
+  const defaults = readLayout();
+  assert.deepEqual(defaults.sidebarOrder, Object.keys(sidebarSections));
+  assert.deepEqual(defaults.hiddenSidebar, []);
+  layouts.presets[0].layout = {
+    ...defaults, sidebarOrder: ["accounting", "unknown", "widgets", "accounting"],
+    hiddenSidebar: ["widgets", "unknown", "layout"],
+  };
+  const pay = { enabled: true, rate: 20, rateChanges: [{ day: "2026-12-18", rate: 25 }] };
+  const saved = await makeSettingsFile({ pay }, { appearance, layouts });
+  const restored = await readSettingsFile(saved, Date.now(), {}, "dark");
+  const sidebar = restored.layouts.presets[0].layout;
+  assert.deepEqual(sidebar.sidebarOrder, ["accounting", "widgets",
+    ...Object.keys(sidebarSections).filter(id => id !== "accounting" && id !== "widgets")]);
+  assert.deepEqual(sidebar.hiddenSidebar, ["widgets"]);
+  assert.deepEqual(restored.preferences.pay.rateChanges, pay.rateChanges);
 });
 
 test("one-slide wallpapers and thumbnails use the slide instead of an older photo", async () => {

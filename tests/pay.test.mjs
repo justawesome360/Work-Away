@@ -78,3 +78,20 @@ test("submission comparisons catch deleted days, additions and changed overtime 
     { day: "2025-01-15", ms: hour, otMs: 0 },
   ]);
 });
+
+test("dated rates apply on local effective dates without changing earlier pay or overtime thresholds", () => {
+  const pay = readPay({ ...settings, overtime: true, threshold: 4, period: "monthly", rateChanges: [
+    { day: "2025-01-16", rate: 28 },
+    { day: "2025-01-15", rate: 25 },
+    { day: "2025-01-15", rate: -1 },
+    { day: "2025-02-30", rate: 100 },
+  ] });
+  const rows = [row("2025-01-13", 4), row("2025-01-15", 3), row("2025-01-16", 2)];
+  const report = calculatePay(at("2025-01-18"), rows, { pay });
+  assert.deepEqual(report.days.map(({ rate, amount, otMs }) => [rate, amount, otMs]), [
+    [20, 80, 0], [25, 112.5, 3 * hour], [28, 84, 2 * hour],
+  ]);
+  assert.equal(report.period.amount, 276.5);
+  assert.equal(report.week.amount, 276.5);
+  assert.equal(historicalPay(rows, report.period, settings, monday).period.amount, 180);
+});

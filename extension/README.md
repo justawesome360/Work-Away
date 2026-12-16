@@ -134,9 +134,9 @@ From Overview or the popup, **Pause tracking** offers 15 minutes, one hour, unti
 
 ## Calls and calendar matches
 
-Select **I was on a call** in the popup or **Meetings** to mark all or part of an automatic break as active work. **Part work** lets you put the call at the beginning or end of the gap and preview the time that stays idle. Undo the change in Timeline.
+Select **I was on a call** in the popup or **Accounting → Meetings** to mark all or part of an automatic break as active work. **Part work** lets you put the call at the beginning or end of the gap and preview the time that stays idle. Undo the change in Timeline.
 
-In **Meetings**, import an `.ics` calendar file and review events that overlap saved idle time. The import supports timed events in local time, UTC, or a recognized time zone, plus common daily and weekly repeats. All-day, cancelled, and unsupported events are skipped. Only the overlapping portion becomes work when you approve a match. The imported calendar stays in this browser profile. Reimport to refresh it. If you use a meeting name as the label for a correction, that label will follow your history into backups and any enabled sync.
+In **Accounting → Meetings**, import an `.ics` calendar file and review events that overlap saved idle time. The import supports timed events in local time, UTC, or a recognized time zone, plus common daily and weekly repeats. All-day, cancelled, and unsupported events are skipped. Only the overlapping portion becomes work when you approve a match. The imported calendar stays in this browser profile. Reimport to refresh it. If you use a meeting name as the label for a correction, that label will follow your history into backups and any enabled sync.
 
 ## Separate work from personal browsing
 
@@ -146,19 +146,25 @@ In **Settings → Rules and goals → Automatic labeling**, choose **Personal** 
 
 ## Pay and timesheets
 
-In **Pay → Pay settings**, turn on **Show estimated earnings** and choose an hourly rate and currency. You can include short idle as paid time. Overview and the popup show today’s estimate. The Pay page shows estimated gross earnings for today, this week, and the current pay period. Open breaks and offline work count once they end.
+In **Accounting → Pay → Pay settings**, turn on **Show estimated earnings** and choose an hourly rate and currency. You can include short idle as paid time. Overview and the popup show today’s estimate. The Pay view shows estimated gross earnings for today, this week, and the current pay period. Open breaks and offline work count once they end.
 
 Choose a weekly, biweekly, semimonthly, monthly, or custom pay period. Weekly pay and optional overtime use the week boundaries from **Insights → Totals**. Biweekly and custom periods use the first date of a known pay period as their anchor. Set the threshold and multiplier for weekly overtime.
 
-**Copy timesheet** copies rows for your spreadsheet. **Mark as submitted** saves a snapshot of the hours and the pay rules in this browser profile. **Compare hours** shows changes from later corrections or sync using those same rules. No timesheet is sent. Settings exports include your rate. Submitted snapshots stay in this profile.
+Use **Dated hourly rates** to enter a raise or other rate change starting on a local date. Dates before the first change still use your base rate. Overtime uses the rate for the day the hours were logged.
+
+**Copy timesheet** copies rows for your spreadsheet. **Download CSV** exports daily paid hours, rates, and estimated gross earnings. **Mark as submitted** saves a local snapshot of the hours and pay rules. **Compare hours** checks for later corrections using those rules. Use **Record payment** on a submitted timesheet to save the date and actual gross amount and see how it compares with the submitted estimate.
+
+Settings exports include your hourly rates. Submitted timesheets and their payments stay in this browser profile, and you can download a CSV from any saved timesheet.
 
 ## Work patterns and Time machine
 
-In **Patterns**, choose a date range to see your busiest hours, average and longest stretches of active work, and direct switches between websites per hour of web activity. Breaks and gaps end a stretch of work.
+In **Accounting → Patterns**, choose a date range to see your busiest hours, average and longest stretches of active work, and direct switches between websites per hour of web activity. Breaks and gaps end a stretch of work.
 
 Use **Time machine** to preview how other idle limits would change the totals for saved automatic breaks. The preview leaves history and settings unchanged. It can’t recover gaps that were skipped or already merged into Active work. Manual corrections and visibly incomplete breaks keep their recorded classifications.
 
 ## Appearance
+
+The cards on **Settings**, **Appearance**, and **Layout** start collapsed in a fresh dashboard tab. Click a card title to open or collapse it. Use **Expand all panels** or **Collapse all panels** at the top, or open a specific card from **On this page**.
 
 Open **Appearance → Presets** to manage complete looks. Your current appearance starts as **Default**. **New preset** copies the selected preset’s saved appearance, including its images. Click a thumbnail to select it, then use **Rename** or edit its appearance controls below. Use the arrows to move the selected preset earlier or later in the saved order.
 
@@ -200,7 +206,9 @@ Use **Export preset** to share a single saved appearance, including its backgrou
 
 ## Layout
 
-Open **Layout** from the sidebar. Reorder or hide dashboard cards under **Overview**. Under **Insights**, arrange the Graphs, Calendar, and Totals tabs and choose which graph cards appear and in what order. Insights opens on the first tab in your saved layout.
+Open **Layout** from the sidebar. Under **Sidebar**, reorder sections with **Earlier** and **Later**, or clear a checkbox to hide a section. **Restore default sidebar** brings back the starting order and visibility. Layout always stays visible. These choices are stored in the selected layout when you click **Save layout**.
+
+Reorder or hide dashboard cards under **Overview**. Under **Insights**, arrange the Graphs, Calendar, and Totals tabs and choose which graph cards appear and in what order. Insights opens on the first tab in your saved layout.
 
 You can also style individual panels, customize graphs, or assign an emoji or image to a website. Click **Save layout** to apply your edits. **New layout** copies the current saved layout. Use **Active layout** to switch between your named layouts. The selection carries across theme previews and automatic theme changes.
 

@@ -27,6 +27,15 @@
 }
 #pay-form .pay-fields label { display: grid; gap: 6px; }
 #pay-form :is(input, select) { min-width: 0; }
+.pay-rates { display: grid; justify-items: start; gap: 8px; border-block: 1px solid var(--border); padding-block: 12px; }
+#pay-rate-list { display: grid; gap: 8px; width: 100%; }
+#pay-rate-list:empty { display: none; }
+.pay-rate-row { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
+.pay-rate-row label { display: grid; flex: 0 1 188px; gap: 4px; }
+.pay-rate-row input { width: 100%; }
+#payment-dialog .form-fields { margin-block: 10px; }
+#payment-dialog .alert { margin-top: 12px; }
+.payment-summary { margin-top: 4px; }
 #pay-metrics {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));

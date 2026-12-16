@@ -23,7 +23,7 @@ export function watchLayouts(onChange, onError) {
   return refresh;
 }
 
-function arrangePanels(container, attribute, order, hidden = []) {
+function arrangePanels(container, attribute, order, hidden = [], hideAttribute = "data-widget-hidden") {
   const panels = new Map([...container.querySelectorAll(`[${attribute}]`)]
     .map(panel => [panel.getAttribute(attribute), panel]));
   const reordered = [...panels.keys()].join("/") !== order.filter(id => panels.has(id)).join("/");
@@ -32,8 +32,8 @@ function arrangePanels(container, attribute, order, hidden = []) {
     const panel = panels.get(id);
     if (!panel) continue;
     const hide = hidden.includes(id);
-    if (panel.hasAttribute("data-widget-hidden") !== hide) changed = true;
-    panel.toggleAttribute("data-widget-hidden", hide);
+    if (panel.hasAttribute(hideAttribute) !== hide) changed = true;
+    panel.toggleAttribute(hideAttribute, hide);
     if (reordered) container.append(panel);
   }
   return changed;
@@ -53,6 +53,7 @@ export function paintLayout(layout) {
 
   const overview = byId("overview-panel");
   if (!overview) return;
+  arrangePanels(byId("sidebar-navigation"), "data-page", layout.sidebarOrder, layout.hiddenSidebar, "hidden");
   const root = document.documentElement;
   root.dataset.chartGridlines = layout.chartGridlines ? "on" : "off";
   root.dataset.chartBars = layout.chartBars;

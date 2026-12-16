@@ -5,12 +5,26 @@ const hour = 3_600_000;
 const periods = ["weekly", "biweekly", "semimonthly", "monthly", "custom"];
 const currencies = new Set(Intl.supportedValuesOf("currency"));
 const within = (n, min, max) => Number.isFinite(n) && n >= min && n <= max;
+export const MAX_DATED_RATES = 100;
+
+function readRateChanges(value) {
+  const changes = new Map();
+  if (Array.isArray(value)) {
+    for (const entry of value.slice(0, MAX_DATED_RATES)) {
+      if (isDay(entry?.day) && entry.day >= "0001-01-01" && within(entry.rate, 0.0001, 1_000_000_000)) {
+        changes.set(entry.day, { day: entry.day, rate: entry.rate });
+      }
+    }
+  }
+  return [...changes.values()].sort((a, b) => a.day.localeCompare(b.day));
+}
 
 export function readPay(value) {
   const rate = within(value?.rate, 0, 1_000_000_000) ? value.rate : 0;
   return {
     enabled: value?.enabled === true && rate > 0,
     rate,
+    rateChanges: readRateChanges(value?.rateChanges),
     currency: currencies.has(value?.currency) ? value.currency : "USD",
     shortIdle: value?.shortIdle !== false,
     overtime: value?.overtime === true,
@@ -48,8 +62,8 @@ export function payRange(at, pay, weekSettings) {
   return { from: pay.overtime ? totalsWeek(from, weeks).from : from < week.from ? from : week.from, to };
 }
 
-function estimate(ms, otMs, pay) {
-  return (ms + otMs * (pay.multiplier - 1)) * pay.rate / hour;
+export function hourlyRateFor(pay, day) {
+  return pay.rateChanges?.findLast(change => change.day <= day)?.rate ?? pay.rate;
 }
 
 function paidDays(rows, pay, weeks, through) {
@@ -70,30 +84,33 @@ function paidDays(rows, pay, weeks, through) {
     const ms = paid.get(day);
     const otMs = Math.min(ms, Math.max(0, elapsed + ms - threshold));
     elapsed += ms;
-    days.push({ day, ms, otMs, amount: estimate(ms, otMs, pay) });
+    const rate = hourlyRateFor(pay, day);
+    const amount = (ms + otMs * (pay.multiplier - 1)) * rate / hour;
+    days.push({ day, ms, otMs, rate, amount });
   }
   return days;
 }
 
-function summarize(days, range, pay) {
-  let ms = 0, otMs = 0;
+function summarize(days, range) {
+  let ms = 0, otMs = 0, amount = 0;
   for (const day of days) {
     if (day.day < range.from || day.day > range.to) continue;
     ms += day.ms;
     otMs += day.otMs;
+    amount += day.amount;
   }
-  return { ...range, ms, otMs, amount: estimate(ms, otMs, pay) };
+  return { ...range, ms, otMs, amount };
 }
 
-function timesheet(days, range, pay) {
+function timesheet(days, range) {
   return {
-    period: summarize(days, range, pay),
+    period: summarize(days, range),
     days: days.filter(day => day.day >= range.from && day.day <= range.to),
   };
 }
 
 export function historicalPay(rows, range, pay, weeks) {
-  return timesheet(paidDays(rows, pay, weeks, range.to), range, pay);
+  return timesheet(paidDays(rows, readPay(pay), weeks, range.to), range);
 }
 
 export function calculatePay(at, rows, preferences) {
@@ -102,12 +119,12 @@ export function calculatePay(at, rows, preferences) {
   const weeks = readTotalsWeeks(preferences.totalsWeeks);
   const day = localDay(at);
   const days = paidDays(rows, pay, weeks, day);
-  const today = summarize(days, { from: day, to: day }, pay);
+  const today = summarize(days, { from: day, to: day });
   const money = new Intl.NumberFormat(undefined, { style: "currency", currency: pay.currency });
   return {
     enabled: true, todayFormatted: money.format(today.amount), today,
-    week: summarize(days, totalsWeek(day, weeks), pay),
-    ...timesheet(days, payPeriod(day, pay, weeks), pay),
+    week: summarize(days, totalsWeek(day, weeks)),
+    ...timesheet(days, payPeriod(day, pay, weeks)),
   };
 }
 

@@ -21,7 +21,7 @@ import { renderWorkGoals } from "./goal-view.js";
 import { bindOfflineClock } from "./offline-clock-ui.js";
 import { bindLayoutSettings } from "./layout-settings.js";
 import { bindChartGrouping, createChartGroups } from "./chart-grouping.js";
-import { insightViews } from "./customization.js";
+import { accountingViews, insightViews } from "./customization.js";
 import { bindTimelineRange } from "./timeline-range.js";
 import { bindPause, renderLiveSummary } from "./live-ui.js";
 import { bindPay } from "./pay-ui.js";
@@ -29,10 +29,11 @@ import { bindPatterns } from "./patterns.js";
 import { bindWidgets } from "./widgets.js";
 import { bindCalls } from "./calls.js";
 import { bindBlocking } from "./blocking/dashboard.js";
+import { bindPanelDisclosures } from "./panel-disclosures.js";
 
 const PAGE_SIZE = 30;
-const headings = { overview: "Overview", timeline: "Timeline", ...insightViews,
-  pay: "Pay", patterns: "Patterns", meetings: "Meetings", widgets: "Widgets", blocking: "Blocking",
+const headings = { overview: "Overview", timeline: "Timeline", ...insightViews, ...accountingViews,
+  widgets: "Widgets", blocking: "Blocking",
   appearance: "Appearance", layout: "Layout", backups: "Backups", settings: "Settings", about: "About" };
 const pageDescriptions = {
   pay: "Estimated gross earnings and submitted timesheets",
@@ -42,7 +43,7 @@ const pageDescriptions = {
   blocking: "Website limits, schedules, and editing locks",
   totals: "Grouped hours for your spreadsheet",
   appearance: "Themes, colors, and glass finishes",
-  layout: "Arrange widgets, style graphs, and manage saved layouts",
+  layout: "Arrange the sidebar and dashboard, style panels, and manage saved layouts",
   settings: "Tracking and reporting",
   about: "",
 };
@@ -50,6 +51,8 @@ const pagePanels = Object.fromEntries(Object.keys(headings).map(name => [name, b
 const sectionPages = new Map(Object.entries(pagePanels).flatMap(([name, panel]) =>
   Array.from(panel.querySelectorAll("[data-page-section]"), section => [section.id, name])));
 const insightsTabs = byId("insights-tabs");
+const accountingTabs = byId("accounting-tabs");
+const panelDisclosures = bindPanelDisclosures(pagePanels);
 const contentsNav = byId("page-contents");
 const contentsList = byId("page-contents-list");
 const presets = { today: 1, week: 7, month: 30 };
@@ -159,7 +162,9 @@ function showPage() {
   const previousPage = page;
   const route = location.hash.slice(1) || "overview";
   const sectionPage = sectionPages.get(route);
-  const nextPage = sectionPage ?? (route === "insights" ? insightsTabs.firstElementChild.dataset.page : route);
+  const defaultView = route === "insights" ? insightsTabs.firstElementChild.dataset.page
+    : route === "accounting" ? accountingTabs.firstElementChild.dataset.page : route;
+  const nextPage = sectionPage ?? defaultView;
   if (Object.hasOwn(headings, nextPage)) page = nextPage;
   if (currentRoute !== route) {
     currentRoute = route;
@@ -171,12 +176,16 @@ function showPage() {
     document.querySelector(".tab-details:popover-open")?.hidePopover();
   }
   const insights = Object.hasOwn(insightViews, page);
+  const accounting = Object.hasOwn(accountingViews, page);
   insightsTabs.hidden = !insights;
-  byId("heading").textContent = insights ? "Insights" : headings[page];
+  accountingTabs.hidden = !accounting;
+  byId("heading").textContent = insights ? "Insights" : accounting ? "Accounting" : headings[page];
   for (const [name, panel] of Object.entries(pagePanels)) panel.hidden = name !== page;
   for (const link of document.querySelectorAll("a[data-page]")) {
     const target = link.dataset.page;
-    if (target === page || (insights && target === "insights")) link.setAttribute("aria-current", "page");
+    if (target === page || (insights && target === "insights") || (accounting && target === "accounting")) {
+      link.setAttribute("aria-current", "page");
+    }
     else link.removeAttribute("aria-current");
   }
   const hasDescription = Object.hasOwn(pageDescriptions, page);
@@ -201,6 +210,7 @@ function showPage() {
   byId("period-label").textContent = pageDescriptions[page] ?? (page === "calendar" ? "" : rangeLabel(from, to));
   calendar.show(page === "calendar");
   totals.show(page === "totals");
+  panelDisclosures.show(page);
   showPresetEditor(page);
   layoutSettings.show(page);
   renderRangeControls();
@@ -816,13 +826,14 @@ function renderPageContents() {
 }
 
 function focusPageSection(section) {
+  const toggle = panelDisclosures.expand(section);
   const bar = byId(page === "layout" ? "layout-save-bar" : "preset-save-bar");
   if (!bar.hidden) {
     section.style.setProperty("--section-scroll-margin", `${bar.offsetHeight + 22}px`);
   }
   section.scrollIntoView({ block: "start" });
-  const heading = section.querySelector("h2") ?? section;
-  heading.tabIndex = -1;
+  const heading = toggle ?? section.querySelector("h2") ?? section;
+  if (!toggle) heading.tabIndex = -1;
   heading.focus({ preventScroll: true });
 }
 

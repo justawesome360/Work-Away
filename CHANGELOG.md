@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.1.0
+
+- Reorder or hide sidebar sections under **Layout → Sidebar**. Each saved layout can have its own sidebar, and Layout stays available to restore hidden links.
+- Settings, Appearance, and Layout start with their panels collapsed. Open panels individually, expand or collapse them all, or jump to a panel from the sidebar.
+- **Accounting** brings Pay, Patterns, and Meetings together. Existing dashboard links still open the matching view.
+- Add hourly rates with effective dates, download current or saved timesheets as CSV, and record gross payments against submitted estimates.
+
 ## 3.0.0
 
 ### Website blocking

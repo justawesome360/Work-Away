@@ -1,7 +1,9 @@
-import { changedDays, historicalPay, payPeriod, readPay } from "./pay.js";
+import { changedDays, historicalPay, MAX_DATED_RATES, payPeriod, readPay } from "./pay.js";
+import { currencyDigits, paymentDifference, timesheetCsv } from "./accounting.js";
+import { bindPayments } from "./pay-payments.js";
 import { isDay, localDay } from "./tracking.js";
 import { readTotalsWeeks, shiftDate, totalsWeek } from "./totals-weeks.js";
-import { dateLabel, decimalHours, duration, element, rangeLabel, send } from "./view.js";
+import { dateLabel, decimalHours, download, duration, element, rangeLabel, send } from "./view.js";
 
 const storageKey = "submittedTimesheets";
 const label = period => rangeLabel(period.from, period.to);
@@ -11,11 +13,14 @@ function rateLabel(pay) {
   const base = pay.rate.toLocaleString(undefined, { maximumFractionDigits: 4 });
   const breaks = pay.shortIdle ? "Active + short idle" : "Active only";
   const overtime = pay.overtime ? `${pay.multiplier}× after ${pay.threshold}h each week` : "No overtime";
-  return [`${base} ${pay.currency}/hour`, breaks, overtime].join(" · ");
+  const rate = `${base} ${pay.currency}/hour`;
+  const rates = pay.rateChanges?.length ? `Base ${rate} · Dated rates applied` : rate;
+  return [rates, breaks, overtime].join(" · ");
 }
 
-function updateRow(row, title, { ms, otMs, amount }, format) {
-  const cells = [title, decimalHours(ms - otMs), decimalHours(otMs), decimalHours(ms), format(amount)];
+function updateRow(row, title, { ms, otMs, amount, rate }, format) {
+  const rateLabel = rate === undefined ? "—" : rate.toLocaleString(undefined, { maximumFractionDigits: 4 });
+  const cells = [title, decimalHours(ms - otMs), decimalHours(otMs), decimalHours(ms), rateLabel, format(amount)];
   cells.forEach((text, i) => {
     const cell = row.cells[i] || row.insertCell();
     if (cell.textContent !== text) cell.textContent = text;
@@ -36,19 +41,37 @@ async function updateHistory(change) {
   });
 }
 
-function showHistory(root, sheets) {
+function downloadSheet({ period, days }, pay) {
+  download(timesheetCsv(days, pay), `work-and-away-pay-${period.from}_to_${period.to}.csv`, "text/csv;charset=utf-8");
+}
+
+function showHistory(root, sheets, openPayment) {
   const list = root.querySelector("#pay-history");
   list.replaceChildren();
   if (!sheets.length) list.append(element("p", "", "No timesheets marked as submitted yet."));
   for (const sheet of sheets) {
-    const { period, pay, weeks } = sheet;
+    const { period, pay, weeks, payment } = sheet;
     const row = element("li");
     const details = element("div");
     details.append(element("strong", "", `${label(period)} · ${decimalHours(period.ms)}h · ${money(pay)(period.amount)}`),
       element("p", "", `Saved ${new Date(sheet.at).toLocaleString()} · ${rateLabel(pay)}`));
+    if (payment) {
+      const format = money(pay);
+      const delta = paymentDifference(period.amount, payment.amount, pay.currency);
+      const difference = delta === 0 ? "Matches submitted estimate"
+        : format(Math.abs(delta)) + (delta > 0 ? " above the estimate" : " below the estimate");
+      details.append(element("p", "payment-summary", `Received ${format(payment.amount)} on ${dateLabel(payment.day, true)} · ${difference}`));
+    } else {
+      details.append(element("p", "payment-summary", "Payment not recorded"));
+    }
     const result = element("div", "pay-comparison");
     result.setAttribute("role", "status");
     const compare = element("button", "button secondary small", "Compare hours");
+    const record = element("button", "button secondary small", payment ? "Edit payment" : "Record payment");
+    const csv = element("button", "button subtle small", "CSV");
+    record.addEventListener("click", () => openPayment(sheet));
+    csv.setAttribute("aria-label", "Download timesheet CSV for " + label(period));
+    csv.addEventListener("click", () => downloadSheet(sheet, pay));
     const remove = element("button", "button subtle small", "Remove");
     compare.addEventListener("click", async () => {
       compare.disabled = true;
@@ -58,7 +81,7 @@ function showHistory(root, sheets) {
         result.replaceChildren();
         if (!changes.length) result.textContent = "Paid hours still match the saved timesheet.";
         else {
-          result.append(element("strong", "", `Now ${decimalHours(current.period.ms)}h · ${money(pay)(current.period.amount)} at the saved rate`));
+          result.append(element("strong", "", `Now ${decimalHours(current.period.ms)}h · ${money(pay)(current.period.amount)} using saved pay rules`));
           const signed = ms => (ms > 0 ? "+" : "−") + duration(Math.abs(ms), true);
           for (const { day, ms, otMs } of changes) {
             const fields = [dateLabel(day, true)];
@@ -74,22 +97,75 @@ function showHistory(root, sheets) {
       }
     });
     remove.addEventListener("click", async () => {
-      if (!confirm(`Remove the saved timesheet for ${label(period)}? Tracked sessions will stay in your history.`)) return;
+      const note = payment ? " This also removes its payment record." : "";
+      if (!confirm(`Remove the saved timesheet for ${label(period)}?${note}`)) return;
       try {
         await updateHistory(records => records.filter(record => record.id !== sheet.id));
       } catch (error) {
         result.textContent = error.message;
       }
     });
-    row.append(details, compare, remove, result);
+    row.append(details, record, compare, csv, remove, result);
     list.append(row);
   }
+}
+
+function bindRateEditor(form) {
+  const list = form.querySelector("#pay-rate-list");
+  const add = form.querySelector("#pay-rate-add");
+  const empty = form.querySelector("#pay-rate-empty");
+
+  function update() {
+    empty.hidden = Boolean(list.children.length);
+    add.disabled = list.children.length >= MAX_DATED_RATES;
+  }
+
+  function addRow({ day = localDay(), rate = "" } = {}) {
+    const row = element("div", "pay-rate-row");
+    row.innerHTML = `
+      <label>Effective date <input type="date" data-rate-day min="0001-01-01" max="9999-12-31" required></label>
+      <label>New rate per hour <input type="number" data-rate-amount min="0.0001" max="1000000000" step="0.0001" required></label>
+      <button type="button" class="button subtle small">Remove rate</button>`;
+    const date = row.querySelector("[data-rate-day]");
+    date.value = day;
+    row.querySelector("[data-rate-amount]").value = rate;
+    row.querySelector("button").addEventListener("click", () => {
+      const neighbour = row.nextElementSibling ?? row.previousElementSibling;
+      row.remove();
+      update();
+      (neighbour?.querySelector("button") ?? add).focus();
+    });
+    list.append(row);
+    update();
+    return date;
+  }
+
+  add.addEventListener("click", () => addRow().focus());
+  return {
+    paint(rates) {
+      list.replaceChildren();
+      for (const rate of rates) addRow(rate);
+      update();
+    },
+    read() {
+      const rates = [...list.children].map(row => ({
+        day: row.querySelector("[data-rate-day]").value,
+        rate: row.querySelector("[data-rate-amount]").valueAsNumber,
+      }));
+      if (new Set(rates.map(rate => rate.day)).size !== rates.length) {
+        throw new Error("Use a different effective date for each rate.");
+      }
+      return rates;
+    },
+  };
 }
 
 function bindForm(root, reload) {
   const form = root.querySelector("#pay-form");
   const fields = form.elements;
   const feedback = root.querySelector("#pay-feedback");
+  const datedRates = bindRateEditor(form);
+  let saved;
   for (const currency of Intl.supportedValuesOf("currency")) fields.currency.add(new Option(currency, currency));
   function reveal() {
     fields.options.disabled = fields.options.hidden = !fields.enabled.checked;
@@ -105,11 +181,12 @@ function bindForm(root, reload) {
     try {
       const pay = readPay({
         enabled: fields.enabled.checked, currency: fields.currency.value, rate: fields.rate.valueAsNumber,
+        rateChanges: fields.enabled.checked ? datedRates.read() : saved.rateChanges,
         shortIdle: fields.shortIdle.checked, overtime: fields.overtime.checked,
         threshold: fields.threshold.valueAsNumber, multiplier: fields.multiplier.valueAsNumber,
         period: fields.period.value, anchor: fields.anchor.value, length: fields.lengthDays.valueAsNumber,
       });
-      await send("preferences", { patch: { pay } });
+      await send("preferences", { patch: { pay, expected: { key: "pay", value: saved } } });
       await reload();
       feedback.textContent = pay.enabled ? "Pay settings saved." : "Earnings estimates are off.";
     } catch (error) {
@@ -119,11 +196,14 @@ function bindForm(root, reload) {
     }
   });
   return pay => {
+    if (saved && JSON.stringify(pay) === JSON.stringify(saved)) return;
+    saved = pay;
     for (const key of ["enabled", "shortIdle", "overtime"]) fields[key].checked = pay[key];
     for (const key of ["currency", "threshold", "multiplier", "period"]) fields[key].value = pay[key];
     fields.rate.value = pay.rate || "";
     fields.lengthDays.value = pay.length;
     fields.anchor.value = pay.rate ? pay.anchor : localDay();
+    datedRates.paint(pay.rateChanges);
     reveal();
     form.closest("details").open = !pay.enabled;
   };
@@ -156,6 +236,13 @@ export function bindPay({ root, reload }) {
             <label>Known period start<input type="date" name="anchor" min="0001-01-01" max="9999-12-31" required></label>
             <label>Days per cycle<input name="lengthDays" type="number" min="1" max="366" required></label>
           </div>
+          <section class="pay-rates" aria-labelledby="pay-rates-title">
+            <h3 id="pay-rates-title">Dated hourly rates</h3>
+            <p>Use the hourly rate above for earlier dates. Add an effective date for raises or other rate changes.</p>
+            <div id="pay-rate-list"></div>
+            <p id="pay-rate-empty" class="field-help">No dated rates saved.</p>
+            <button type="button" class="button secondary small" id="pay-rate-add">Add dated rate</button>
+          </section>
           <label><input type="checkbox" name="shortIdle"> Include short idle as paid time</label>
           <label><input type="checkbox" name="overtime"> Apply weekly overtime</label>
           <div class="pay-fields">
@@ -180,13 +267,14 @@ export function bindPay({ root, reload }) {
       </header>
       <div class="table-scroll">
         <table aria-label="Estimated gross pay">
-          <thead><tr><th>Date</th><th>Regular hours</th><th>Overtime hours</th><th>Paid hours</th><th>Gross pay</th></tr></thead>
+          <thead><tr><th>Date</th><th>Regular hours</th><th>Overtime hours</th><th>Paid hours</th><th>Hourly rate</th><th>Gross pay</th></tr></thead>
           <tbody></tbody><tfoot><tr></tr></tfoot>
         </table>
       </div>
       <p id="pay-empty" class="empty">No paid sessions recorded for this period.</p>
       <div class="input-actions">
         <button class="button secondary" id="pay-copy">Copy timesheet</button>
+        <button class="button secondary" id="pay-csv">Download CSV</button>
         <button class="button primary" id="pay-submit">Mark as submitted</button>
       </div>
       <p id="pay-status" role="status"></p>
@@ -195,11 +283,19 @@ export function bindPay({ root, reload }) {
       <header class="card-header"><div><h2>Submitted timesheets</h2>
         <p>Saved in this browser profile only. Marking a timesheet saves a local copy of the daily totals without sending it anywhere.</p>
       </div></header>
+      <p id="pay-payment-feedback" role="status"></p>
       <ul id="pay-history"></ul>
     </section>`;
   const get = id => root.querySelector("#pay-" + id);
   const status = get("status");
   const paintForm = bindForm(root, reload);
+  const openPayment = bindPayments(root, (sheet, payment) => updateHistory(records => {
+    const current = records.find(record => record.id === sheet.id);
+    if (!current || JSON.stringify(current.payment) !== JSON.stringify(sheet.payment)) {
+      throw new Error("That payment changed in another window. Reopen the timesheet and try again.");
+    }
+    return records.map(record => record === current ? { ...record, payment } : record);
+  }), message => { get("payment-feedback").textContent = message; });
   const submit = get("submit");
   const metrics = get("metrics");
   const sheet = get("sheet");
@@ -216,13 +312,13 @@ export function bindPay({ root, reload }) {
     get("current").disabled = get("next").disabled = active;
     get("prev").disabled = period.from <= "0001-01-01";
     get("empty").hidden = Boolean(days.length);
-    get("copy").disabled = submit.disabled = !days.length;
+    get("copy").disabled = get("csv").disabled = submit.disabled = !days.length;
     const body = sheet.querySelector("tbody");
     // Most updates only affect today. Keep earlier rows and text selections intact.
     while (body.rows.length > days.length) body.deleteRow(-1);
     days.forEach((day, i) => {
       const old = previous?.[i];
-      if (old?.day === day.day && old.ms === day.ms && old.otMs === day.otMs && old.amount === day.amount) return;
+      if (old?.day === day.day && old.ms === day.ms && old.otMs === day.otMs && old.rate === day.rate && old.amount === day.amount) return;
       updateRow(body.rows[i] || body.insertRow(), dateLabel(day.day), day, format);
     });
     updateRow(sheet.querySelector("tfoot tr"), "Total", period, format);
@@ -235,7 +331,7 @@ export function bindPay({ root, reload }) {
     if (!historical) return renderSheet(latest);
     const period = payPeriod(day, pay, weeks);
     status.textContent = "Loading…";
-    get("copy").disabled = submit.disabled = true;
+    get("copy").disabled = get("csv").disabled = submit.disabled = true;
     try {
       const data = await readPeriod(period, pay, weeks);
       if (token !== request) return;
@@ -251,9 +347,10 @@ export function bindPay({ root, reload }) {
   get("prev").addEventListener("click", () => navigate(shiftDate(displayed.period.from, -1)));
   get("next").addEventListener("click", () => navigate(shiftDate(displayed.period.to, 1)));
   get("current").addEventListener("click", () => navigate(latest.period.from));
+  get("csv").addEventListener("click", () => downloadSheet(displayed, pay));
   get("copy").addEventListener("click", async () => {
     const rows = [["Date", "Regular hours", "Overtime hours", "Paid hours", "Gross " + pay.currency]];
-    const digits = formatDigits(pay);
+    const digits = currencyDigits(pay.currency);
     for (const { day, ms, otMs, amount } of displayed.days) {
       rows.push([day, decimalHours(ms - otMs), decimalHours(otMs), decimalHours(ms), amount.toFixed(digits)]);
     }
@@ -274,9 +371,9 @@ export function bindPay({ root, reload }) {
     }
   });
   chrome.storage.onChanged.addListener((changes, area) => {
-    if (area === "local" && changes[storageKey]) showHistory(root, changes[storageKey].newValue ?? []);
+    if (area === "local" && changes[storageKey]) showHistory(root, changes[storageKey].newValue ?? [], openPayment);
   });
-  chrome.storage.local.get(storageKey).then(saved => showHistory(root, saved[storageKey] ?? []))
+  chrome.storage.local.get(storageKey).then(saved => showHistory(root, saved[storageKey] ?? [], openPayment))
     .catch(error => get("history").textContent = error.message);
 
   return data => {
@@ -306,9 +403,4 @@ export function bindPay({ root, reload }) {
     });
     if (!historical) renderSheet(latest);
   };
-}
-
-function formatDigits(pay) {
-  return new Intl.NumberFormat(undefined, { style: "currency", currency: pay.currency })
-    .resolvedOptions().maximumFractionDigits;
 }

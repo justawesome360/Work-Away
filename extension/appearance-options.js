@@ -1,4 +1,4 @@
-import { graphPanels, insightViews, styledPanels, widgets } from "./customization.js";
+import { graphPanels, insightViews, sidebarSections, styledPanels, widgets } from "./customization.js";
 import { prepareImage, wallpaperPalette } from "./image-assets.js";
 import { hostFromInput } from "./preferences.js";
 import { byId, element } from "./view.js";
@@ -203,7 +203,8 @@ export function bindLayoutOptions(stage, prepare) {
   });
   controls.push(paintPanel);
 
-  function arrange(list, labels, orderKey, hiddenKey) {
+  function arrange(list, labels, orderKey, hiddenKey, canHide = () => true) {
+    const container = byId(list);
     let last;
     controls.push(() => {
       const order = layout[orderKey];
@@ -211,16 +212,19 @@ export function bindLayoutOptions(stage, prepare) {
       const key = JSON.stringify([order, hidden]);
       if (last === key) return;
       last = key;
-      byId(list).replaceChildren(...order.map((id, index) => {
+      container.replaceChildren(...order.map((id, index) => {
         const row = element("li");
-        const label = hiddenKey ? element("label", "appearance-toggle", labels[id]) : element("span", "", labels[id]);
-        if (hiddenKey) {
+        row.dataset.layoutItem = id;
+        const select = hiddenKey && canHide(id);
+        const label = select ? element("label", "appearance-toggle", labels[id]) : element("span", "", labels[id]);
+        if (select) {
           const checked = element("input");
           checked.type = "checkbox";
           checked.checked = !hidden.includes(id);
           checked.addEventListener("change", () => {
             const next = checked.checked ? hidden.filter(item => item !== id) : [...hidden, id];
             stage({ [hiddenKey]: next });
+            container.querySelector(`[data-layout-item="${id}"] input`)?.focus();
           });
           label.prepend(checked);
         }
@@ -228,6 +232,9 @@ export function bindLayoutOptions(stage, prepare) {
           const next = [...order];
           [next[index + amount], next[index]] = [next[index], next[index + amount]];
           stage({ [orderKey]: next });
+          const controls = container.querySelectorAll(`[data-layout-item="${id}"] button`);
+          const preferred = controls[amount < 0 ? 0 : 1];
+          (preferred?.disabled ? controls[amount < 0 ? 1 : 0] : preferred)?.focus();
         };
         const actions = element("span", "input-actions");
         const earlier = button("Earlier", () => move(-1), index === 0);
@@ -241,6 +248,10 @@ export function bindLayoutOptions(stage, prepare) {
     });
   }
 
+  arrange("custom-sidebar", sidebarSections, "sidebarOrder", "hiddenSidebar", id => id !== "layout");
+  byId("reset-sidebar").addEventListener("click", () => stage({
+    sidebarOrder: Object.keys(sidebarSections), hiddenSidebar: [],
+  }));
   arrange("custom-widgets", widgets, "widgetOrder", "hiddenWidgets");
   arrange("custom-insights-tabs", insightViews, "insightOrder");
   arrange("custom-graphs", graphPanels, "graphOrder", "hiddenGraphs");

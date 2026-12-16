@@ -1,6 +1,6 @@
 # Privacy
 
-Work & Away stores tracked sessions, site names, optional tab titles, corrections, settings, and appearance assets in your browser profile. It has no telemetry, advertising, or account of its own. Optional history sync sends selected history to the server you configure. Tab titles can be excluded from sync. Backups are local files that can include history, titles, pay settings, and uploaded images.
+Work & Away stores tracked sessions, site names, optional tab titles, corrections, settings, and appearance assets in your browser profile. It has no telemetry, advertising, or account of its own. Optional history sync sends selected history to the server you configure. Tab titles can be excluded from sync. Backups are local files that can include history, titles, pay settings with dated rates, and uploaded images. Submitted timesheets and recorded payments stay in the browser profile.
 
 Blocking stores the domains or URLs you enter, your rules and locks, a short list of launch timestamps within each rolling limit, and any photos you choose. It checks the current tab URL and uses browser focus for browsing limits. The blocker’s counters do not retain the pages you visit. Blocking rules, unlock codes, grant state, and photos are separate from history, settings backups, and sync. Photos are resized and re-encoded in the browser. The unlock session is cleared on browser restart.
 
