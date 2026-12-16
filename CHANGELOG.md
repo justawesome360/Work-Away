@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.1.1
+
+- Open panels in Settings, Appearance, and Layout collapse when you leave the section.
+
 ## 3.1.0
 
 - Reorder or hide sidebar sections under **Layout → Sidebar**. Each saved layout can have its own sidebar, and Layout stays available to restore hidden links.

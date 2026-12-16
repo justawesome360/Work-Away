@@ -168,7 +168,7 @@ Use **Time machine** to preview how other idle limits would change the totals fo
 
 ## Appearance
 
-The cards on **Settings**, **Appearance**, and **Layout** start collapsed in a fresh dashboard tab. Click a card title to open or collapse it. Use **Expand all panels** or **Collapse all panels** at the top, or open a specific card from **On this page**.
+The cards on **Settings**, **Appearance**, and **Layout** start collapsed and collapse again when you leave the section. Click a card title to open or collapse it. Use **Expand all panels** or **Collapse all panels** at the top, or open a specific card from **On this page**.
 
 Open **Appearance → Presets** to manage complete looks. Your current appearance starts as **Default**. **New preset** copies the selected preset’s saved appearance, including its images. Click a thumbnail to select it, then use **Rename** or edit its appearance controls below. Use the arrows to move the selected preset earlier or later in the saved order.
 

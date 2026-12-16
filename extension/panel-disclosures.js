@@ -69,7 +69,11 @@ export function bindPanelDisclosures(pages) {
   collapse.addEventListener("click", () => setAll(false));
   return {
     show(page) {
-      visible = pageCards.get(page) ?? [];
+      const next = pageCards.get(page) ?? [];
+      if (next !== visible) {
+        for (const panel of visible) panel.set(false);
+        visible = next;
+      }
       updateActions();
     },
     expand(card) {
