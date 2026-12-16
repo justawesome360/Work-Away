@@ -28,16 +28,18 @@ import { bindPay } from "./pay-ui.js";
 import { bindPatterns } from "./patterns.js";
 import { bindWidgets } from "./widgets.js";
 import { bindCalls } from "./calls.js";
+import { bindBlocking } from "./blocking/dashboard.js";
 
 const PAGE_SIZE = 30;
 const headings = { overview: "Overview", timeline: "Timeline", ...insightViews,
-  pay: "Pay", patterns: "Patterns", meetings: "Meetings", widgets: "Widgets",
+  pay: "Pay", patterns: "Patterns", meetings: "Meetings", widgets: "Widgets", blocking: "Blocking",
   appearance: "Appearance", layout: "Layout", backups: "Backups", settings: "Settings", about: "About" };
 const pageDescriptions = {
   pay: "Estimated gross earnings and submitted timesheets",
   patterns: "Work habits and a preview of different idle limits",
   meetings: "Review time away and match calls to your calendar",
   widgets: "Your clocks, goal progress and desktop appearance",
+  blocking: "Website limits, schedules, and editing locks",
   totals: "Grouped hours for your spreadsheet",
   appearance: "Themes, colors, and glass finishes",
   layout: "Arrange widgets, style graphs, and manage saved layouts",
@@ -109,6 +111,7 @@ const renderPay = bindPay({ root: byId("pay-root"), reload: load });
 const renderCalls = bindCalls({ root: byId("calls-root"), reload: load, compact: false });
 const renderWidgets = bindWidgets({ root: byId("widgets-root") });
 const refreshPatterns = bindPatterns({ root: byId("patterns-root") });
+const blocking = bindBlocking(byId("blocking-panel"));
 const renderGraphs = bindGraphs(showTimeline);
 const overviewChart = bindChartGrouping("overview-activity", renderChart, showTimeline);
 const openEntry = bindEntryEditor(async (entry, type, previousEntry) => {
@@ -192,6 +195,7 @@ function showPage() {
   byId("open-mini-timer").hidden = !overview;
   renderLiveSummary(liveStatus?.live, overview);
   if (page === "patterns") refreshPatterns();
+  if (page === "blocking") blocking.show();
   if (page === "meetings" && liveStatus?.live) renderCalls(liveStatus);
   if (page === "pay" && liveStatus?.live) renderPay(liveStatus);
   byId("period-label").textContent = pageDescriptions[page] ?? (page === "calendar" ? "" : rangeLabel(from, to));

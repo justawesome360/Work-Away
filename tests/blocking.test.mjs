@@ -1,0 +1,174 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  checkCode, createCode, defaultOptions, matchesRule, MINUTE, permissionsFor, readLock, readRule, readTargets,
+  scheduleAt, webUrl,
+} from "../extension/blocking/rules.js";
+import {
+  advanceBlocking, blockingStatuses, blocksFor, createState, launchSignal, locksFor, nextBlockingEvent,
+  pausedCycle, ruleStatus,
+} from "../extension/blocking/engine.js";
+
+const start = Date.parse("2026-12-18T10:00:00");
+const allowed = state => new Set(state.rules.map(rule => rule.id));
+const withRules = (...rules) => ({ ...createState(), rules });
+
+function rule(overrides = {}) {
+  return readRule({
+    name: "Social", targets: "example.com\nhttps://videos.test/feed?q=1#top", enabled: true,
+    trigger: { kind: "time", minutes: 1 }, blockMinutes: 15,
+    onActive: "default", editLock: { mode: "none" }, ...overrides,
+  }, null, start);
+}
+
+function observe(state, at, extra = {}) {
+  return advanceBlocking(state, { at, foreground: "https://example.com", session: "browser", allowed: allowed(state), ...extra });
+}
+
+function status(state, at, blocker = state.rules[0]) {
+  return ruleStatus(blocker, state.cycles[blocker.id], at);
+}
+
+test("domain and exact URL rules scope matches and permission grants", () => {
+  const social = rule();
+  for (const url of ["http://www.example.com", "https://example.com/v", "https://videos.test/feed?q=1#top"]) {
+    assert.ok(matchesRule(social, webUrl(url)));
+  }
+  for (const url of ["https://a-example.com", "https://example.com.other.net", "http://videos.test/feed?q=1#top",
+    "https://videos.test/feed?q=1", "https://videos.test/feed?q=2#top", "chrome://settings"]) {
+    assert.equal(matchesRule(social, webUrl(url)), false);
+  }
+  assert.deepEqual(permissionsFor(social.targets), {
+    permissions: ["scripting"],
+    origins: ["http://*.example.com/*", "https://*.example.com/*", "https://videos.test/*"],
+  });
+  for (const value of ["", "*", "file:///tmp/a", "example.com/a", "http://user:test@example.com", "chrome://settings"]) {
+    assert.throws(() => readTargets(value));
+  }
+  assert.deepEqual(readTargets("EXAMPLE.COM\nexample.com."), [{ type: "domain", value: "example.com" }]);
+});
+
+test("one browsing budget follows a group, survives a tab switch and covers every member", () => {
+  let state = withRules(rule());
+  state = observe(state, start);
+  assert.equal(nextBlockingEvent(state, blockingStatuses(state, start), start), start + MINUTE);
+  state = observe(state, start + 25_000, { foreground: "https://other.test" });
+  assert.equal(status(state, start + 25_000).used, 25_000);
+  state = observe(state, start + 70_000, { foreground: "https://videos.test/feed?q=1#top" });
+  state = observe(state, start + 105_000, { foreground: "https://videos.test/feed?q=1#top" });
+  const statuses = blockingStatuses(state, start + 105_000);
+  assert.equal(statuses[0].mode, "blocked");
+  assert.equal(statuses[0].until, start + 105_000 + 15 * MINUTE);
+  assert.equal(blocksFor(webUrl("https://example.com/new"), statuses, allowed(state)).length, 1);
+  assert.equal(blocksFor(webUrl("https://videos.test/feed?q=1"), statuses, allowed(state)).length, 0);
+  assert.equal(state.last, null);
+});
+
+test("pause clears a running block and gives the browsing counter a fresh start", () => {
+  const blocker = rule();
+  let state = observe(withRules(blocker), start);
+  state = observe(state, start + MINUTE);
+  assert.equal(status(state, start + MINUTE).mode, "blocked");
+  const until = start + 6 * MINUTE;
+  state.cycles[blocker.id] = pausedCycle(blocker, until);
+  state = observe(state, until - 10_000);
+  assert.equal(status(state, until - 10_000).mode, "paused");
+  state = observe(state, until);
+  assert.deepEqual(status(state, until), { mode: "ready", used: 0, launches: 0 });
+  state = observe(state, until + 30_000);
+  assert.equal(status(state, until + 30_000).used, 30_000);
+  state = observe(state, until + MINUTE);
+  assert.equal(status(state, until + MINUTE).mode, "blocked");
+});
+
+test("clock does not charge sleep, browser restarts or missing site grants", () => {
+  const ruleOne = rule();
+  let state = observe(withRules(ruleOne), start);
+  state = observe(state, start + 30_000);
+  state = observe(state, start + 60_000, { session: "reopened" });
+  assert.equal(status(state, start + 60_000).used, 30_000);
+  state = observe(state, start + 15 * MINUTE, { session: "reopened" });
+  assert.equal(status(state, start + 15 * MINUTE).used, 30_000);
+  state = observe(state, start + 15 * MINUTE + 10_000, { allowed: new Set() });
+  assert.equal(status(state, start + 15 * MINUTE + 10_000).used, 30_000);
+});
+
+test("launch thresholds use a rolling window and reset after pause", () => {
+  const blocker = rule({ trigger: { kind: "launches", count: 3, minutes: 5 } });
+  let state = withRules(blocker);
+  const launch = (at, url = "https://example.com", exactOnly = false) =>
+    state = observe(state, at, { launch: url, exactOnly });
+  launch(start);
+  launch(start + 2 * MINUTE, "https://videos.test/feed?q=1#top");
+  launch(start + 5 * MINUTE);
+  assert.equal(status(state, start + 5 * MINUTE).launches, 2);
+  launch(start + 5 * MINUTE + 1, "https://example.com/#anchor", true);
+  assert.equal(status(state, start + 5 * MINUTE + 1).launches, 2);
+  launch(start + 5 * MINUTE + 2, "https://videos.test/feed?q=1#top", true);
+  assert.equal(status(state, start + 5 * MINUTE + 2).mode, "blocked");
+  const until = start + 10 * MINUTE;
+  state.cycles[blocker.id] = pausedCycle(blocker, until);
+  launch(until - 1);
+  launch(until);
+  assert.equal(status(state, until).launches, 1);
+});
+
+test("launch events count one committed load and recognize precise same-document URL changes", () => {
+  const url = "https://example.com/feed";
+  const loading = launchSignal(undefined, { status: "loading" }, { url, status: "loading" });
+  assert.equal(loading.launch, undefined);
+  const committed = launchSignal(loading.state, { status: "complete" }, { url, status: "complete" });
+  assert.equal(committed.launch, url);
+  assert.equal(launchSignal(committed.state, { status: "complete" }, { url, status: "complete" }).launch, undefined);
+  const updated = launchSignal(committed.state, { url: url + "#a" }, { url: url + "#a", status: "complete" });
+  assert.equal(updated.launch, url + "#a");
+  assert.equal(updated.exactOnly, true);
+});
+
+test("overnight schedules belong to the day the window starts, and a pause skips only that occurrence", () => {
+  const nights = { days: [5], start: "22:00", end: "02:00" };
+  const trigger = { kind: "schedule", schedule: nights };
+  const blocker = rule({ trigger });
+  let state = withRules(blocker);
+  assert.deepEqual(scheduleAt(nights, start), { next: Date.parse("2026-12-18T22:00:00") });
+  const saturday = Date.parse("2026-12-19T01:00:00");
+  const ends = Date.parse("2026-12-19T02:00:00");
+  assert.deepEqual(status(state, saturday), { mode: "blocked", until: ends });
+  state.cycles[blocker.id] = pausedCycle(blocker, saturday + 5 * MINUTE);
+  state = observe(state, saturday + 5 * MINUTE);
+  assert.deepEqual(status(state, saturday + 5 * MINUTE), { mode: "skipped", until: ends });
+  assert.equal(status(state, ends).mode, "waiting");
+  assert.equal(status(state, Date.parse("2026-12-26T00:30:00")).mode, "blocked");
+});
+
+test("active, timed, scheduled and emergency locks compose and reapply after override", () => {
+  const one = rule({ onActive: "self" });
+  const two = rule({ name: "Evening", onActive: "all", targets: "evening.test", editLock: { mode: "emergency" } });
+  const state = withRules(one, two);
+  state.cycles[one.id] = { blockUntil: start + 5 * MINUTE };
+  let locks = locksFor(state, blockingStatuses(state, start), start, false);
+  assert.equal(locks.global, null);
+  assert.equal(locks.individual[one.id].mode, "active");
+  assert.equal(locks.individual[two.id].mode, "emergency");
+  state.cycles[two.id] = { blockUntil: start + 10 * MINUTE };
+  locks = locksFor(state, blockingStatuses(state, start), start, false);
+  assert.equal(locks.global.name, "Evening");
+  assert.deepEqual(locksFor(state, blockingStatuses(state, start), start, true), { global: null, individual: {} });
+  assert.equal(locksFor(state, blockingStatuses(state, start), start, false).global.name, "Evening");
+  state.cycles = {};
+  state.options = { ...defaultOptions(), editLock: readLock({ mode: "timer", minutes: 60 }, null, start) };
+  const now = start + 10 * MINUTE;
+  assert.equal(locksFor(state, blockingStatuses(state, now), now, false).global.until, start + 60 * MINUTE);
+  assert.equal(readLock({ mode: "timer", minutes: 60 }, state.options.editLock, now).until, start + 60 * MINUTE);
+  state.options.editLock = readLock({ mode: "schedule", schedule: { days: [5], start: "09:00", end: "11:00" } }, null, start);
+  assert.equal(locksFor(state, blockingStatuses(state, now), now, false).global.mode, "schedule");
+});
+
+test("emergency challenge length is honored and answers must match the current unexpired challenge", () => {
+  const code = createCode(32);
+  assert.match(code, /^[A-HJ-NP-Z2-9]{32}$/);
+  const challenge = { id: "one", expires: start + MINUTE, code };
+  assert.equal(checkCode(challenge, { id: "one", code: code.toLowerCase() }, start), true);
+  assert.equal(checkCode(challenge, { id: "two", code }, start), false);
+  assert.equal(checkCode(challenge, { id: "one", code }, start + MINUTE), false);
+});

@@ -1,5 +1,7 @@
 ## How to Install
 
+Get the packaged Chromium extension from [GitHub Releases](https://github.com/justawesome360/Work-Away/releases). Extract the release ZIP, then load the folder containing `manifest.json` as an unpacked extension.
+
 To install the extension manually from GitHub, follow these steps.
 
 1. Click the green **Code** button near the top of this page and select **Download ZIP**.
@@ -27,6 +29,8 @@ A Chromium extension (Chrome, Vivaldi, Brave, Opera) that automatically tracks y
 
 You can also split time spent on calls, import calendar meetings, separate personal browsing, estimate weekly finish times and gross pay, and customize a widget dashboard. See the [Work & Away guide](extension/README.md) for setup and examples.
 
+**New in 3.0.** Open **Blocking** to set website limits, schedule an overlay, and choose which edits require an emergency unlock. Make a rule for one domain, an exact URL, or a group of sites. Give the overlay a message, a photo, or a different theme. See the [changelog](CHANGELOG.md) for the full update.
+
 Also added a bunch of appearance customization options to make it look nice and make it yours, including the ability to make it look like **Y2K / Frutiger Aero**.
 
 ## Why I Made This
@@ -45,6 +49,20 @@ I made this for my **Vivaldi** browser, so it should work any Chromium-based bro
 If it does not work, please let me know and I will try to fix it.
 
 No support for Gecko based browsers like Firefox yet. Sorry. If this somehow becomes super popular I will add Gecko support.
+
+## Build and releases
+
+Use Node.js 24 and `zip`. There are no npm dependencies to install.
+
+```sh
+npm test
+npm run check
+npm run build
+```
+
+The build writes the Chromium ZIP and `SHA256SUMS` to `dist/`. Pull request checks upload both files as an Actions artifact. A version tag on `main` matching `extension/manifest.json`, such as `v3.0.0`, runs the checks and creates a draft GitHub release with the matching changelog entry. Review the draft and publish it from Releases. GitHub includes source archives for each tag.
+
+See [Privacy](PRIVACY.md), [Security](SECURITY.md), and [Attribution](NOTICE.md).
 
 # Appearance
 

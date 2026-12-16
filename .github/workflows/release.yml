@@ -1,0 +1,37 @@
+name: Draft release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Verify the version tag and release notes
+        run: |
+          git merge-base --is-ancestor HEAD origin/main
+          node scripts/release-notes.mjs "$GITHUB_REF_NAME" > "$RUNNER_TEMP/release-notes.md"
+      - run: npm test
+      - run: npm run check
+      - run: npm run build
+      - name: Create the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          gh release create "$GITHUB_REF_NAME" \
+            "dist/work-and-away-${version}-chromium.zip" dist/SHA256SUMS \
+            --verify-tag --draft --title "Work & Away ${version}" \
+            --notes-file "$RUNNER_TEMP/release-notes.md"

@@ -1,0 +1,22 @@
+# Changelog
+
+## 3.0.0
+
+### Website blocking
+
+- Create blockers for a domain and its subdomains, an exact URL, or a group. Trigger a block after foreground browsing time, after a number of launches in a rolling window, or on a schedule with selected days and overnight hours.
+- Cover matching tabs with a Work & Away overlay while leaving the page open. Add a message, a local photo, or both. Follow the main appearance or choose an independent saved preset or bundled theme.
+- Pause individual blockers for a set time. Browsing and launch counters start fresh afterward. A paused scheduled blocker skips a window that is already in effect when it resumes.
+- Allow edits during blocks, lock only the active blocker, or lock all blockers. Add global or individual locks for a duration, on a schedule, or until emergency unlock. Set the length of the random unlock code and use **Re-lock everything** to restore the configured locks.
+- Add a Chromium release ZIP, checksums, build and test instructions, and a workflow that drafts GitHub releases from version tags.
+
+### Tracking and appearance improvements included in this update
+
+- Estimate earnings with pay periods, overtime, and submitted timesheet snapshots. See weekly finish estimates and use the same week start for totals and goals.
+- Mark part of an idle period as a call. Import a local calendar to find meeting overlaps. Separate personal browsing from work, and preview other idle settings in **Patterns → Time machine**.
+- Set a short-break warning or pause tracking for a fixed time. Customize the widget board, live wallpaper, activity themes, and mini timer.
+
+## 2.29.1
+
+- Classify an idle gap by its full length. Keep the gap provisional until it ends, and retain the original visit details if it counts as active work.
+- Show the current classification and respect the maximum gap length and overnight tracking rules.

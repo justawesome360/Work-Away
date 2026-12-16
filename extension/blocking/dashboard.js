@@ -1,0 +1,580 @@
+import { bundledThemeGroups } from "../bundled-themes.js";
+import { appearanceUpdates, readAppearance } from "../history.js";
+import { calendarTime, duration, element, send } from "../view.js";
+import { MINUTE, permissionsFor, readTargets } from "./rules.js";
+import {
+  formatTrigger, lockFields, paintLock, preparePhoto, readFormLock, readFormSchedule, reveal,
+  scheduleFields, setFormSchedule, showLock, value,
+} from "./controls.js";
+
+const activeOptions = '<option value="allow">Allow edits while blocked</option>'
+  + '<option value="self">Lock only the active blocker</option><option value="all">Lock all blockers</option>';
+
+const layout = [
+  '<div class="blocking-layout">',
+  '<section class="card blocking-top">',
+  '<div><h2>Website blockers</h2><p class="field-help">Set a limit for one site or a group. When it starts, a Work &amp; Away overlay covers the page.</p></div>',
+  '<button class="button primary" type="button" id="blocking-add" disabled>New blocker</button></section>',
+  '<p class="blocking-feedback notice" id="blocking-feedback" role="status" hidden></p>',
+  '<div class="blocking-list" id="blocking-list"></div>',
+  '<p class="card settings-card field-help" id="blocking-empty">Loading blockers…</p>',
+  '<section class="card blocking-recovery" id="blocking-recovery">',
+  '<div class="blocking-heading"><div><h2 id="blocking-recovery-title">Emergency unlock</h2>',
+  '<p class="field-help" id="blocking-recovery-help">Type a random code to edit or pause locked blockers.</p></div>',
+  '<button class="button secondary" type="button" id="blocking-unlock" disabled>Emergency unlock</button>',
+  '<button class="button primary" type="button" id="blocking-relock" hidden>Re-lock everything</button></div></section>',
+  '<details class="card settings-card blocking-settings">',
+  '<summary>Editing locks and overlay appearance</summary>',
+  '<form class="blocking-form" id="blocking-options">',
+  '<fieldset id="blocking-option-fields" disabled>',
+  '<label>When a blocker is active<select name="activePolicy">' + activeOptions + '</select></label>',
+  lockFields(),
+  '<label>Emergency code length<input name="codeLength" type="number" min="4" max="64" step="1" required></label>',
+  '<div class="settings-block"><h3>Overlay appearance</h3>',
+  '<label class="check-label"><input type="checkbox" name="syncAppearance" checked>Sync with main appearance settings</label>',
+  '<label>Independent appearance<select name="preset"><option value="">Default preset</option></select></label>',
+  '<p class="form-help">Use a bundled theme or choose a preset you customize in <a class="text-link" href="#appearance">Appearance</a>.</p></div>',
+  '<div class="blocking-actions"><button class="button secondary" type="button" id="blocking-preview-options">Preview overlay</button>',
+  '<button class="button primary" type="submit">Save blocking settings</button></div></fieldset>',
+  '<p class="save-feedback" id="blocking-options-note" role="status"></p></form></details>',
+  '</div>',
+].join("");
+
+const ruleEditor = [
+  '<form class="blocking-form">',
+  '<h2 id="blocking-rule-heading">New blocker</h2>',
+  '<label>Name<input name="ruleName" maxlength="80" required placeholder="Social feeds"></label>',
+  '<label>Websites or exact URLs<textarea name="targets" rows="3" required spellcheck="false" placeholder="example.com&#10;https://example.net/feed"></textarea></label>',
+  '<p class="form-help">One per line. A domain includes its subdomains. A full URL matches the exact path, query and fragment.</p>',
+  '<label>Start blocking<select name="trigger"><option value="time">After a browsing time limit</option>',
+  '<option value="launches">After a number of launches</option><option value="schedule">On a schedule</option></select></label>',
+  '<fieldset data-trigger="time"><label>Browsing minutes before blocking<input name="browsing" type="number" min="1" max="10080" required></label></fieldset>',
+  '<fieldset data-trigger="launches"><div class="blocking-fields"><label>Number of launches<input name="launches" type="number" min="1" max="200" required></label>',
+  '<label>Within this many minutes<input name="launchWindow" type="number" min="1" max="10080" required></label></div></fieldset>',
+  '<fieldset data-trigger="schedule">', scheduleFields("trigger"), '</fieldset>',
+  '<label id="blocking-duration">Block for this many minutes<input name="blockMinutes" type="number" min="1" max="10080" required></label>',
+  '<label>While this blocker is active<select name="onActive"><option value="default">Use the default policy</option>' + activeOptions + '</select></label>',
+  lockFields(),
+  '<div class="settings-block"><h3>What to show on the website</h3>',
+  '<label>Custom message<textarea name="ruleMessage" rows="2" maxlength="320" placeholder="Take a break."></textarea></label>',
+  '<label>Custom photo<input name="photo" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label>',
+  '<div class="input-actions"><span class="field-help" id="blocking-photo-name"></span>',
+  '<button class="button subtle small" type="button" id="blocking-photo-remove" hidden>Remove photo</button></div></div>',
+  '<label class="check-label"><input type="checkbox" name="enabled">Enable this blocker</label>',
+  '<p class="alert" id="blocking-rule-error" role="alert" hidden></p>',
+  '<div class="blocking-actions"><button class="button subtle" type="button" data-close>Cancel</button>',
+  '<button class="button secondary" type="button" id="blocking-rule-preview">Preview overlay</button>',
+  '<button class="button primary" type="submit" id="blocking-rule-save">Save blocker</button></div></form>',
+].join("");
+
+function button(label, click, kind = "secondary") {
+  const control = element("button", "button " + kind + " small", label);
+  control.type = "button";
+  control.addEventListener("click", click);
+  return control;
+}
+
+function modal(label, content, className = "") {
+  const dialog = element("dialog", "blocking-dialog " + className);
+  dialog.setAttribute("aria-labelledby", label);
+  dialog.innerHTML = content;
+  document.body.append(dialog);
+  for (const control of dialog.querySelectorAll("[data-close]")) control.addEventListener("click", () => dialog.close());
+  return dialog;
+}
+
+async function requestGrant(targets) {
+  if (!await chrome.permissions.request(permissionsFor(targets))) {
+    throw new Error("Site access was declined. Grant access or save this blocker disabled.");
+  }
+}
+
+function optionsFrom(form) {
+  return { activePolicy: value(form, "activePolicy").value, editLock: readFormLock(form),
+    codeLength: value(form, "codeLength").valueAsNumber, syncAppearance: value(form, "syncAppearance").checked,
+    preset: value(form, "preset").value };
+}
+
+function ruleFrom(form) {
+  const kind = value(form, "trigger").value;
+  const trigger = { kind };
+  if (kind === "time") trigger.minutes = value(form, "browsing").valueAsNumber;
+  else if (kind === "launches") {
+    trigger.count = value(form, "launches").valueAsNumber;
+    trigger.minutes = value(form, "launchWindow").valueAsNumber;
+  } else trigger.schedule = readFormSchedule(form, "trigger");
+  return {
+    name: value(form, "ruleName").value, targets: value(form, "targets").value,
+    trigger, blockMinutes: value(form, "blockMinutes").valueAsNumber, onActive: value(form, "onActive").value,
+    editLock: readFormLock(form), enabled: value(form, "enabled").checked, message: value(form, "ruleMessage").value,
+  };
+}
+
+function configureEditor(form, rule) {
+  const kind = rule?.trigger.kind ?? "time";
+  value(form, "ruleName").value = rule?.name ?? "";
+  value(form, "targets").value = rule?.targets.map(target => target.value).join("\n") ?? "";
+  value(form, "trigger").value = kind;
+  value(form, "browsing").value = kind === "time" ? rule?.trigger.minutes ?? 15 : 15;
+  value(form, "launches").value = kind === "launches" ? rule.trigger.count : 3;
+  value(form, "launchWindow").value = kind === "launches" ? rule.trigger.minutes : 60;
+  value(form, "onActive").value = rule?.onActive ?? "default";
+  value(form, "blockMinutes").value = rule?.blockMinutes || 30;
+  value(form, "enabled").checked = rule?.enabled ?? true;
+  value(form, "ruleMessage").value = rule?.message ?? "";
+  value(form, "photo").value = "";
+  setFormSchedule(form, "trigger", rule?.trigger.schedule);
+  paintLock(form, rule?.editLock);
+}
+
+function lockLabel(lock) {
+  if (!lock) return "";
+  return lock.mode === "emergency" ? "Locked until emergency unlock"
+    : "Locked until " + calendarTime(lock.until) + (lock.mode === "active" ? " while " + lock.name + " is blocked" : "");
+}
+
+function statusLabel(rule) {
+  if (rule.enabled && !rule.granted) return "Needs access";
+  return ({ blocked: "Blocked", paused: "Paused", skipped: "Waiting", waiting: "Scheduled", ready: "Ready", off: "Off" })[rule.mode];
+}
+
+export function bindBlocking(root) {
+  root.innerHTML = layout;
+  const get = id => root.querySelector("#blocking-" + id);
+  const options = get("options");
+  const editor = modal("blocking-rule-heading", ruleEditor);
+  const form = editor.querySelector("form");
+  const ruleError = editor.querySelector("#blocking-rule-error");
+  const photoName = editor.querySelector("#blocking-photo-name");
+  const removePhoto = editor.querySelector("#blocking-photo-remove");
+  const preview = modal("blocking-preview-heading", [
+    '<header class="blocking-heading"><h2 id="blocking-preview-heading">Overlay preview</h2>',
+    '<button class="button secondary small" type="button" data-close>Close</button></header>',
+    '<iframe title="Blocking overlay preview"></iframe>',
+  ].join(""), "blocking-preview");
+  const previewFrame = preview.querySelector("iframe");
+  const pauseDialog = modal("blocking-pause-heading", [
+    '<form class="blocking-form"><h2 id="blocking-pause-heading">Pause blocker</h2>',
+    '<p class="field-help">Browsing time and launches start from zero when the pause ends.',
+    ' A scheduled blocker waits for the next window if its pause ends during a block.</p>',
+    '<div class="blocking-fields"><label>Pause for<input type="number" name="minutes" min="1" max="10080" required></label>',
+    '<label>Unit<select name="unit"><option value="1">Minutes</option><option value="60">Hours</option><option value="1440">Days</option></select></label></div>',
+    '<p class="alert" role="alert" hidden></p><div class="blocking-actions"><button type="button" class="button subtle" data-close>Cancel</button>',
+    '<button type="submit" class="button primary">Pause</button></div></form>',
+  ].join(""));
+  const pauseForm = pauseDialog.querySelector("form");
+  const unlockDialog = modal("blocking-unlock-heading", [
+    '<form class="blocking-form"><h2 id="blocking-unlock-heading">Emergency unlock</h2>',
+    '<p class="field-help">Enter this code to temporarily unlock edits. Active overlays stay in place until you pause or change their blockers.</p>',
+    '<code class="blocking-code" id="blocking-random-code"></code>',
+    '<label>Unlock code<input name="unlockCode" type="text" maxlength="64" required autocapitalize="characters" spellcheck="false" autocomplete="off" aria-describedby="blocking-random-code"></label>',
+    '<p class="alert" role="alert" hidden></p><div class="blocking-actions">',
+    '<button type="button" class="button subtle" data-close>Cancel</button>',
+    '<button type="button" class="button secondary" id="blocking-new-code">New code</button>',
+    '<button type="submit" class="button primary">Unlock editing</button></div></form>',
+  ].join(""));
+  const unlockForm = unlockDialog.querySelector("form");
+  let data;
+  let busy = false;
+  let refreshing = false;
+  let editing;
+  let pausing;
+  let challenge;
+  let photo;
+  let photoRequest = 0;
+  let previewRequest = 0;
+  let busyPhoto = false;
+  let paintedOptions = "";
+  let listKey = "";
+  let presetList = [];
+  const meters = new Map();
+
+  function say(message, error = false) {
+    const status = get("feedback");
+    status.textContent = message;
+    status.classList.toggle("is-error", error);
+    status.hidden = !message;
+  }
+
+  function showError(dialogForm, error = "") {
+    const node = dialogForm.querySelector(".alert");
+    node.hidden = !error;
+    node.textContent = error;
+  }
+
+  function presets(selected) {
+    const select = value(options, "preset");
+    select.replaceChildren(new Option("Default preset", ""));
+    const addGroup = (name, items) => {
+      const group = element("optgroup");
+      group.label = name;
+      for (const [id, title] of items) group.append(new Option(title, id));
+      if (items.length) select.append(group);
+    };
+    addGroup("Saved appearance presets", presetList.map(preset => ["preset:" + preset.id, preset.name]));
+    for (const group of bundledThemeGroups) addGroup(group.name, group.themes.map(theme => ["theme:" + theme.id, theme.name]));
+    if (selected && ![...select.options].some(option => option.value === selected)) {
+      select.add(new Option("Unavailable preset", selected));
+    }
+    select.value = selected;
+  }
+
+  async function getPresets() {
+    try {
+      presetList = (await readAppearance()).presets;
+      presets(value(options, "preset").value || data?.options.preset || "");
+    } catch {
+      // Bundled themes still work if the library could not be read.
+    }
+  }
+
+  function paintOptions() {
+    const settings = data.options;
+    const key = JSON.stringify(settings);
+    if (key !== paintedOptions) {
+      paintedOptions = key;
+      value(options, "activePolicy").value = settings.activePolicy;
+      value(options, "codeLength").value = settings.codeLength;
+      value(options, "syncAppearance").checked = settings.syncAppearance;
+      paintLock(options, settings.editLock);
+      presets(settings.preset);
+    }
+    get("option-fields").disabled = data.optionsLocked;
+    value(options, "preset").disabled = value(options, "syncAppearance").checked;
+    if (data.optionsLocked) get("options-note").textContent = "Blocked by an editing lock. Use Emergency unlock to change these settings.";
+    else if (get("options-note").textContent.startsWith("Blocked by an editing lock")) get("options-note").textContent = "";
+  }
+
+  async function act(action) {
+    busy = true;
+    try {
+      const result = await send("blocking-action", { action });
+      if (result.options) {
+        data = result;
+        paint();
+      }
+      return result;
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function ruleAction(rule, action, feedback) {
+    try {
+      await act({ ...action, id: rule.id, revision: data.revision });
+      say(feedback);
+    } catch (error) {
+      say(error.message, true);
+      await refresh();
+    }
+  }
+
+  function makeCard(rule) {
+    const card = element("article", "card settings-card blocking-rule");
+    const heading = element("header", "blocking-rule-head");
+    const badge = element("span", "blocking-badge", statusLabel(rule));
+    badge.dataset.mode = rule.mode;
+    heading.append(element("h3", "", rule.name), badge);
+    const sites = element("ul", "blocking-sites");
+    for (const target of rule.targets.slice(0, 4)) {
+      const item = element("li", "", target.value);
+      item.title = target.value;
+      sites.append(item);
+    }
+    if (rule.targets.length > 4) sites.append(element("li", "", "+" + (rule.targets.length - 4) + " more"));
+    const metric = element("div", "blocking-meter");
+    const countdown = element("p", "blocking-rule-note");
+    const progress = element("progress");
+    progress.setAttribute("aria-label", "Progress toward blocking " + rule.name);
+    metric.append(countdown, progress);
+    meters.set(rule.id, { countdown, progress });
+    const actions = element("div", "blocking-actions");
+    const edit = button("Edit", () => openEditor(rule));
+    const enable = button(rule.enabled ? "Disable" : "Enable", async () => {
+      enable.disabled = true;
+      try {
+        if (!rule.enabled) await requestGrant(rule.targets);
+        await ruleAction(rule, { type: "enabled", enabled: !rule.enabled }, rule.enabled ? "Blocker disabled." : "Blocker enabled.");
+      } catch (error) {
+        say(error.message, true);
+      } finally {
+        enable.disabled = Boolean(rule.lock);
+      }
+    });
+    const pause = button(rule.mode === "paused" ? "Resume" : "Pause", () => {
+      if (rule.mode === "paused") ruleAction(rule, { type: "resume" }, "Blocker resumed with a fresh timer.");
+      else openPause(rule);
+    });
+    const remove = button("Delete", () => {
+      if (window.confirm("Delete “" + rule.name + "” and its saved overlay photo?")) {
+        ruleAction(rule, { type: "remove" }, "Blocker deleted.");
+      }
+    }, "subtle");
+    for (const control of [edit, pause, enable, remove]) {
+      control.disabled = Boolean(rule.lock);
+      if (rule.lock) control.title = lockLabel(rule.lock);
+    }
+    pause.hidden = !rule.enabled;
+    actions.append(edit, pause, enable, remove);
+    if (rule.enabled && !rule.granted) actions.append(button("Grant site access", async () => {
+      try {
+        await requestGrant(rule.targets);
+        await refresh();
+      } catch (error) {
+        say(error.message, true);
+      }
+    }));
+    const lock = element("p", "blocking-rule-note", lockLabel(rule.lock));
+    card.append(heading, sites, element("p", "field-help", formatTrigger(rule)), metric, lock, actions);
+    return card;
+  }
+
+  function paintMeters() {
+    for (const rule of data.rules) {
+      const { countdown, progress } = meters.get(rule.id);
+      const count = rule.mode === "ready" && rule.granted;
+      progress.hidden = !count;
+      if (rule.enabled && !rule.granted) countdown.textContent = "Grant access to all sites in this blocker to use it.";
+      else if (rule.mode === "blocked") countdown.textContent = "Overlay active until " + calendarTime(rule.until);
+      else if (rule.mode === "paused") countdown.textContent = "Paused until " + calendarTime(rule.until);
+      else if (rule.mode === "skipped") countdown.textContent = "Skipping the current window through " + calendarTime(rule.until);
+      else if (rule.mode === "waiting" && rule.next) countdown.textContent = "Next block " + calendarTime(rule.next);
+      else if (count && rule.trigger.kind === "time") {
+        progress.max = rule.trigger.minutes * MINUTE;
+        progress.value = rule.used;
+        countdown.textContent = duration(rule.used, true) + " of " + duration(progress.max) + " used";
+      } else if (count && rule.trigger.kind === "launches") {
+        progress.max = rule.trigger.count;
+        progress.value = rule.launches;
+        countdown.textContent = rule.launches + " of " + progress.max + " launches in the current window";
+      } else countdown.textContent = "";
+    }
+  }
+
+  function paint() {
+    get("add").disabled = Boolean(data.lock);
+    get("add").title = lockLabel(data.lock);
+    get("empty").hidden = Boolean(data.rules.length);
+    get("empty").textContent = "Add a blocker to set your first browsing limit or schedule.";
+    get("unlock").disabled = false;
+    get("unlock").hidden = data.unlocked;
+    get("relock").hidden = !data.unlocked;
+    get("recovery").toggleAttribute("data-unlocked", data.unlocked);
+    get("recovery-title").textContent = data.unlocked ? "Editing unlocked" : "Emergency unlock";
+    get("recovery-help").textContent = data.unlocked
+      ? "Adjust the blockers you need, then re-lock everything. Restarting the browser restores locks too."
+      : "Type a random code to edit or pause locked blockers.";
+    paintOptions();
+    const key = JSON.stringify([data.revision, data.unlocked, data.rules.map(rule =>
+      [rule.mode, rule.until, rule.granted, rule.lock])]);
+    if (key !== listKey) {
+      listKey = key;
+      meters.clear();
+      get("list").replaceChildren(...data.rules.map(makeCard));
+    }
+    paintMeters();
+  }
+
+  async function refresh() {
+    if (refreshing || busy || root.hidden || document.hidden) return;
+    refreshing = true;
+    try {
+      const result = await send("blocking-settings");
+      if (!busy && (!data || result.at >= data.at)) {
+        data = result;
+        paint();
+      }
+    } catch (error) {
+      say(error.message, true);
+    } finally {
+      refreshing = false;
+    }
+  }
+
+  function showPreview(custom) {
+    const token = ++previewRequest;
+    previewFrame.onload = () => {
+      if (token === previewRequest) previewFrame.contentWindow.postMessage({ type: "blocking-preview", ...custom }, location.origin);
+    };
+    previewFrame.src = chrome.runtime.getURL("blocking/overlay.html?preview");
+    preview.showModal();
+  }
+  preview.addEventListener("close", () => {
+    previewRequest++;
+    previewFrame.removeAttribute("src");
+  });
+
+  function showEditorOptions() {
+    const kind = value(form, "trigger").value;
+    reveal(form, "[data-trigger]", kind);
+    const scheduled = kind === "schedule";
+    editor.querySelector("#blocking-duration").hidden = value(form, "blockMinutes").disabled = scheduled;
+    showLock(form);
+  }
+
+  function pickPhoto() {
+    const name = photo === undefined ? editing?.rule?.photoName : photo?.name;
+    photoName.textContent = name || "No custom photo";
+    removePhoto.hidden = !name;
+  }
+
+  function openEditor(rule) {
+    editing = { rule, revision: data.revision };
+    photoRequest++;
+    busyPhoto = false;
+    photo = undefined;
+    editor.querySelector("h2").textContent = rule ? "Edit blocker" : "New blocker";
+    showError(form);
+    configureEditor(form, rule);
+    showEditorOptions();
+    pickPhoto();
+    editor.showModal();
+  }
+
+  value(form, "photo").addEventListener("change", async event => {
+    const file = event.target.files[0];
+    if (!file) return;
+    const token = ++photoRequest;
+    busyPhoto = true;
+    showError(form);
+    photoName.textContent = "Preparing photo…";
+    try {
+      const prepared = await preparePhoto(file);
+      if (token === photoRequest) photo = prepared;
+    } catch (error) {
+      if (token === photoRequest) showError(form, error.message);
+    } finally {
+      if (token === photoRequest) {
+        busyPhoto = false;
+        pickPhoto();
+      }
+    }
+  });
+  removePhoto.addEventListener("click", () => {
+    photoRequest++;
+    busyPhoto = false;
+    value(form, "photo").value = "";
+    photo = null;
+    pickPhoto();
+  });
+
+  form.addEventListener("change", showEditorOptions);
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    const save = editor.querySelector("#blocking-rule-save");
+    if (save.disabled) return;
+    save.disabled = true;
+    const edit = editing;
+    const image = photo;
+    showError(form);
+    try {
+      if (busyPhoto) throw new Error("Wait for the photo to finish preparing.");
+      const rule = ruleFrom(form);
+      const targets = readTargets(rule.targets);
+      if (rule.enabled) await requestGrant(targets);
+      await act({ type: "save", id: edit.rule?.id, rule, photo: image, revision: edit.revision });
+      if (editing === edit) editor.close();
+      say("Blocker saved.");
+    } catch (error) {
+      showError(form, error.message);
+    } finally {
+      save.disabled = false;
+    }
+  });
+
+  editor.querySelector("#blocking-rule-preview").addEventListener("click", async () => {
+    try {
+      const rule = ruleFrom(form);
+      const image = photo === undefined && editing.rule?.photoName
+        ? (await send("blocking-photo", { id: editing.rule.id })).photo : photo;
+      showPreview({ name: rule.name.trim() || "Social feeds", message: rule.message, photo: image, options: data.options });
+    } catch (error) {
+      showError(form, error.message);
+    }
+  });
+
+  function openPause(rule) {
+    pausing = { id: rule.id, revision: data.revision };
+    value(pauseForm, "minutes").value = "5";
+    value(pauseForm, "unit").value = "1";
+    value(pauseForm, "minutes").max = "10080";
+    showError(pauseForm);
+    pauseDialog.showModal();
+  }
+  value(pauseForm, "unit").addEventListener("change", () => {
+    value(pauseForm, "minutes").max = String(Math.floor(10_080 / Number(value(pauseForm, "unit").value)));
+  });
+  pauseForm.addEventListener("submit", async event => {
+    event.preventDefault();
+    const submit = event.submitter;
+    if (submit.disabled) return;
+    submit.disabled = true;
+    try {
+      await act({ type: "pause", ...pausing, minutes: value(pauseForm, "minutes").valueAsNumber * Number(value(pauseForm, "unit").value) });
+      pauseDialog.close();
+      say("Blocker paused.");
+    } catch (error) {
+      showError(pauseForm, error.message);
+    } finally {
+      submit.disabled = false;
+    }
+  });
+
+  async function newCode() {
+    try {
+      showError(unlockForm);
+      ({ challenge } = await act({ type: "challenge" }));
+      unlockDialog.querySelector("#blocking-random-code").textContent = challenge.code;
+      value(unlockForm, "unlockCode").value = "";
+      if (!unlockDialog.open) unlockDialog.showModal();
+      value(unlockForm, "unlockCode").focus();
+    } catch (error) {
+      say(error.message, true);
+    }
+  }
+  unlockDialog.querySelector("#blocking-new-code").addEventListener("click", newCode);
+  unlockForm.addEventListener("submit", async event => {
+    event.preventDefault();
+    try {
+      await act({ type: "unlock", id: challenge.id, code: value(unlockForm, "unlockCode").value });
+      unlockDialog.close();
+      say("Editing unlocked in this browser.");
+    } catch (error) {
+      showError(unlockForm, error.message);
+    }
+  });
+  get("unlock").addEventListener("click", newCode);
+  get("relock").addEventListener("click", async () => {
+    try {
+      await act({ type: "relock" });
+      say("Editing locks restored.");
+    } catch (error) {
+      say(error.message, true);
+    }
+  });
+  get("add").addEventListener("click", () => openEditor());
+
+  options.addEventListener("change", () => {
+    showLock(options);
+    value(options, "preset").disabled = value(options, "syncAppearance").checked;
+  });
+  options.addEventListener("submit", async event => {
+    event.preventDefault();
+    const submit = event.submitter;
+    if (submit.disabled) return;
+    submit.disabled = true;
+    try {
+      await act({ type: "options", options: optionsFrom(options), revision: data.revision });
+      get("options-note").textContent = "Blocking settings saved.";
+    } catch (error) {
+      get("options-note").textContent = error.message;
+    } finally {
+      submit.disabled = false;
+    }
+  });
+  get("preview-options").addEventListener("click", () => showPreview({ name: "Social feeds", options: optionsFrom(options) }));
+  appearanceUpdates().addEventListener("message", getPresets);
+  getPresets();
+  setInterval(refresh, 2000);
+  return { show: refresh };
+}

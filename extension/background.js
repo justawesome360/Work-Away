@@ -21,6 +21,7 @@ import {
 } from "./offline-clock.js";
 import { desktopState, updateDesktop } from "./desktop-connection.js";
 import { SYNC_ALARM, configureSync, exchangeHistory, recordSync, syncSetup, syncStatus } from "./sync.js";
+import { installBlocking } from "./blocking/service.js";
 
 const HEARTBEAT = "save-session";
 const SCHEDULE_BOUNDARY = "tracking-hours";
@@ -600,8 +601,9 @@ chrome.permissions.onRemoved.addListener(() => refresh());
 chrome.runtime.onStartup.addListener(() => refresh());
 chrome.runtime.onInstalled.addListener(() => refresh());
 bindBackupTransfers(handleMessage);
+installBlocking();
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
-  if (sender.id !== chrome.runtime.id || typeof message?.type !== "string") return false;
+  if (sender.id !== chrome.runtime.id || typeof message?.type !== "string" || message.type.startsWith("blocking-")) return false;
   Promise.resolve().then(() => handleMessage(message)).then(
     data => respond({ ok: true, ...data }),
     error => respond({ ok: false, error: error.message || "Couldn’t read the timer." }),

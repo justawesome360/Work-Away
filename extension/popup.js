@@ -131,6 +131,7 @@ async function openPage(page) {
 }
 
 byId("open-dashboard").addEventListener("click", () => openPage("overview"));
+byId("open-blocking").addEventListener("click", () => openPage("blocking"));
 byId("open-timeline").addEventListener("click", () => openPage("timeline"));
 byId("settings-link").addEventListener("click", () => openPage("popup-settings"));
 byId("open-backup").addEventListener("click", () => openPage("history-settings"));

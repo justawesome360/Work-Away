@@ -1,0 +1,151 @@
+import { defaultOptions, matchesRule, matchesTarget, MINUTE, scheduleAt, webUrl } from "./rules.js";
+
+export function createState() {
+  return { rules: [], options: defaultOptions(), cycles: {}, revision: 0, last: null };
+}
+
+export function ruleStatus(rule, cycle, at) {
+  if (!rule.enabled) return { mode: "off" };
+  if (cycle?.pauseUntil > at) return { mode: "paused", until: cycle.pauseUntil };
+  if (cycle?.skipUntil > at) return { mode: "skipped", until: cycle.skipUntil };
+  if (rule.trigger.kind === "schedule") {
+    const { end, next } = scheduleAt(rule.trigger.schedule, at);
+    return end ? { mode: "blocked", until: end } : { mode: "waiting", next };
+  }
+  if (cycle?.blockUntil > at) return { mode: "blocked", until: cycle.blockUntil };
+  return { mode: "ready", used: cycle?.used ?? 0, launches: cycle?.launches?.length ?? 0 };
+}
+
+export function lockStatus(lock, at) {
+  if (lock.mode === "emergency") return { mode: "emergency" };
+  if (lock.mode === "timer" && lock.until > at) return { mode: "timer", until: lock.until };
+  if (lock.mode === "schedule") {
+    const { end } = scheduleAt(lock.schedule, at);
+    if (end) return { mode: "schedule", until: end };
+  }
+  return null;
+}
+
+export function blockingStatuses(state, at) {
+  return state.rules.map(rule => ({ rule, ...ruleStatus(rule, state.cycles[rule.id], at) }));
+}
+
+export function locksFor(state, statuses, at, unlocked) {
+  if (unlocked) return { global: null, individual: {} };
+  let global = lockStatus(state.options.editLock, at);
+  const individual = {};
+  for (const { rule, mode, until } of statuses) {
+    const local = lockStatus(rule.editLock, at);
+    if (local) individual[rule.id] = local;
+    if (mode !== "blocked") continue;
+    const action = rule.onActive === "default" ? state.options.activePolicy : rule.onActive;
+    if (action === "all") global ??= { mode: "active", until, name: rule.name };
+    if (action === "self") individual[rule.id] ??= { mode: "active", until, name: rule.name };
+  }
+  return { global, individual };
+}
+
+export function blocksFor(url, statuses, allowed) {
+  if (!url) return [];
+  return statuses.filter(({ rule, mode }) => mode === "blocked" && allowed.has(rule.id) && matchesRule(rule, url))
+    .sort((a, b) => b.until - a.until);
+}
+
+function cleanCycle(cycle, rule, at) {
+  if (!cycle) return {};
+  if (cycle.blockUntil && cycle.blockUntil <= at) return {};
+  if (cycle.skipUntil && cycle.skipUntil <= at) return {};
+  if (cycle.pauseUntil && cycle.pauseUntil <= at) return cycle.skipUntil > at ? { skipUntil: cycle.skipUntil } : {};
+  if (cycle.launches?.length) {
+    const earliest = at - rule.trigger.minutes * MINUTE;
+    const launches = cycle.launches.filter(time => time > earliest && time <= at);
+    if (launches.length !== cycle.launches.length) return launches.length ? { launches } : {};
+  }
+  return cycle;
+}
+
+// Advance the clock for the page that was in the foreground during the last
+// observation. Only the user's current focused web tab starts a new interval.
+// Discard long gaps caused by sleep or shutdown and never log page URLs here.
+export function advanceBlocking(state, { at, foreground, launch, exactOnly, session, allowed }) {
+  const previous = state.last;
+  const elapsed = previous?.session === session ? at - previous.at : 0;
+  const credit = elapsed > 0 && elapsed <= 90_000 ? elapsed : 0;
+  const launchUrl = webUrl(launch);
+  const cycles = {};
+  let changed = false;
+  const previouslyRunning = new Set(previous?.running);
+  for (const rule of state.rules) {
+    if (!rule.enabled) continue;
+    const old = state.cycles[rule.id];
+    let cycle = cleanCycle(old, rule, at);
+    if (rule.trigger.kind === "time" && credit && previouslyRunning.has(rule.id) && allowed.has(rule.id)
+        && ruleStatus(rule, cycle, at).mode === "ready") {
+      const used = (cycle.used ?? 0) + credit;
+      cycle = used >= rule.trigger.minutes * MINUTE ? { blockUntil: at + rule.blockMinutes * MINUTE } : { used };
+    }
+    if (Object.keys(cycle).length) cycles[rule.id] = cycle;
+    if (cycles[rule.id] !== old) changed = true;
+  }
+  const next = { ...state, cycles };
+  const statuses = blockingStatuses(next, at);
+  if (launchUrl && !blocksFor(launchUrl, statuses, allowed).length) {
+    for (const { rule, mode } of statuses) {
+      if (mode !== "ready" || rule.trigger.kind !== "launches" || !allowed.has(rule.id) || !matchesRule(rule, launchUrl)) continue;
+      if (exactOnly && !rule.targets.some(target => target.type === "url" && matchesTarget(target, launchUrl))) continue;
+      const launches = [...(cycles[rule.id]?.launches ?? []), at];
+      cycles[rule.id] = launches.length >= rule.trigger.count ? { blockUntil: at + rule.blockMinutes * MINUTE } : { launches };
+      changed = true;
+    }
+  }
+  const url = webUrl(foreground);
+  const current = blockingStatuses(next, at);
+  const running = blocksFor(url, current, allowed).length ? [] : current
+    .filter(({ rule, mode }) => mode === "ready" && rule.trigger.kind === "time" && allowed.has(rule.id) && matchesRule(rule, url))
+    .map(({ rule }) => rule.id);
+  const last = running.length ? { at, session, running } : null;
+  if (last || previous) changed = true;
+  return changed ? { ...next, last } : state;
+}
+
+export function pausedCycle(rule, until) {
+  const skipUntil = rule.trigger.kind === "schedule" ? scheduleAt(rule.trigger.schedule, until).end : undefined;
+  return { pauseUntil: until, ...(skipUntil ? { skipUntil } : {}) };
+}
+
+// One alarm covers countdowns, schedule boundaries and pause expiration.
+// The normal tracker heartbeat reconciles missed alarms and machine wake-up.
+export function nextBlockingEvent(state, statuses, at) {
+  let next = Infinity;
+  const consider = candidate => {
+    if (candidate > at) next = Math.min(next, candidate);
+  };
+  for (const { rule, mode, until, next: start, used } of statuses) {
+    consider(until);
+    consider(start);
+    if (mode === "ready" && state.last?.running.includes(rule.id)) {
+      consider(at + rule.trigger.minutes * MINUTE - used);
+    }
+  }
+  return next;
+}
+
+// Count completed web launches and same-document URL changes once. Loading
+// status may arrive without a URL and a single navigation emits several events.
+export function launchSignal(previous, change, tab) {
+  const url = webUrl(tab.url);
+  if (!url) return { reset: true };
+  if (change.status === "loading" || tab.status === "loading") {
+    return { state: { href: url.href, loading: true } };
+  }
+  if (change.status === "complete" || change.url) {
+    const changed = previous?.href !== url.href;
+    const launch = previous?.loading || changed;
+    const before = webUrl(previous?.href);
+    // Within a site, a same-document change can enter an exact URL rule.
+    // It is not a new launch for a domain rule.
+    const exactOnly = Boolean(launch && !previous?.loading && before?.hostname === url.hostname);
+    return { state: { href: url.href, loading: false }, ...(launch ? { launch: url.href, exactOnly } : {}) };
+  }
+  return {};
+}

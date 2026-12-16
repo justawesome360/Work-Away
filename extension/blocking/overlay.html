@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en" class="popup-shell blocking-shell">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Work &amp; Away · Website blocked</title>
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="../customization.css">
+  <link rel="stylesheet" href="../appearance-presets.css">
+  <link rel="stylesheet" href="../widgets.css">
+  <link rel="stylesheet" href="blocking.css">
+  <script type="module" src="overlay.js"></script>
+</head>
+<body class="blocking-overlay">
+  <svg class="glass-color-filters" width="0" height="0" aria-hidden="true" focusable="false">
+    <defs>
+      <filter id="popup-glass-tint" color-interpolation-filters="sRGB"><feColorMatrix type="matrix"></feColorMatrix><feColorMatrix type="matrix"></feColorMatrix></filter>
+      <filter id="background-glass-tint" color-interpolation-filters="sRGB"><feColorMatrix type="matrix"></feColorMatrix><feColorMatrix type="matrix"></feColorMatrix></filter>
+    </defs>
+  </svg>
+  <div class="wallpaper" aria-hidden="true"></div>
+  <div class="background-glass" aria-hidden="true"></div>
+  <main class="popup-panels" id="block-overlay" hidden>
+    <section class="card blocking-cover-card" aria-labelledby="blocking-cover-heading">
+      <div class="blocking-cover-brand">
+        <img src="../icons/48.png" alt="" width="30" height="30">
+        <span>Work &amp; Away</span>
+      </div>
+      <h1 id="blocking-cover-heading">Website blocked</h1>
+      <p id="block-overlay-name" class="blocking-cover-rule"></p>
+      <p id="block-overlay-message" class="blocking-cover-message"></p>
+      <img id="block-overlay-photo" class="blocking-cover-photo" alt="" hidden>
+      <div class="blocking-cover-end">
+        <div>
+          <span class="field-help" id="block-overlay-label">Available in</span>
+          <strong id="block-overlay-counter"></strong>
+        </div>
+        <button class="button primary" id="block-overlay-open" type="button">Open Blocking</button>
+      </div>
+      <p class="field-help" id="block-overlay-error" role="status" hidden></p>
+    </section>
+  </main>
+</body>
+</html>
