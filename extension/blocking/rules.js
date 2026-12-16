@@ -4,10 +4,12 @@ import { localDay, offsetDay } from "../tracking.js";
 export const MINUTE = 60_000;
 export const MAX_RULES = 50;
 export const MAX_TARGETS = 50;
+export const MAX_CODE_LENGTH = 50;
 export const MAX_PHOTO_BYTES = 1_500_000;
 export const DEFAULT_MESSAGE = "Take a break. You can come back when this block ends.";
 export const ACTIVE_POLICIES = ["allow", "self", "all"];
 const lockModes = ["none", "timer", "schedule", "emergency"];
+const confirmations = ["immediate", "wait", "code", "either"];
 const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
 const clean = (value, length) => typeof value === "string" ? value.trim().slice(0, length) : "";
@@ -112,7 +114,33 @@ export function readLock(value, previous, at) {
 }
 
 export function defaultOptions() {
-  return { activePolicy: "allow", editLock: { mode: "none" }, codeLength: 12, syncAppearance: true, preset: "" };
+  return {
+    activePolicy: "allow", editLock: { mode: "none" }, codeLength: 12,
+    codeLengthPolicy: { whenIdle: true, whileActive: false, confirmation: "immediate", waitMinutes: 5 },
+    syncAppearance: true, preset: "",
+  };
+}
+
+export function restoreCodeOptions(saved) {
+  const defaults = defaultOptions();
+  return {
+    ...saved,
+    codeLength: Number.isInteger(saved.codeLength) && saved.codeLength >= 4
+      ? Math.min(saved.codeLength, MAX_CODE_LENGTH) : defaults.codeLength,
+    codeLengthPolicy: saved.codeLengthPolicy ?? defaults.codeLengthPolicy,
+  };
+}
+
+function readCodeLengthPolicy(value) {
+  if (!confirmations.includes(value.confirmation)) throw new Error("Choose how to confirm a code length change.");
+  return {
+    whenIdle: value.whenIdle === true, whileActive: value.whileActive === true, confirmation: value.confirmation,
+    waitMinutes: whole(value.waitMinutes, 1, 1_440, "the confirmation wait"),
+  };
+}
+
+export function readCodeLength(length) {
+  return whole(length, 4, MAX_CODE_LENGTH, "the unlock code length");
 }
 
 export function readOptions(value, previous, at) {
@@ -122,7 +150,8 @@ export function readOptions(value, previous, at) {
   return {
     activePolicy: value.activePolicy,
     editLock: readLock(value.editLock, previous.editLock, at),
-    codeLength: whole(value.codeLength, 4, 64, "the unlock code length"),
+    codeLength: previous.codeLength,
+    codeLengthPolicy: value.codeLengthPolicy ? readCodeLengthPolicy(value.codeLengthPolicy) : previous.codeLengthPolicy,
     syncAppearance: value.syncAppearance !== false,
     preset,
   };
@@ -135,7 +164,11 @@ export function readRule(value, previous, at) {
   let trigger;
   const kind = value.trigger?.kind;
   if (kind === "time") {
-    trigger = { kind, minutes: whole(value.trigger.minutes, 1, 10_080, "the browsing limit") };
+    const countMode = value.trigger.countMode === "continuous" ? "continuous" : "cumulative";
+    trigger = {
+      kind, minutes: whole(value.trigger.minutes, 1, 10_080, "the browsing limit"), countMode,
+      ...(countMode === "continuous" ? { resetMinutes: whole(value.trigger.resetMinutes, 0, 10_080, "the time away before a reset") } : {}),
+    };
   } else if (kind === "launches") {
     trigger = { kind, count: whole(value.trigger.count, 1, 200, "the launch limit"),
       minutes: whole(value.trigger.minutes, 1, 10_080, "the launch window") };

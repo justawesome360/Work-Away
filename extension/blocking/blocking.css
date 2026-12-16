@@ -47,6 +47,10 @@
 .blocking-recovery { padding: 14px 18px; }
 .blocking-recovery[data-unlocked] { border-color: var(--pause); }
 .blocking-recovery p { margin-top: 4px; }
+.blocking-code-controls { margin-top: 10px; }
+#blocking-code-policy legend { font-weight: 650; padding-inline-end: 8px; }
+#code-length-current-code { display: grid; gap: 8px; justify-items: start; }
+#code-length-current-code label { width: 100%; }
 .blocking-code { display: block; overflow-wrap: anywhere; font: 700 20px/1.55 ui-monospace, monospace;
   letter-spacing: .12em; background: var(--soft); border-radius: 8px; padding: 9px 13px; }
 .blocking-dialog input[name="unlockCode"] { text-transform: uppercase; }

@@ -1,11 +1,12 @@
 import {
   checkCode, createCode, matchesRule, MAX_PHOTO_BYTES, MAX_RULES, MINUTE, permissionsFor,
-  readOptions, readPause, readRule, webUrl,
+  readCodeLength, readOptions, readPause, readRule, restoreCodeOptions, webUrl,
 } from "./rules.js";
 import {
   advanceBlocking, blockingStatuses, blocksFor, launchSignal, locksFor, nextBlockingEvent, pausedCycle,
 } from "./engine.js";
 import { readBlockers, readPhoto, writeBlockers } from "./store.js";
+import { codeChangeGate, mayConfirmCodeLength, needsCode } from "./code-length.js";
 
 const alarmName = "website-blocking";
 const sessionKey = "blockingSession";
@@ -24,7 +25,12 @@ export function installBlocking() {
   const coveredTabs = new Set();
 
   async function initialize() {
-    state ??= await readBlockers();
+    if (!state) {
+      const saved = await readBlockers();
+      const rules = saved.rules.map(rule => rule.trigger.kind === "time" && !rule.trigger.countMode
+        ? { ...rule, trigger: { ...rule.trigger, countMode: "cumulative" } } : rule);
+      state = { ...saved, rules, options: restoreCodeOptions(saved.options) };
+    }
     if (session) return;
     const saved = (await chrome.storage.session.get(sessionKey))[sessionKey];
     if (saved) session = saved;
@@ -131,10 +137,19 @@ export function installBlocking() {
     return { at, statuses, allowed };
   }
 
-  function dashboard({ at, statuses, allowed }) {
+  const hasActiveBlock = ({ statuses, allowed }) =>
+    statuses.some(({ rule, mode }) => mode === "blocked" && allowed.has(rule.id));
+
+  function lengthGate(snapshot) {
+    return codeChangeGate(state.options.codeLengthPolicy, hasActiveBlock(snapshot), session.unlocked);
+  }
+
+  function dashboard(snapshot) {
+    const { at, statuses, allowed } = snapshot;
     const locks = locksFor(state, statuses, at, session.unlocked);
     return {
       at, revision: state.revision, options: state.options, unlocked: session.unlocked,
+      activeBlock: hasActiveBlock(snapshot), codeLengthGate: lengthGate(snapshot),
       lock: locks.global, optionsLocked: Boolean(locks.global || Object.keys(locks.individual).length),
       rules: statuses.map(({ rule, ...status }) => ({
         ...rule, ...status, granted: allowed.has(rule.id), lock: locks.global ?? locks.individual[rule.id] ?? null,
@@ -172,15 +187,58 @@ export function installBlocking() {
     return { name: typeof photo.name === "string" ? photo.name.slice(0, 100) : "Photo", data };
   }
 
+  function newChallenge(id, at) {
+    return { id, code: createCode(state.options.codeLength), expires: at + 5 * MINUTE };
+  }
+
+  async function changeCodeLength(action, snapshot) {
+    const { at } = snapshot;
+    const gate = lengthGate(snapshot);
+    const policy = state.options.codeLengthPolicy;
+    const change = session.codeLengthChange?.previousLength === state.options.codeLength ? session.codeLengthChange : null;
+    if (action.type === "code-length-details") return { change, gate };
+    if (action.type === "code-length-start") {
+      if (gate === "closed") throw new Error("Use Emergency unlock before changing the code length.");
+      const length = readCodeLength(action.length);
+      if (length === state.options.codeLength) throw new Error("Choose a different code length.");
+      const id = crypto.randomUUID();
+      const request = { id, length, since: at, previousLength: state.options.codeLength };
+      if (needsCode(gate)) request.challenge = newChallenge(id, at);
+      await saveSession({ ...session, codeLengthChange: request });
+      return { change: request, gate };
+    }
+    if (!change || change.id !== action.id) throw new Error("This request changed. Reopen the code length controls.");
+    if (action.type === "code-length-cancel") {
+      await saveSession({ ...session, codeLengthChange: null });
+      return { change: null, gate };
+    }
+    if (action.type === "code-length-new-code" && needsCode(gate)) {
+      const request = { ...change, challenge: newChallenge(change.id, at) };
+      await saveSession({ ...session, codeLengthChange: request });
+      return { change: request, gate };
+    }
+    if (action.type !== "code-length-confirm") throw new Error("Choose a valid code length action.");
+    if (!mayConfirmCodeLength(gate, change, policy, action.code, at)) {
+      throw new Error(gate === "closed" ? "Changing the code length is locked right now."
+        : "Complete the waiting period or enter the current code, as required by your settings.");
+    }
+    const next = { ...state, options: { ...state.options, codeLength: readCodeLength(change.length) }, revision: state.revision + 1 };
+    await writeBlockers(next);
+    state = next;
+    await saveSession({ id: session.id, unlocked: session.unlocked });
+    return dashboard(snapshot);
+  }
+
   async function change(action, snapshot) {
     const { at } = snapshot;
+    if (typeof action.type === "string" && action.type.startsWith("code-length-")) return changeCodeLength(action, snapshot);
     if (action.type === "challenge") {
-      const challenge = { id: crypto.randomUUID(), code: createCode(state.options.codeLength), expires: at + 5 * MINUTE };
+      const challenge = newChallenge(crypto.randomUUID(), at);
       await saveSession({ ...session, challenge });
       return { challenge };
     }
     if (action.type === "unlock") {
-      if (!checkCode(session.challenge, action, at)) {
+      if (session.challenge?.code.length !== state.options.codeLength || !checkCode(session.challenge, action, at)) {
         throw new Error("Enter the displayed code. Request a new code if it expired.");
       }
       await saveSession({ id: session.id, unlocked: true });
@@ -198,6 +256,10 @@ export function installBlocking() {
     let photoId, photo;
     if (action.type === "options") {
       next.options = readOptions(action.options, state.options, at);
+      if (hasActiveBlock(snapshot) && !session.unlocked &&
+          JSON.stringify(state.options.codeLengthPolicy) !== JSON.stringify(next.options.codeLengthPolicy)) {
+        throw new Error("Wait for active blocks to end or use Emergency unlock to change the code length policy.");
+      }
     } else if (action.type === "save") {
       if (action.id && !current) throw new Error("This blocker was removed.");
       if (!current && state.rules.length >= MAX_RULES) throw new Error("Remove an existing blocker before adding another.");
@@ -275,12 +337,36 @@ export function installBlocking() {
   const pageUrl = file => chrome.runtime.getURL(file);
   const pageIs = (sender, file) => sender.url?.split(/[?#]/, 1)[0] === pageUrl(file);
 
+  async function popupCountdown() {
+    const { at, statuses, allowed } = await tick();
+    if (!allowed.size) return {};
+    const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+    const url = tab?.incognito ? null : webUrl(tab?.url);
+    if (!url || blocksFor(url, statuses, allowed).length) return {};
+    let countdown;
+    for (const { rule, mode, used, next } of statuses) {
+      if (!allowed.has(rule.id) || !matchesRule(rule, url)) continue;
+      const { kind, minutes } = rule.trigger;
+      let candidate;
+      if (kind === "time" && mode === "ready") {
+        candidate = { kind, name: rule.name, remaining: minutes * MINUTE - used,
+          running: state.last?.running.includes(rule.id) === true };
+      } else if (kind === "schedule" && mode === "waiting" && next > at) {
+        candidate = { kind, name: rule.name, remaining: next - at };
+      }
+      if (candidate && (!countdown || candidate.remaining < countdown.remaining)) countdown = candidate;
+    }
+    return { countdown };
+  }
+
   chrome.runtime.onMessage.addListener((message, sender, respond) => {
     if (sender.id !== chrome.runtime.id || typeof message?.type !== "string" || !message.type.startsWith("blocking-")) return false;
     const fromDashboard = pageIs(sender, dashboardFile) && !sender.frameId;
+    const fromPopup = pageIs(sender, "popup.html") && !sender.frameId;
     const fromOverlay = pageIs(sender, overlayFile) && sender.frameId > 0 && sender.tab?.id !== undefined;
     const fromPage = sender.frameId === 0 && sender.tab?.id !== undefined && webUrl(sender.url);
     enqueue(async () => {
+      if (fromPopup && message.type === "blocking-popup") return popupCountdown();
       if (fromDashboard && message.type === "blocking-settings") return dashboard(await tick());
       if (fromDashboard && message.type === "blocking-action") return change(message.action ?? {}, await tick());
       if (fromDashboard && message.type === "blocking-photo") {

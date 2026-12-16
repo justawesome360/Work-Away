@@ -95,9 +95,14 @@ export function formatSchedule(schedule) {
 export function formatTrigger(rule) {
   const { trigger, blockMinutes } = rule;
   if (trigger.kind === "schedule") return formatSchedule(trigger.schedule);
-  const begins = trigger.kind === "time" ? "After " + duration(trigger.minutes * MINUTE) + " of browsing"
+  const begins = trigger.kind === "time" ? "After " + duration(trigger.minutes * MINUTE) +
+    (trigger.countMode === "continuous" ? " in one visit" : " across visits")
     : trigger.count + (trigger.count === 1 ? " launch" : " launches") + " in " + duration(trigger.minutes * MINUTE);
-  return begins + " · block for " + duration(blockMinutes * MINUTE);
+  const reset = trigger.countMode === "continuous"
+    ? trigger.resetMinutes ? " · resets after " + duration(trigger.resetMinutes * MINUTE) + " away"
+      : " · resets when you leave"
+    : "";
+  return begins + " · block for " + duration(blockMinutes * MINUTE) + reset;
 }
 
 export async function preparePhoto(file) {

@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  checkCode, createCode, defaultOptions, matchesRule, MINUTE, permissionsFor, readLock, readRule, readTargets,
-  scheduleAt, webUrl,
+  checkCode, createCode, defaultOptions, matchesRule, MINUTE, permissionsFor, readCodeLength, readLock, readOptions,
+  readRule, readTargets, restoreCodeOptions, scheduleAt, webUrl,
 } from "../extension/blocking/rules.js";
+import { codeChangeGate, mayConfirmCodeLength, waitUntil } from "../extension/blocking/code-length.js";
 import {
   advanceBlocking, blockingStatuses, blocksFor, createState, launchSignal, locksFor, nextBlockingEvent,
   pausedCycle, ruleStatus,
@@ -62,6 +63,47 @@ test("one browsing budget follows a group, survives a tab switch and covers ever
   assert.equal(blocksFor(webUrl("https://example.com/new"), statuses, allowed(state)).length, 1);
   assert.equal(blocksFor(webUrl("https://videos.test/feed?q=1"), statuses, allowed(state)).length, 0);
   assert.equal(state.last, null);
+});
+
+test("all-at-once rules reset on leaving, but switching directly within a group counts as one visit", () => {
+  const one = rule({ trigger: { kind: "time", minutes: 5, countMode: "continuous", resetMinutes: 0 } });
+  let state = observe(withRules(one), start);
+  state = observe(state, start + 20_000, { foreground: "https://videos.test/feed?q=1#top" });
+  assert.equal(status(state, start + 20_000).used, 20_000);
+  state = observe(state, start + 30_000, { foreground: "https://other.test" });
+  assert.equal(status(state, start + 30_000).used, 0);
+  state = observe(state, start + 31_000);
+  state = observe(state, start + 33_000);
+  assert.equal(status(state, start + 33_000).used, 2_000);
+});
+
+test("a short absence preserves the visit, and leaving for the full grace period resets it", () => {
+  const one = rule({ trigger: { kind: "time", minutes: 5, countMode: "continuous", resetMinutes: 2 } });
+  let state = observe(withRules(one), start);
+  const left = start + 40_000;
+  const away = observe(state, left, { foreground: "https://other.test" });
+  const reset = left + 2 * MINUTE;
+  assert.equal(status(away, left).used, 40_000);
+  assert.equal(status(away, left).resetAt, reset);
+  assert.equal(nextBlockingEvent(away, blockingStatuses(away, left), left), reset);
+  state = observe(away, left + MINUTE);
+  assert.equal(status(state, left + MINUTE).used, 40_000);
+  assert.equal(status(state, left + MINUTE).resetAt, undefined);
+  state = observe(away, reset);
+  assert.equal(status(state, reset).used, 0);
+  state = observe(state, reset + 2_000);
+  assert.equal(status(state, reset + 2_000).used, 2_000);
+});
+
+test("an interrupted browser session is time away for all-at-once rules", () => {
+  const one = rule({ trigger: { kind: "time", minutes: 5, countMode: "continuous", resetMinutes: 2 } });
+  const ready = observe(observe(withRules(one), start), start + 30_000);
+  assert.equal(status(ready, start + 30_000).used, 30_000);
+  const beganAgain = start + 3 * MINUTE;
+  const reopened = observe(ready, beganAgain, { session: "reopened" });
+  assert.equal(status(reopened, beganAgain).used, 0);
+  const cumulative = observe(observe(withRules(rule()), start), start + 30_000);
+  assert.equal(status(observe(cumulative, beganAgain, { session: "reopened" }), beganAgain).used, 30_000);
 });
 
 test("pause clears a running block and gives the browsing counter a fresh start", () => {
@@ -171,4 +213,31 @@ test("emergency challenge length is honored and answers must match the current u
   assert.equal(checkCode(challenge, { id: "one", code: code.toLowerCase() }, start), true);
   assert.equal(checkCode(challenge, { id: "two", code }, start), false);
   assert.equal(checkCode(challenge, { id: "one", code }, start + MINUTE), false);
+});
+
+test("the unlock code length caps at 50 and cannot be changed by saving general options", () => {
+  const defaults = defaultOptions();
+  assert.equal(readCodeLength(50), 50);
+  assert.throws(() => readCodeLength(51), /4 to 50/);
+  assert.equal(restoreCodeOptions({ ...defaults, codeLength: 64 }).codeLength, 50);
+  assert.equal(readOptions({ ...defaults, codeLength: 4 }, defaults, start).codeLength, defaults.codeLength);
+});
+
+test("active code length changes can require waiting, a current code, or either", () => {
+  const policy = { whenIdle: true, whileActive: true, confirmation: "wait", waitMinutes: 2 };
+  const change = { id: "pending", length: 8, since: start, challenge: { id: "pending", code: "H4ABCD23", expires: start + 5 * MINUTE } };
+  assert.equal(codeChangeGate(policy, true, false), "wait");
+  assert.equal(codeChangeGate(policy, false, false), "immediate");
+  assert.equal(codeChangeGate({ ...policy, whenIdle: false }, false, false), "closed");
+  assert.equal(codeChangeGate({ ...policy, whileActive: false }, true, false), "closed");
+  assert.equal(codeChangeGate({ ...policy, whileActive: false }, true, true), "immediate");
+  const after = waitUntil(change, policy);
+  assert.equal(mayConfirmCodeLength("wait", change, policy, change.challenge.code, after - 1), false);
+  assert.equal(mayConfirmCodeLength("wait", change, policy, "", after), true);
+  assert.equal(mayConfirmCodeLength("code", change, policy, "wrong", after), false);
+  assert.equal(mayConfirmCodeLength("code", change, policy, change.challenge.code, start + 1), true);
+  assert.equal(mayConfirmCodeLength("code", change, policy, change.challenge.code, change.challenge.expires), false);
+  assert.equal(mayConfirmCodeLength("either", change, policy, change.challenge.code, start + 1), true);
+  assert.equal(mayConfirmCodeLength("either", change, policy, "", after), true);
+  assert.equal(mayConfirmCodeLength("closed", change, policy, change.challenge.code, after), false);
 });

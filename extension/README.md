@@ -108,9 +108,11 @@ Under **Backups → Activity exports**, choose the date range and CSV format. Tu
 
 Open **Blocking → New blocker**. Enter one domain or full URL per line. A domain such as `example.com` includes its subdomains. A URL such as `https://example.com/feed?view=popular` matches that exact address, including its path, query, and fragment. Entries in one blocker share a single counter and schedule. Enable the blocker and grant access to its websites.
 
-- **After a browsing time limit** adds time from focused, matching tabs across the group. Switching tabs stops the counter until you return to a matching page. A covered page adds no time. Set how long the overlay stays up once the limit is reached.
+- **After a browsing time limit** counts focused time on sites in the rule. **Cumulative across visits** keeps the time you used when you leave and come back. **All at once** starts fresh after you spend the chosen number of minutes away from every site in the group. Set the grace period to 0 to reset as soon as you leave. For example, with a five-minute limit and a two-minute grace period, returning after one minute leaves you with your previous progress. Returning after two minutes gives you the full five minutes again.
 - **After a number of launches** counts completed page loads and reloads in a rolling window. Switching to an already open tab does not count. Navigation within a page can count when it enters an exact URL rule. On the launch that reaches the limit, the overlay starts for the duration you set.
 - **On a schedule** applies the overlay during the chosen local hours and days. A Friday window from 10 PM to 2 AM carries into Saturday morning. Choose matching times for a full day starting at that time.
+
+Click the Work & Away icon in your browser toolbar to see how much browsing time remains or when a scheduled block starts for the current site.
 
 The overlay covers the website without closing its tab. Use **Open Blocking** on the overlay, or open the dashboard from the toolbar, to manage your rules. **Pause** stops one blocker for the duration you choose. Browsing and launch counters start from zero afterward. If a schedule is in progress when the pause ends, that occurrence is skipped and the next window applies.
 
@@ -118,7 +120,9 @@ The overlay covers the website without closing its tab. Use **Open Blocking** on
 
 In **Editing locks and overlay appearance**, choose whether an active blocker allows edits, locks only itself, or locks every blocker. A rule can override that default. Add an independent **Editing lock** globally or on a specific rule to lock changes for a duration, during scheduled local hours, or until emergency unlock. These locks cover editing, pausing, disabling, and deleting the affected blockers.
 
-**Emergency unlock** shows a random code of the length you set (4–64 letters and numbers). Type it to open editing. You can then pause, disable, or change individual blockers. The code expires after five minutes. **Re-lock everything** restores the configured editing locks, and restarting your browser also restores them. Your changes made during the unlock are saved.
+**Emergency unlock** shows a random code of the length you set (4–50 letters and numbers). Type it to open editing. You can then pause, disable, or change individual blockers. The code expires after five minutes. **Re-lock everything** restores the configured editing locks, and restarting your browser also restores them. Your changes made during the unlock are saved.
+
+Use **Change code length** in the Emergency unlock card. Under **Editing locks and overlay appearance**, choose whether length changes are allowed when no blocker is active and while a block is active. During a block, you can allow immediate confirmation, require a wait, require typing a random code at the current length, or allow either the wait or the code. The wait starts when you choose a new length and continue. The same request can be reopened while the browser is running. To change the policy itself during an active block, first use Emergency unlock.
 
 ### Overlay appearance
 

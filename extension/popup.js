@@ -24,6 +24,18 @@ let observedAt;
 const renderOfflineClock = bindOfflineClock(update, () => openPage("offline-clock-settings"));
 const renderCalls = bindCalls({ root: byId("calls-root"), reload: update, compact: true });
 
+function paintBlocking(countdown) {
+  byId("popup-block-countdown").hidden = !countdown;
+  if (!countdown) return;
+  const remaining = duration(Math.ceil(countdown.remaining / 1000) * 1000, true);
+  const name = byId("popup-block-name");
+  name.textContent = name.title = countdown.name;
+  let label = remaining + " of browsing before block";
+  if (countdown.kind === "schedule") label = "Scheduled block in " + remaining;
+  else if (countdown.running) label = "Blocks in " + remaining;
+  byId("popup-block-time").textContent = label;
+}
+
 function paint(data) {
   paintPopupFocus(data.focus);
   renderPopupGoal(data, period === "today");
@@ -85,10 +97,14 @@ async function update() {
   const requested = period;
   const today = localDay();
   try {
-    const data = requested === "week"
-      ? await send("report", { from: offsetDay(today, -6), to: today, live: true })
-      : await send("day", { day: today });
-    if (!changing && requested === period) paint(data);
+    const [data, blocking] = await Promise.all([
+      requested === "week" ? send("report", { from: offsetDay(today, -6), to: today, live: true }) : send("day", { day: today }),
+      send("blocking-popup").catch(() => null),
+    ]);
+    if (!changing && requested === period) {
+      paint(data);
+      paintBlocking(blocking?.countdown);
+    }
   } catch (error) {
     byId("status").textContent = error.message;
   } finally {
@@ -132,6 +148,7 @@ async function openPage(page) {
 
 byId("open-dashboard").addEventListener("click", () => openPage("overview"));
 byId("open-blocking").addEventListener("click", () => openPage("blocking"));
+byId("popup-block-manage").addEventListener("click", () => openPage("blocking"));
 byId("open-timeline").addEventListener("click", () => openPage("timeline"));
 byId("settings-link").addEventListener("click", () => openPage("popup-settings"));
 byId("open-backup").addEventListener("click", () => openPage("history-settings"));

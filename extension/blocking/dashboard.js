@@ -1,7 +1,8 @@
 import { bundledThemeGroups } from "../bundled-themes.js";
 import { appearanceUpdates, readAppearance } from "../history.js";
 import { calendarTime, duration, element, send } from "../view.js";
-import { MINUTE, permissionsFor, readTargets } from "./rules.js";
+import { MAX_CODE_LENGTH, MINUTE, permissionsFor, readTargets } from "./rules.js";
+import { bindCodeLength } from "./code-length-ui.js";
 import {
   formatTrigger, lockFields, paintLock, preparePhoto, readFormLock, readFormSchedule, reveal,
   scheduleFields, setFormSchedule, showLock, value,
@@ -22,14 +23,23 @@ const layout = [
   '<div class="blocking-heading"><div><h2 id="blocking-recovery-title">Emergency unlock</h2>',
   '<p class="field-help" id="blocking-recovery-help">Type a random code to edit or pause locked blockers.</p></div>',
   '<button class="button secondary" type="button" id="blocking-unlock" disabled>Emergency unlock</button>',
-  '<button class="button primary" type="button" id="blocking-relock" hidden>Re-lock everything</button></div></section>',
+  '<button class="button primary" type="button" id="blocking-relock" hidden>Re-lock everything</button></div>',
+  '<div class="blocking-heading blocking-code-controls"><p class="field-help" id="blocking-code-status"></p>',
+  '<button class="button secondary small" type="button" id="blocking-code-length" disabled>Change code length</button></div></section>',
   '<details class="card settings-card blocking-settings">',
   '<summary>Editing locks and overlay appearance</summary>',
   '<form class="blocking-form" id="blocking-options">',
   '<fieldset id="blocking-option-fields" disabled>',
   '<label>When a blocker is active<select name="activePolicy">' + activeOptions + '</select></label>',
   lockFields(),
-  '<label>Emergency code length<input name="codeLength" type="number" min="4" max="64" step="1" required></label>',
+  '<fieldset class="settings-block" id="blocking-code-policy"><legend>Changing emergency code length</legend>',
+  '<label class="check-label"><input name="changeWhenIdle" type="checkbox">Allow changes when no blocker is active</label>',
+  '<label class="check-label"><input name="changeWhileActive" type="checkbox">Allow changes while blockers are active</label>',
+  '<label id="blocking-code-confirmation">Confirmation during a block<select name="codeConfirmation">',
+  '<option value="immediate">Allow immediately</option><option value="wait">Wait before confirming</option>',
+  '<option value="code">Enter the current code</option><option value="either">Wait or enter the current code</option></select></label>',
+  '<label id="blocking-code-wait">Minutes before confirmation<input name="codeWait" type="number" min="1" max="1440" step="1" required></label>',
+  '<p class="form-help">This policy can be edited when no block is active or after emergency unlock.</p></fieldset>',
   '<div class="settings-block"><h3>Overlay appearance</h3>',
   '<label class="check-label"><input type="checkbox" name="syncAppearance" checked>Sync with main appearance settings</label>',
   '<label>Independent appearance<select name="preset"><option value="">Default preset</option></select></label>',
@@ -48,7 +58,11 @@ const ruleEditor = [
   '<p class="form-help">One per line. A domain includes its subdomains. A full URL matches the exact path, query and fragment.</p>',
   '<label>Start blocking<select name="trigger"><option value="time">After a browsing time limit</option>',
   '<option value="launches">After a number of launches</option><option value="schedule">On a schedule</option></select></label>',
-  '<fieldset data-trigger="time"><label>Browsing minutes before blocking<input name="browsing" type="number" min="1" max="10080" required></label></fieldset>',
+  '<fieldset data-trigger="time"><label>Browsing minutes before blocking<input name="browsing" type="number" min="1" max="10080" required></label>',
+  '<label>How time adds up<select name="countMode"><option value="cumulative">Cumulative across visits</option>',
+  '<option value="continuous">All at once</option></select></label>',
+  '<p class="form-help" id="blocking-count-help"></p>',
+  '<label id="blocking-reset-minutes">Reset after this many minutes away<input name="resetMinutes" type="number" min="0" max="10080" step="1" required></label></fieldset>',
   '<fieldset data-trigger="launches"><div class="blocking-fields"><label>Number of launches<input name="launches" type="number" min="1" max="200" required></label>',
   '<label>Within this many minutes<input name="launchWindow" type="number" min="1" max="10080" required></label></div></fieldset>',
   '<fieldset data-trigger="schedule">', scheduleFields("trigger"), '</fieldset>',
@@ -91,15 +105,20 @@ async function requestGrant(targets) {
 
 function optionsFrom(form) {
   return { activePolicy: value(form, "activePolicy").value, editLock: readFormLock(form),
-    codeLength: value(form, "codeLength").valueAsNumber, syncAppearance: value(form, "syncAppearance").checked,
+    codeLengthPolicy: { whenIdle: value(form, "changeWhenIdle").checked, whileActive: value(form, "changeWhileActive").checked,
+      confirmation: value(form, "codeConfirmation").value, waitMinutes: value(form, "codeWait").valueAsNumber || 5 },
+    syncAppearance: value(form, "syncAppearance").checked,
     preset: value(form, "preset").value };
 }
 
 function ruleFrom(form) {
   const kind = value(form, "trigger").value;
   const trigger = { kind };
-  if (kind === "time") trigger.minutes = value(form, "browsing").valueAsNumber;
-  else if (kind === "launches") {
+  if (kind === "time") {
+    trigger.minutes = value(form, "browsing").valueAsNumber;
+    trigger.countMode = value(form, "countMode").value;
+    if (trigger.countMode === "continuous") trigger.resetMinutes = value(form, "resetMinutes").valueAsNumber;
+  } else if (kind === "launches") {
     trigger.count = value(form, "launches").valueAsNumber;
     trigger.minutes = value(form, "launchWindow").valueAsNumber;
   } else trigger.schedule = readFormSchedule(form, "trigger");
@@ -116,6 +135,8 @@ function configureEditor(form, rule) {
   value(form, "targets").value = rule?.targets.map(target => target.value).join("\n") ?? "";
   value(form, "trigger").value = kind;
   value(form, "browsing").value = kind === "time" ? rule?.trigger.minutes ?? 15 : 15;
+  value(form, "countMode").value = rule?.trigger.countMode ?? "cumulative";
+  value(form, "resetMinutes").value = rule?.trigger.resetMinutes ?? 0;
   value(form, "launches").value = kind === "launches" ? rule.trigger.count : 3;
   value(form, "launchWindow").value = kind === "launches" ? rule.trigger.minutes : 60;
   value(form, "onActive").value = rule?.onActive ?? "default";
@@ -167,7 +188,7 @@ export function bindBlocking(root) {
     '<form class="blocking-form"><h2 id="blocking-unlock-heading">Emergency unlock</h2>',
     '<p class="field-help">Enter this code to temporarily unlock edits. Active overlays stay in place until you pause or change their blockers.</p>',
     '<code class="blocking-code" id="blocking-random-code"></code>',
-    '<label>Unlock code<input name="unlockCode" type="text" maxlength="64" required autocapitalize="characters" spellcheck="false" autocomplete="off" aria-describedby="blocking-random-code"></label>',
+    `<label>Unlock code<input name="unlockCode" type="text" maxlength="${MAX_CODE_LENGTH}" required autocapitalize="characters" spellcheck="false" autocomplete="off" aria-describedby="blocking-random-code"></label>`,
     '<p class="alert" role="alert" hidden></p><div class="blocking-actions">',
     '<button type="button" class="button subtle" data-close>Cancel</button>',
     '<button type="button" class="button secondary" id="blocking-new-code">New code</button>',
@@ -188,6 +209,7 @@ export function bindBlocking(root) {
   let listKey = "";
   let presetList = [];
   const meters = new Map();
+  const renderCodeLength = bindCodeLength({ button: get("code-length"), status: get("code-status"), act, say });
 
   function say(message, error = false) {
     const status = get("feedback");
@@ -234,15 +256,28 @@ export function bindBlocking(root) {
     if (key !== paintedOptions) {
       paintedOptions = key;
       value(options, "activePolicy").value = settings.activePolicy;
-      value(options, "codeLength").value = settings.codeLength;
+      value(options, "changeWhenIdle").checked = settings.codeLengthPolicy.whenIdle;
+      value(options, "changeWhileActive").checked = settings.codeLengthPolicy.whileActive;
+      value(options, "codeConfirmation").value = settings.codeLengthPolicy.confirmation;
+      value(options, "codeWait").value = settings.codeLengthPolicy.waitMinutes;
       value(options, "syncAppearance").checked = settings.syncAppearance;
       paintLock(options, settings.editLock);
       presets(settings.preset);
     }
     get("option-fields").disabled = data.optionsLocked;
+    get("code-policy").disabled = data.activeBlock && !data.unlocked;
+    showCodePolicy();
     value(options, "preset").disabled = value(options, "syncAppearance").checked;
     if (data.optionsLocked) get("options-note").textContent = "Blocked by an editing lock. Use Emergency unlock to change these settings.";
     else if (get("options-note").textContent.startsWith("Blocked by an editing lock")) get("options-note").textContent = "";
+  }
+
+  function showCodePolicy() {
+    const active = value(options, "changeWhileActive").checked;
+    const confirmation = value(options, "codeConfirmation");
+    get("code-confirmation").hidden = confirmation.disabled = !active;
+    const wait = active && ["wait", "either"].includes(confirmation.value);
+    get("code-wait").hidden = value(options, "codeWait").disabled = !wait;
   }
 
   async function act(action) {
@@ -343,6 +378,8 @@ export function bindBlocking(root) {
         progress.max = rule.trigger.minutes * MINUTE;
         progress.value = rule.used;
         countdown.textContent = duration(rule.used, true) + " of " + duration(progress.max) + " used";
+        if (rule.resetAt > data.at) countdown.textContent += " · Resets in " +
+          duration(Math.ceil((rule.resetAt - data.at) / 1000) * 1000, true);
       } else if (count && rule.trigger.kind === "launches") {
         progress.max = rule.trigger.count;
         progress.value = rule.launches;
@@ -365,6 +402,7 @@ export function bindBlocking(root) {
       ? "Adjust the blockers you need, then re-lock everything. Restarting the browser restores locks too."
       : "Type a random code to edit or pause locked blockers.";
     paintOptions();
+    renderCodeLength(data);
     const key = JSON.stringify([data.revision, data.unlocked, data.rules.map(rule =>
       [rule.mode, rule.until, rule.granted, rule.lock])]);
     if (key !== listKey) {
@@ -409,6 +447,11 @@ export function bindBlocking(root) {
     reveal(form, "[data-trigger]", kind);
     const scheduled = kind === "schedule";
     editor.querySelector("#blocking-duration").hidden = value(form, "blockMinutes").disabled = scheduled;
+    const continuous = value(form, "countMode").value === "continuous";
+    editor.querySelector("#blocking-reset-minutes").hidden = value(form, "resetMinutes").disabled = !continuous;
+    editor.querySelector("#blocking-count-help").textContent = continuous
+      ? "Time stops when you leave the site or group. Set the time away that resets the visit, or enter 0 to reset immediately."
+      : "Time carries over when you leave and come back. Sites in a group share one timer.";
     showLock(form);
   }
 
@@ -556,6 +599,7 @@ export function bindBlocking(root) {
 
   options.addEventListener("change", () => {
     showLock(options);
+    showCodePolicy();
     value(options, "preset").disabled = value(options, "syncAppearance").checked;
   });
   options.addEventListener("submit", async event => {

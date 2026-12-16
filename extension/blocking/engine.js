@@ -13,7 +13,9 @@ export function ruleStatus(rule, cycle, at) {
     return end ? { mode: "blocked", until: end } : { mode: "waiting", next };
   }
   if (cycle?.blockUntil > at) return { mode: "blocked", until: cycle.blockUntil };
-  return { mode: "ready", used: cycle?.used ?? 0, launches: cycle?.launches?.length ?? 0 };
+  const resetAt = awayDeadline(rule, cycle);
+  return { mode: "ready", used: resetAt !== undefined && resetAt <= at ? 0 : cycle?.used ?? 0,
+    launches: cycle?.launches?.length ?? 0, ...(resetAt > at ? { resetAt } : {}) };
 }
 
 export function lockStatus(lock, at) {
@@ -51,11 +53,18 @@ export function blocksFor(url, statuses, allowed) {
     .sort((a, b) => b.until - a.until);
 }
 
+function awayDeadline(rule, cycle) {
+  if (rule.trigger.countMode === "continuous" && cycle?.awaySince !== undefined) {
+    return cycle.awaySince + rule.trigger.resetMinutes * MINUTE;
+  }
+}
+
 function cleanCycle(cycle, rule, at) {
   if (!cycle) return {};
   if (cycle.blockUntil && cycle.blockUntil <= at) return {};
   if (cycle.skipUntil && cycle.skipUntil <= at) return {};
   if (cycle.pauseUntil && cycle.pauseUntil <= at) return cycle.skipUntil > at ? { skipUntil: cycle.skipUntil } : {};
+  if (awayDeadline(rule, cycle) <= at) return {};
   if (cycle.launches?.length) {
     const earliest = at - rule.trigger.minutes * MINUTE;
     const launches = cycle.launches.filter(time => time > earliest && time <= at);
@@ -71,6 +80,7 @@ export function advanceBlocking(state, { at, foreground, launch, exactOnly, sess
   const previous = state.last;
   const elapsed = previous?.session === session ? at - previous.at : 0;
   const credit = elapsed > 0 && elapsed <= 90_000 ? elapsed : 0;
+  const interrupted = previous && (previous.session !== session || elapsed < 0 || elapsed > 90_000);
   const launchUrl = webUrl(launch);
   const cycles = {};
   let changed = false;
@@ -79,6 +89,10 @@ export function advanceBlocking(state, { at, foreground, launch, exactOnly, sess
     if (!rule.enabled) continue;
     const old = state.cycles[rule.id];
     let cycle = cleanCycle(old, rule, at);
+    if (interrupted && cycle.used && rule.trigger.countMode === "continuous" && previouslyRunning.has(rule.id)) {
+      const awaySince = Math.min(previous.at, at);
+      cycle = cleanCycle({ ...cycle, awaySince }, rule, at);
+    }
     if (rule.trigger.kind === "time" && credit && previouslyRunning.has(rule.id) && allowed.has(rule.id)
         && ruleStatus(rule, cycle, at).mode === "ready") {
       const used = (cycle.used ?? 0) + credit;
@@ -103,6 +117,18 @@ export function advanceBlocking(state, { at, foreground, launch, exactOnly, sess
   const running = blocksFor(url, current, allowed).length ? [] : current
     .filter(({ rule, mode }) => mode === "ready" && rule.trigger.kind === "time" && allowed.has(rule.id) && matchesRule(rule, url))
     .map(({ rule }) => rule.id);
+  for (const { rule } of current) {
+    const cycle = cycles[rule.id];
+    if (rule.trigger.countMode !== "continuous" || !cycle?.used) continue;
+    if (running.includes(rule.id)) {
+      if (cycle.awaySince === undefined) continue;
+      cycles[rule.id] = { used: cycle.used };
+    } else if (cycle.awaySince === undefined) {
+      if (rule.trigger.resetMinutes) cycles[rule.id] = { ...cycle, awaySince: at };
+      else delete cycles[rule.id];
+    } else continue;
+    changed = true;
+  }
   const last = running.length ? { at, session, running } : null;
   if (last || previous) changed = true;
   return changed ? { ...next, last } : state;
@@ -120,9 +146,10 @@ export function nextBlockingEvent(state, statuses, at) {
   const consider = candidate => {
     if (candidate > at) next = Math.min(next, candidate);
   };
-  for (const { rule, mode, until, next: start, used } of statuses) {
+  for (const { rule, mode, until, next: start, used, resetAt } of statuses) {
     consider(until);
     consider(start);
+    consider(resetAt);
     if (mode === "ready" && state.last?.running.includes(rule.id)) {
       consider(at + rule.trigger.minutes * MINUTE - used);
     }

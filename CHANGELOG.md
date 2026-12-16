@@ -6,6 +6,8 @@
 - Settings, Appearance, and Layout start with their panels collapsed. Open panels individually, expand or collapse them all, or jump to a panel from the sidebar.
 - **Accounting** brings Pay, Patterns, and Meetings together. Existing dashboard links still open the matching view.
 - Add hourly rates with effective dates, download current or saved timesheets as CSV, and record gross payments against submitted estimates.
+- Timed blockers can add time across visits or reset after you leave for a configurable grace period. The toolbar popup shows when a browsing limit or scheduled block will take effect for the current site.
+- Emergency codes can be 4–50 characters. Set when the length can change and whether an active block requires a delay, the current code, or either.
 
 ## 3.0.0
 
