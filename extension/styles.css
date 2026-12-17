@@ -838,7 +838,7 @@ dialog::backdrop { background: #0d0c26a2; }
 .popup-panels[data-translucent-panels] .popup-status { color: var(--panel-muted); }
 .popup-block-countdown { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 12px; }
 .popup-block-countdown > div { min-width: 0; }
-#popup-block-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:is(#popup-block-name, #popup-block-ended-name) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #popup-block-time { font-variant-numeric: tabular-nums; }
 .popup-block-countdown button { flex: none; }
 .popup-status #status { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.2; }

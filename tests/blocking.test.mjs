@@ -5,6 +5,9 @@ import {
   readRule, readTargets, restoreCodeOptions, scheduleAt, webUrl,
 } from "../extension/blocking/rules.js";
 import { codeChangeGate, mayConfirmCodeLength, waitUntil } from "../extension/blocking/code-length.js";
+import { CHIME_INTERVAL, chimeNames, completionChime, defaultChime, readChime } from "../extension/blocking/alert-options.js";
+import { planNotice } from "../extension/blocking/notices.js";
+import { emergencyUnlocked, individualUnlock, nextUnlockEvent, unlockDeadline } from "../extension/blocking/unlock.js";
 import {
   advanceBlocking, blockingStatuses, blocksFor, createState, launchSignal, locksFor, nextBlockingEvent,
   pausedCycle, ruleStatus,
@@ -29,6 +32,86 @@ function observe(state, at, extra = {}) {
 function status(state, at, blocker = state.rules[0]) {
   return ruleStatus(blocker, state.cycles[blocker.id], at);
 }
+
+test("idle detection preserves an all-at-once visit while other timers can keep counting", () => {
+  const pausing = rule({ trigger: { kind: "time", minutes: 1, countMode: "continuous", resetMinutes: 0, pauseWhileIdle: true } });
+  const running = rule({ trigger: { kind: "time", minutes: 5 } });
+  let state = observe(withRules(pausing, running), start);
+  state = observe(state, start + 20_000, { idle: true });
+  state = observe(state, start + 90_000, { idle: true });
+  assert.equal(status(state, start + 90_000).used, 20_000);
+  assert.equal(status(state, start + 90_000, running).used, 90_000);
+  assert.deepEqual(state.last.idle, [pausing.id]);
+  state = observe(state, start + 100_000);
+  assert.equal(status(state, start + 100_000).used, 20_000);
+  state = observe(state, start + 140_000);
+  assert.equal(status(state, start + 140_000).mode, "blocked");
+});
+
+test("dismissed advance warnings keep their own countdown and never replace an active block", () => {
+  const blocker = rule();
+  const tab = { url: "https://example.com" };
+  let state = withRules(blocker);
+  state.options.notice = { ...state.options.notice, warning: true, warningSeconds: 20, countdown: true, countdownSeconds: 5 };
+  const at = (offset, dismissed = []) => {
+    const timestamp = start + offset;
+    state = observe(state, timestamp);
+    return planNotice(state, blockingStatuses(state, timestamp), allowed(state), tab, dismissed, timestamp);
+  };
+  assert.deepEqual(at(0), { notice: null, nextAt: start + 40_000 });
+  const warning = at(40_000).notice;
+  assert.ok(warning.warning);
+  assert.equal(warning.countdown, false);
+  assert.equal(at(41_000, warning.keys).notice, null);
+  const countdown = at(55_000, warning.keys).notice;
+  assert.equal(countdown.warning, false);
+  assert.ok(countdown.countdown);
+  assert.equal(countdown.deadline, start + MINUTE);
+  assert.deepEqual(at(55_500, [...warning.keys, ...countdown.keys]), { notice: null, nextAt: start + MINUTE });
+  assert.equal(at(60_000), null);
+});
+
+test("launch limits can warn on the last allowed launch and scheduled countdowns use the window start", () => {
+  const tab = { url: "https://example.com" };
+  const launcher = rule({ trigger: { kind: "launches", count: 2, minutes: 60 } });
+  const scheduled = rule({ trigger: { kind: "schedule", schedule: { days: [new Date(start).getDay()], start: "10:01", end: "10:10" } } });
+  let state = withRules(launcher, scheduled);
+  state.options.notice = { ...state.options.notice, warning: true, warningSeconds: 5, countdown: true, countdownSeconds: 10 };
+  state = observe(state, start, { launch: tab.url });
+  const plan = at => planNotice(state, blockingStatuses(state, at), allowed(state), tab, [], at);
+  assert.equal(plan(start).notice.kind, "launches");
+  assert.equal(plan(start).notice.countdown, false);
+  assert.equal(plan(start + 50_000).notice.kind, "schedule");
+  assert.equal(plan(start + 50_000).notice.deadline, start + MINUTE);
+});
+
+test("timed unlocks expire independently and only opted-in rules can use their own grants", () => {
+  const scoped = rule({ allowIndividualUnlock: true });
+  const locked = rule();
+  const session = { unlocked: true, unlockUntil: unlockDeadline(15, start),
+    ruleUnlocks: { [scoped.id]: unlockDeadline(30, start), [locked.id]: 0 } };
+  assert.equal(unlockDeadline(null, start), 0);
+  assert.throws(() => unlockDeadline(0, start), /unlock period/);
+  assert.equal(nextUnlockEvent(session, start), start + 15_000);
+  assert.equal(emergencyUnlocked(session, start + 15_000), false);
+  assert.equal(individualUnlock(session, locked, start), null);
+  assert.ok(individualUnlock(session, scoped, start + 29_999));
+  assert.equal(individualUnlock(session, scoped, start + 30_000), null);
+  assert.deepEqual(individualUnlock({ ruleUnlocks: { [scoped.id]: 0 } }, scoped, start), { until: 0 });
+});
+
+test("chime settings validate ten sounds and set finite or dismiss-only playback", () => {
+  const defaults = defaultChime();
+  const rules = [rule()];
+  assert.equal(Object.keys(chimeNames).length, 10);
+  const fixed = readChime({ ...defaults, enabled: true, sound: "retro", count: 3 }, defaults);
+  assert.equal(completionChime(rules, fixed, start).until, start + 3 * CHIME_INTERVAL);
+  const duration = readChime({ ...fixed, repeat: "duration", seconds: 60 }, defaults);
+  assert.equal(completionChime(rules, duration, start).until, start + MINUTE);
+  const dismissed = readChime({ ...fixed, repeat: "until-dismissed" }, defaults);
+  assert.equal(completionChime(rules, dismissed, start).until, 0);
+  assert.throws(() => readChime({ ...defaults, sound: "unknown" }, defaults), /chime sound/);
+});
 
 test("domain and exact URL rules scope matches and permission grants", () => {
   const social = rule();

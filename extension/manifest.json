@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Work & Away",
   "description": "Track work and breaks, set goals, and block distracting websites on your own terms.",
-  "version": "3.2.0",
+  "version": "3.3.0",
   "minimum_chrome_version": "120",
   "permissions": ["alarms", "idle", "offscreen", "storage", "tabs"],
   "optional_permissions": ["notifications", "nativeMessaging", "scripting"],
@@ -28,7 +28,7 @@
   },
   "web_accessible_resources": [
     {
-      "resources": ["blocking/overlay.html"],
+      "resources": ["blocking/overlay.html", "blocking/notice.html"],
       "matches": ["https://*/*", "http://*/*"]
     }
   ],

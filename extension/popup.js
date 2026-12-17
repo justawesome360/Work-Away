@@ -37,7 +37,9 @@ chrome.storage.local.onChanged.addListener(({ widgetBoard }) => {
   if (widgetBoard) setWidgetMotion(widgetBoard.newValue);
 });
 
-function paintBlocking(countdown) {
+function paintBlocking({ countdown, chime } = {}) {
+  byId("popup-block-chime").hidden = !chime;
+  byId("popup-block-ended-name").textContent = chime?.name ?? "";
   byId("popup-block-countdown").hidden = !countdown;
   if (!countdown) return;
   const remaining = duration(Math.ceil(countdown.remaining / 1000) * 1000, true);
@@ -117,7 +119,7 @@ async function update() {
     ]);
     if (!changing && requested === period) {
       paint(data);
-      paintBlocking(blocking?.countdown);
+      paintBlocking(blocking ?? undefined);
     }
   } catch (error) {
     byId("status").textContent = error.message;
@@ -163,6 +165,18 @@ async function openPage(page) {
 byId("open-dashboard").addEventListener("click", () => openPage("overview"));
 byId("open-blocking").addEventListener("click", () => openPage("blocking"));
 byId("popup-block-manage").addEventListener("click", () => openPage("blocking"));
+byId("popup-block-chime-dismiss").addEventListener("click", async event => {
+  const button = event.currentTarget;
+  button.disabled = true;
+  try {
+    await send("blocking-stop-chime");
+    await update();
+  } catch (error) {
+    byId("status").textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+});
 byId("open-widgets").addEventListener("click", () => openPage("widgets"));
 byId("open-timeline").addEventListener("click", () => openPage("timeline"));
 byId("settings-link").addEventListener("click", () => openPage("popup-settings"));

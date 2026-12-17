@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en" class="popup-shell blocking-shell">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Work &amp; Away · Advance notice</title>
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="../customization.css">
+  <link rel="stylesheet" href="blocking.css">
+  <script type="module" src="notice.js"></script>
+</head>
+<body class="blocking-notice">
+  <svg class="glass-color-filters" width="0" height="0" aria-hidden="true" focusable="false">
+    <defs>
+      <filter id="popup-glass-tint" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" /><feColorMatrix type="matrix" /></filter>
+      <filter id="background-glass-tint" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" /><feColorMatrix type="matrix" /></filter>
+    </defs>
+  </svg>
+  <div class="wallpaper" aria-hidden="true"></div>
+  <div class="background-glass" aria-hidden="true"></div>
+  <main class="popup-panels" hidden>
+    <section class="card blocking-notice-card" aria-labelledby="notice-heading">
+      <h1 id="notice-heading">Website block approaching</h1>
+      <p id="notice-name"></p>
+      <p class="field-help" id="notice-message"></p>
+      <div class="blocking-actions">
+        <strong id="notice-countdown"></strong>
+        <button class="button primary small" id="notice-dismiss" type="button">OK</button>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

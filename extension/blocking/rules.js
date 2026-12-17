@@ -1,5 +1,6 @@
 import { atLocalTime, isClockTime } from "../schedule.js";
 import { localDay, offsetDay } from "../tracking.js";
+import { defaultChime, defaultNotice, readChime, readNotice } from "./alert-options.js";
 
 export const MINUTE = 60_000;
 export const MAX_RULES = 50;
@@ -117,13 +118,14 @@ export function defaultOptions() {
   return {
     activePolicy: "allow", editLock: { mode: "none" }, codeLength: 12,
     codeLengthPolicy: { whenIdle: true, whileActive: false, confirmation: "immediate", waitMinutes: 5 },
-    syncAppearance: true, preset: "",
+    syncAppearance: true, preset: "", notice: defaultNotice(), chime: defaultChime(),
   };
 }
 
 export function restoreCodeOptions(saved) {
   const defaults = defaultOptions();
   return {
+    ...defaults,
     ...saved,
     codeLength: Number.isInteger(saved.codeLength) && saved.codeLength >= 4
       ? Math.min(saved.codeLength, MAX_CODE_LENGTH) : defaults.codeLength,
@@ -154,6 +156,8 @@ export function readOptions(value, previous, at) {
     codeLengthPolicy: value.codeLengthPolicy ? readCodeLengthPolicy(value.codeLengthPolicy) : previous.codeLengthPolicy,
     syncAppearance: value.syncAppearance !== false,
     preset,
+    notice: readNotice(value.notice, previous.notice ?? defaultNotice()),
+    chime: readChime(value.chime, previous.chime ?? defaultChime()),
   };
 }
 
@@ -168,6 +172,7 @@ export function readRule(value, previous, at) {
     trigger = {
       kind, minutes: whole(value.trigger.minutes, 1, 10_080, "the browsing limit"), countMode,
       ...(countMode === "continuous" ? { resetMinutes: whole(value.trigger.resetMinutes, 0, 10_080, "the time away before a reset") } : {}),
+      ...(value.trigger.pauseWhileIdle === true ? { pauseWhileIdle: true } : {}),
     };
   } else if (kind === "launches") {
     trigger = { kind, count: whole(value.trigger.count, 1, 200, "the launch limit"),
@@ -183,6 +188,8 @@ export function readRule(value, previous, at) {
     blockMinutes: kind === "schedule" ? 0 : whole(value.blockMinutes, 1, 10_080, "the block duration"),
     message: clean(value.message, 320), photoName: previous?.photoName ?? "",
     onActive: value.onActive, editLock: readLock(value.editLock, previous?.editLock, at),
+    allowIndividualUnlock: value.allowIndividualUnlock === true,
+    chime: ["on", "off"].includes(value.chime) ? value.chime : "default",
   };
 }
 

@@ -1,0 +1,58 @@
+export const MAX_ALERT_SECONDS = 86_400;
+export const NOTICE_LOOKAHEAD = 60_000;
+export const CHIME_INTERVAL = 2400;
+
+export const chimeNames = {
+  glass: "Glass bell", droplets: "Water droplets", digital: "Digital ping", wood: "Wood taps",
+  sunrise: "Sunrise", sparkle: "Sparkle", chord: "Soft chord", chimes: "Wind chimes",
+  retro: "Retro arcade", dusk: "Dusk",
+};
+
+const corners = ["top-left", "top-right", "bottom-left", "bottom-right"];
+
+export const defaultNotice = () => ({
+  warning: false, warningSeconds: 30, countdown: false, countdownSeconds: 10,
+  presentation: "corner", corner: "bottom-right", dismissal: "button", dismissSeconds: 5, syncAppearance: true,
+});
+
+export const defaultChime = () => ({ enabled: false, sound: "glass", repeat: "count", count: 1, seconds: 10 });
+
+function positive(value, max, label) {
+  if (Number.isInteger(value) && value >= 1 && value <= max) return value;
+  throw new Error(`Enter a whole number from 1 to ${max} for ${label}.`);
+}
+
+export function readNotice(value, previous) {
+  if (!value) return previous;
+  const warning = value.warning === true;
+  const countdown = value.countdown === true;
+  const automatic = value.dismissal === "automatic";
+  return {
+    warning, warningSeconds: warning ? positive(value.warningSeconds, MAX_ALERT_SECONDS, "the warning lead in seconds") : previous.warningSeconds,
+    countdown, countdownSeconds: countdown ? positive(value.countdownSeconds, MAX_ALERT_SECONDS, "the countdown lead in seconds") : previous.countdownSeconds,
+    presentation: value.presentation === "modal" ? "modal" : "corner",
+    corner: corners.includes(value.corner) ? value.corner : previous.corner,
+    dismissal: automatic ? "automatic" : "button",
+    dismissSeconds: automatic ? positive(value.dismissSeconds, MAX_ALERT_SECONDS, "the dismissal delay in seconds") : previous.dismissSeconds,
+    syncAppearance: value.syncAppearance === true,
+  };
+}
+
+export function readChime(value, previous) {
+  if (!value) return previous;
+  if (!Object.hasOwn(chimeNames, value.sound)) throw new Error("Choose a chime sound.");
+  if (!["count", "duration", "until-dismissed"].includes(value.repeat)) throw new Error("Choose how the chime repeats.");
+  return {
+    enabled: value.enabled === true, sound: value.sound, repeat: value.repeat,
+    count: value.repeat === "count" ? positive(value.count, 100, "the number of chimes") : previous.count,
+    seconds: value.repeat === "duration" ? positive(value.seconds, MAX_ALERT_SECONDS, "the chime duration in seconds") : previous.seconds,
+  };
+}
+
+export function completionChime(rules, options, at) {
+  if (!rules.length) return null;
+  const { sound, count, repeat, seconds } = options;
+  const until = repeat === "until-dismissed" ? 0 : at + (repeat === "duration" ? seconds * 1000 : count * CHIME_INTERVAL);
+  const name = rules[0].name + (rules.length > 1 ? " + " + (rules.length - 1) + " more" : "");
+  return { id: crypto.randomUUID(), name, sound, started: at, until };
+}

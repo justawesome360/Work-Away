@@ -7,11 +7,18 @@ import {
 } from "./engine.js";
 import { readBlockers, readPhoto, writeBlockers } from "./store.js";
 import { codeChangeGate, mayConfirmCodeLength, needsCode } from "./code-length.js";
+import { completionChime, NOTICE_LOOKAHEAD } from "./alert-options.js";
+import { planNotice, upcomingBlock } from "./notices.js";
+import { emergencyUnlocked, individualUnlock, nextUnlockEvent, unlockDeadline } from "./unlock.js";
+import { sendChime } from "../chime-client.js";
+import { INPUT_IDLE_SECONDS } from "../tracking.js";
 
 const alarmName = "website-blocking";
 const sessionKey = "blockingSession";
 const pageFile = "blocking/page.js";
 const overlayFile = "blocking/overlay.html";
+const advancePageFile = "blocking/notice-page.js";
+const noticeFile = "blocking/notice.html";
 const dashboardFile = "dashboard.html";
 
 export function installBlocking() {
@@ -21,6 +28,8 @@ export function installBlocking() {
   let pending = Promise.resolve();
   let scheduled;
   let screenKey;
+  let deliveredNotice;
+  let playingChime;
   const navigation = new Map();
   const coveredTabs = new Set();
 
@@ -60,11 +69,30 @@ export function installBlocking() {
     return permissions;
   }
 
-  async function foreground() {
-    const window = await chrome.windows.getLastFocused().catch(() => null);
-    if (!window?.focused || window.incognito || await chrome.idle.queryState(15) === "locked") return "";
+  async function foreground(idleEvent) {
+    const [window, idle] = await Promise.all([chrome.windows.getLastFocused().catch(() => null),
+      idleEvent ? Promise.resolve(idleEvent) : chrome.idle.queryState(INPUT_IDLE_SECONDS)]);
+    if (!window?.focused || window.incognito || idle === "locked") return {};
     const [tab] = await chrome.tabs.query({ windowId: window.id, active: true });
-    return tab?.url;
+    return { tab, idle: idle === "idle" };
+  }
+
+  async function sendPage(id, message, file, inject) {
+    const send = () => chrome.tabs.sendMessage(id, message, { frameId: 0 });
+    try {
+      await send();
+      return true;
+    } catch {
+      if (!inject) return false;
+      try {
+        await chrome.scripting.executeScript({ target: { tabId: id }, files: [file] });
+        await send();
+        return true;
+      } catch {
+        // Injection can be refused by browser pages, closed tabs or revoked grants.
+        return false;
+      }
+    }
   }
 
   async function notifyPage(tab, blocks) {
@@ -75,21 +103,7 @@ export function installBlocking() {
     }
     const message = { type: "blocking-curtain", until: blocks[0]?.until ?? 0 };
     if (!message.until) coveredTabs.delete(tab.id);
-    const send = () => chrome.tabs.sendMessage(tab.id, message, { frameId: 0 });
-    try {
-      await send();
-      if (message.until) coveredTabs.add(tab.id);
-    } catch {
-      if (!message.until) return;
-      try {
-        await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: [pageFile] });
-        await send();
-        coveredTabs.add(tab.id);
-      } catch {
-        // Browser stores, managed pages, closed tabs and revoked grants can
-        // refuse injection. Other matching tabs still receive their overlays.
-      }
-    }
+    if (await sendPage(tab.id, message, pageFile, Boolean(message.until)) && message.until) coveredTabs.add(tab.id);
   }
 
   async function syncScreens(statuses, allowed, tab, force = false) {
@@ -108,8 +122,56 @@ export function installBlocking() {
     }
   }
 
-  async function syncAlarm(at, statuses) {
-    const next = nextBlockingEvent(state, statuses, at);
+  async function syncAdvance(tab, plan, at, force) {
+    const id = tab?.id;
+    const near = id !== undefined && plan && (plan.notice || plan.nextAt - at <= NOTICE_LOOKAHEAD);
+    const previous = deliveredNotice;
+    if (previous && (!near || previous.id !== id)) {
+      deliveredNotice = undefined;
+      await sendPage(previous.id, { type: "blocking-advance-page", plan: null }, advancePageFile, false);
+    }
+    if (!near) return null;
+    const key = JSON.stringify(plan);
+    if (force || previous?.id !== id || previous.key !== key) {
+      deliveredNotice = { id, key, plan };
+      if (!await sendPage(id, { type: "blocking-advance-page", plan }, advancePageFile, true)) deliveredNotice = undefined;
+    }
+    return plan;
+  }
+
+  async function syncChime(job) {
+    const key = job?.id ?? null;
+    if (key === playingChime) return;
+    try {
+      await sendChime({ kind: "blocker-chime", job }, Boolean(job));
+      playingChime = key;
+    } catch (error) {
+      console.warn("Couldn’t update the blocker chime", error);
+    }
+  }
+
+  async function finishBlocks(statuses, allowed, at) {
+    const blockEnds = {};
+    const ended = [];
+    const settings = state.options.chime;
+    for (const { rule, mode, until } of statuses) {
+      if (!allowed.has(rule.id)) continue;
+      if (mode === "blocked") blockEnds[rule.id] = until;
+      else if (["ready", "waiting"].includes(mode) && session.blockEnds?.[rule.id] <= at &&
+               (rule.chime === "on" || (rule.chime !== "off" && settings.enabled))) ended.push(rule);
+    }
+    let job = session.chime ?? null;
+    if (job?.until && job.until <= at) job = null;
+    if (ended.length) job = completionChime(ended, settings, at);
+    if (job !== (session.chime ?? null) || JSON.stringify(blockEnds) !== JSON.stringify(session.blockEnds ?? {})) {
+      await saveSession({ ...session, blockEnds, chime: job });
+    }
+    await syncChime(job);
+  }
+
+  async function syncAlarm(at, statuses, noticeWake = Infinity) {
+    const next = Math.min(nextBlockingEvent(state, statuses, at), nextUnlockEvent(session, at),
+      session.chime?.until || Infinity, noticeWake);
     if (next === scheduled) return;
     if (Number.isFinite(next)) await chrome.alarms.create(alarmName, { when: next });
     else if (scheduled !== undefined) await chrome.alarms.clear(alarmName);
@@ -118,50 +180,57 @@ export function installBlocking() {
 
   async function tick(event = {}) {
     const at = Date.now();
-    if (!state.rules.length) {
-      await syncScreens([], new Set(), event.tab, event.force);
-      await syncAlarm(at, []);
-      return { at, statuses: [], allowed: new Set() };
-    }
     const allowed = await allowedRules();
-    const focused = event.noFocus || !allowed.size ? "" : await foreground();
-    const next = advanceBlocking(state, { at, foreground: focused, launch: event.launch,
-      exactOnly: event.exactOnly, session: session.id, allowed });
+    const { tab: focused, idle } = event.noFocus || !allowed.size ? {} : await foreground(event.idle);
+    const next = advanceBlocking(state, { at, foreground: focused?.url, launch: event.launch,
+      exactOnly: event.exactOnly, session: session.id, allowed, idle });
     if (next !== state) {
       await writeBlockers(next);
       state = next;
     }
     const statuses = blockingStatuses(state, at);
-    await syncAlarm(at, statuses);
+    const plan = planNotice(state, statuses, allowed, focused, session.noticeDismissed ?? [], at);
+    const noticeWake = plan?.nextAt - at > NOTICE_LOOKAHEAD ? plan.nextAt - NOTICE_LOOKAHEAD : Infinity;
+    await finishBlocks(statuses, allowed, at);
+    await syncAlarm(at, statuses, noticeWake);
     await syncScreens(statuses, allowed, event.tab, event.force);
-    return { at, statuses, allowed };
+    const notice = await syncAdvance(focused, plan, at, event.force || (focused && event.tab?.id === focused.id));
+    return { at, statuses, allowed, focused, notice, noticeWake };
   }
 
   const hasActiveBlock = ({ statuses, allowed }) =>
     statuses.some(({ rule, mode }) => mode === "blocked" && allowed.has(rule.id));
 
   function lengthGate(snapshot) {
-    return codeChangeGate(state.options.codeLengthPolicy, hasActiveBlock(snapshot), session.unlocked);
+    return codeChangeGate(state.options.codeLengthPolicy, hasActiveBlock(snapshot), emergencyUnlocked(session, snapshot.at));
   }
 
   function dashboard(snapshot) {
     const { at, statuses, allowed } = snapshot;
-    const locks = locksFor(state, statuses, at, session.unlocked);
+    const unlocked = emergencyUnlocked(session, at);
+    const locks = locksFor(state, statuses, at, unlocked);
     return {
-      at, revision: state.revision, options: state.options, unlocked: session.unlocked,
+      at, revision: state.revision, options: state.options, unlocked, unlockUntil: unlocked ? session.unlockUntil : 0,
       activeBlock: hasActiveBlock(snapshot), codeLengthGate: lengthGate(snapshot),
       lock: locks.global, optionsLocked: Boolean(locks.global || Object.keys(locks.individual).length),
-      rules: statuses.map(({ rule, ...status }) => ({
-        ...rule, ...status, granted: allowed.has(rule.id), lock: locks.global ?? locks.individual[rule.id] ?? null,
-      })),
+      chime: session.chime ?? null,
+      rules: statuses.map(({ rule, ...status }) => {
+        const unlock = individualUnlock(session, rule, at);
+        return { ...rule, ...status, granted: allowed.has(rule.id), unlock,
+          idlePaused: state.last?.idle?.includes(rule.id) === true,
+          lock: unlock ? null : locks.global ?? locks.individual[rule.id] ?? null };
+      }),
     };
   }
 
   function requireEditable(action, snapshot) {
     if (action.revision !== state.revision) throw new Error("Blocking changed in another window. Refresh and try again.");
-    const locks = locksFor(state, snapshot.statuses, snapshot.at, session.unlocked);
-    const individual = Object.keys(locks.individual).length;
-    if (locks.global || locks.individual[action.id] || (action.type === "options" && individual)) {
+    const { at, statuses } = snapshot;
+    const locks = locksFor(state, statuses, at, emergencyUnlocked(session, at));
+    const rule = state.rules.find(item => item.id === action.id);
+    const locked = action.type === "options" ? locks.global || Object.keys(locks.individual).length
+      : (locks.global || locks.individual[action.id]) && !individualUnlock(session, rule, at);
+    if (locked) {
       throw new Error("These settings are locked. Wait for the lock to end or use Emergency unlock.");
     }
   }
@@ -225,7 +294,7 @@ export function installBlocking() {
     const next = { ...state, options: { ...state.options, codeLength: readCodeLength(change.length) }, revision: state.revision + 1 };
     await writeBlockers(next);
     state = next;
-    await saveSession({ id: session.id, unlocked: session.unlocked });
+    await saveSession({ ...session, challenge: null, codeLengthChange: null });
     return dashboard(snapshot);
   }
 
@@ -233,19 +302,46 @@ export function installBlocking() {
     const { at } = snapshot;
     if (typeof action.type === "string" && action.type.startsWith("code-length-")) return changeCodeLength(action, snapshot);
     if (action.type === "challenge") {
-      const challenge = newChallenge(crypto.randomUUID(), at);
+      const ruleId = action.ruleId ?? "";
+      if (ruleId && !state.rules.some(rule => rule.id === ruleId && rule.allowIndividualUnlock)) {
+        throw new Error("This blocker requires Emergency unlock.");
+      }
+      const challenge = { ...newChallenge(crypto.randomUUID(), at), ruleId };
       await saveSession({ ...session, challenge });
       return { challenge };
     }
     if (action.type === "unlock") {
-      if (session.challenge?.code.length !== state.options.codeLength || !checkCode(session.challenge, action, at)) {
+      const ruleId = action.ruleId ?? "";
+      if ((session.challenge?.ruleId ?? "") !== ruleId || session.challenge?.code.length !== state.options.codeLength ||
+          !checkCode(session.challenge, action, at)) {
         throw new Error("Enter the displayed code. Request a new code if it expired.");
       }
-      await saveSession({ id: session.id, unlocked: true });
+      const until = unlockDeadline(action.seconds, at);
+      if (ruleId) {
+        if (!state.rules.some(rule => rule.id === ruleId && rule.allowIndividualUnlock)) {
+          throw new Error("This blocker requires Emergency unlock.");
+        }
+        await saveSession({ ...session, challenge: null, ruleUnlocks: { ...session.ruleUnlocks, [ruleId]: until } });
+      } else {
+        await saveSession({ ...session, unlocked: true, unlockUntil: until, challenge: null, codeLengthChange: null });
+      }
+      await syncAlarm(at, snapshot.statuses, snapshot.noticeWake);
       return dashboard(snapshot);
     }
     if (action.type === "relock") {
-      await saveSession({ id: session.id, unlocked: false });
+      if (action.ruleId) {
+        const ruleUnlocks = { ...session.ruleUnlocks };
+        delete ruleUnlocks[action.ruleId];
+        await saveSession({ ...session, ruleUnlocks, challenge: null });
+      } else {
+        await saveSession({ ...session, unlocked: false, unlockUntil: 0, ruleUnlocks: {}, challenge: null, codeLengthChange: null });
+      }
+      await syncAlarm(at, snapshot.statuses, snapshot.noticeWake);
+      return dashboard(snapshot);
+    }
+    if (action.type === "stop-chime") {
+      await stopChime();
+      await syncAlarm(at, snapshot.statuses, snapshot.noticeWake);
       return dashboard(snapshot);
     }
 
@@ -256,7 +352,7 @@ export function installBlocking() {
     let photoId, photo;
     if (action.type === "options") {
       next.options = readOptions(action.options, state.options, at);
-      if (hasActiveBlock(snapshot) && !session.unlocked &&
+      if (hasActiveBlock(snapshot) && !emergencyUnlocked(session, at) &&
           JSON.stringify(state.options.codeLengthPolicy) !== JSON.stringify(next.options.codeLengthPolicy)) {
         throw new Error("Wait for active blocks to end or use Emergency unlock to change the code length policy.");
       }
@@ -270,7 +366,10 @@ export function installBlocking() {
       if (photo !== undefined) rule.photoName = photo?.name ?? "";
       if (current) next.rules[index] = rule;
       else next.rules.push(rule);
-      const cycleKey = row => JSON.stringify([row.enabled, row.trigger, row.targets, row.blockMinutes]);
+      const cycleKey = row => {
+        const { pauseWhileIdle, ...trigger } = row.trigger;
+        return JSON.stringify([row.enabled, trigger, row.targets, row.blockMinutes]);
+      };
       if (!current || cycleKey(current) !== cycleKey(rule)) delete next.cycles[rule.id];
     } else if (!current) {
       throw new Error("This blocker is unavailable.");
@@ -293,6 +392,12 @@ export function installBlocking() {
 
     await writeBlockers(next, photoId, photo);
     state = next;
+    if (current && session.ruleUnlocks && Object.hasOwn(session.ruleUnlocks, current.id) &&
+        !state.rules.some(rule => rule.id === current.id && rule.allowIndividualUnlock)) {
+      const ruleUnlocks = { ...session.ruleUnlocks };
+      delete ruleUnlocks[current.id];
+      await saveSession({ ...session, ruleUnlocks });
+    }
     permissions = undefined;
     return dashboard(await tick());
   }
@@ -320,7 +425,7 @@ export function installBlocking() {
     chrome.tabs.get(id).then(tab => observe({ tab }), () => observe());
   });
   chrome.windows.onFocusChanged.addListener(id => observe({ noFocus: id === chrome.windows.WINDOW_ID_NONE }));
-  chrome.idle.onStateChanged.addListener(value => observe({ noFocus: value === "locked" }));
+  chrome.idle.onStateChanged.addListener(idle => observe({ idle, noFocus: idle === "locked" }));
   chrome.alarms.onAlarm.addListener(({ name }) => {
     if (name === alarmName) scheduled = undefined;
     if (name === alarmName || name === "save-session") observe();
@@ -339,24 +444,24 @@ export function installBlocking() {
 
   async function popupCountdown() {
     const { at, statuses, allowed } = await tick();
-    if (!allowed.size) return {};
+    const chime = session.chime ?? null;
+    if (!allowed.size) return { chime };
     const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
     const url = tab?.incognito ? null : webUrl(tab?.url);
-    if (!url || blocksFor(url, statuses, allowed).length) return {};
+    if (!url || blocksFor(url, statuses, allowed).length) return { chime };
     let countdown;
-    for (const { rule, mode, used, next } of statuses) {
+    for (const status of statuses) {
+      const { rule } = status;
       if (!allowed.has(rule.id) || !matchesRule(rule, url)) continue;
-      const { kind, minutes } = rule.trigger;
-      let candidate;
-      if (kind === "time" && mode === "ready") {
-        candidate = { kind, name: rule.name, remaining: minutes * MINUTE - used,
-          running: state.last?.running.includes(rule.id) === true };
-      } else if (kind === "schedule" && mode === "waiting" && next > at) {
-        candidate = { kind, name: rule.name, remaining: next - at };
-      }
+      const candidate = upcomingBlock(status, state, at);
       if (candidate && (!countdown || candidate.remaining < countdown.remaining)) countdown = candidate;
     }
-    return { countdown };
+    return { countdown, chime };
+  }
+
+  async function stopChime() {
+    if (session.chime) await saveSession({ ...session, chime: null });
+    await syncChime(null);
   }
 
   chrome.runtime.onMessage.addListener((message, sender, respond) => {
@@ -364,18 +469,37 @@ export function installBlocking() {
     const fromDashboard = pageIs(sender, dashboardFile) && !sender.frameId;
     const fromPopup = pageIs(sender, "popup.html") && !sender.frameId;
     const fromOverlay = pageIs(sender, overlayFile) && sender.frameId > 0 && sender.tab?.id !== undefined;
+    const fromNotice = pageIs(sender, noticeFile) && sender.frameId > 0 && sender.tab?.id !== undefined;
     const fromPage = sender.frameId === 0 && sender.tab?.id !== undefined && webUrl(sender.url);
     enqueue(async () => {
       if (fromPopup && message.type === "blocking-popup") return popupCountdown();
+      if (fromPopup && message.type === "blocking-stop-chime") {
+        await stopChime();
+        await tick();
+        return {};
+      }
       if (fromDashboard && message.type === "blocking-settings") return dashboard(await tick());
       if (fromDashboard && message.type === "blocking-action") return change(message.action ?? {}, await tick());
       if (fromDashboard && message.type === "blocking-photo") {
         return { photo: state.rules.some(rule => rule.id === message.id) ? await readPhoto(message.id) : null };
       }
+      if ((fromPage || fromNotice) && ["blocking-advance", "blocking-dismiss-notice"].includes(message.type)) {
+        const tabId = sender.tab.id;
+        const notice = deliveredNotice?.id === tabId ? deliveredNotice.plan.notice : null;
+        if (message.type === "blocking-dismiss-notice" && notice && notice.key === message.key) {
+          const closed = [...new Set([...(session.noticeDismissed ?? []), ...notice.keys])].slice(-150);
+          await saveSession({ ...session, noticeDismissed: closed });
+        }
+        const snapshot = await tick();
+        return { plan: snapshot.focused?.id === tabId ? snapshot.notice : null };
+      }
       if ((!fromPage && !fromOverlay) || !["blocking-cover", "blocking-open"].includes(message.type)) {
         throw new Error("This blocking action is unavailable here.");
       }
       const at = Date.now();
+      if (fromPage && message.type === "blocking-cover" && Object.values(session.blockEnds ?? {}).some(until => until <= at)) {
+        await tick();
+      }
       const matching = blocksFor(webUrl(sender.tab.url), blockingStatuses(state, at), await allowedRules());
       const first = matching[0];
       if (!first) return { until: 0 };

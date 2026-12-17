@@ -3,6 +3,9 @@ import { appearanceUpdates, readAppearance } from "../history.js";
 import { calendarTime, duration, element, send } from "../view.js";
 import { MAX_CODE_LENGTH, MINUTE, permissionsFor, readTargets } from "./rules.js";
 import { bindCodeLength } from "./code-length-ui.js";
+import { alertFields, bindChimePreview, paintAlertFields, paintSeconds, readAlertFields,
+  secondsFields, secondsValue, showAlertFields, showSeconds } from "./alerts-ui.js";
+import { MAX_UNLOCK_SECONDS } from "./unlock.js";
 import {
   formatTrigger, lockFields, paintLock, preparePhoto, readFormLock, readFormSchedule, reveal,
   scheduleFields, setFormSchedule, showLock, value,
@@ -17,6 +20,9 @@ const layout = [
   '<div><h2>Website blockers</h2><p class="field-help">Set a limit for one site or a group. When it starts, a Work &amp; Away overlay covers the page.</p></div>',
   '<button class="button primary" type="button" id="blocking-add" disabled>New blocker</button></section>',
   '<p class="blocking-feedback notice" id="blocking-feedback" role="status" hidden></p>',
+  '<section class="card blocking-recovery blocking-heading" id="blocking-chime" hidden>',
+  '<div><h2>Block ended</h2><p id="blocking-chime-name" class="field-help"></p></div>',
+  '<button class="button secondary small" type="button" id="blocking-stop-chime">Dismiss chime</button></section>',
   '<div class="blocking-list" id="blocking-list"></div>',
   '<p class="card settings-card field-help" id="blocking-empty">Loading blockers…</p>',
   '<section class="card blocking-recovery" id="blocking-recovery">',
@@ -44,6 +50,7 @@ const layout = [
   '<label class="check-label"><input type="checkbox" name="syncAppearance" checked>Sync with main appearance settings</label>',
   '<label>Independent appearance<select name="preset"><option value="">Default preset</option></select></label>',
   '<p class="form-help">Use a bundled theme or choose a preset you customize in <a class="text-link" href="#appearance">Appearance</a>.</p></div>',
+  alertFields,
   '<div class="blocking-actions"><button class="button secondary" type="button" id="blocking-preview-options">Preview overlay</button>',
   '<button class="button primary" type="submit">Save blocking settings</button></div></fieldset>',
   '<p class="save-feedback" id="blocking-options-note" role="status"></p></form></details>',
@@ -62,13 +69,17 @@ const ruleEditor = [
   '<label>How time adds up<select name="countMode"><option value="cumulative">Cumulative across visits</option>',
   '<option value="continuous">All at once</option></select></label>',
   '<p class="form-help" id="blocking-count-help"></p>',
-  '<label id="blocking-reset-minutes">Reset after this many minutes away<input name="resetMinutes" type="number" min="0" max="10080" step="1" required></label></fieldset>',
+  '<label id="blocking-reset-minutes">Reset after this many minutes away<input name="resetMinutes" type="number" min="0" max="10080" step="1" required></label>',
+  '<label class="check-label"><input type="checkbox" name="pauseWhileIdle"> Pause the browsing timer while idle</label></fieldset>',
   '<fieldset data-trigger="launches"><div class="blocking-fields"><label>Number of launches<input name="launches" type="number" min="1" max="200" required></label>',
   '<label>Within this many minutes<input name="launchWindow" type="number" min="1" max="10080" required></label></div></fieldset>',
   '<fieldset data-trigger="schedule">', scheduleFields("trigger"), '</fieldset>',
   '<label id="blocking-duration">Block for this many minutes<input name="blockMinutes" type="number" min="1" max="10080" required></label>',
   '<label>While this blocker is active<select name="onActive"><option value="default">Use the default policy</option>' + activeOptions + '</select></label>',
   lockFields(),
+  '<label class="check-label"><input type="checkbox" name="allowIndividualUnlock"> Allow unlocking just this blocker</label>',
+  '<label>Completion chime<select name="ruleChime"><option value="default">Follow blocking settings</option>',
+  '<option value="on">Always play for this blocker</option><option value="off">Silent for this blocker</option></select></label>',
   '<div class="settings-block"><h3>What to show on the website</h3>',
   '<label>Custom message<textarea name="ruleMessage" rows="2" maxlength="320" placeholder="Take a break."></textarea></label>',
   '<label>Custom photo<input name="photo" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label>',
@@ -108,7 +119,7 @@ function optionsFrom(form) {
     codeLengthPolicy: { whenIdle: value(form, "changeWhenIdle").checked, whileActive: value(form, "changeWhileActive").checked,
       confirmation: value(form, "codeConfirmation").value, waitMinutes: value(form, "codeWait").valueAsNumber || 5 },
     syncAppearance: value(form, "syncAppearance").checked,
-    preset: value(form, "preset").value };
+    preset: value(form, "preset").value, ...readAlertFields(form) };
 }
 
 function ruleFrom(form) {
@@ -117,6 +128,7 @@ function ruleFrom(form) {
   if (kind === "time") {
     trigger.minutes = value(form, "browsing").valueAsNumber;
     trigger.countMode = value(form, "countMode").value;
+    trigger.pauseWhileIdle = value(form, "pauseWhileIdle").checked;
     if (trigger.countMode === "continuous") trigger.resetMinutes = value(form, "resetMinutes").valueAsNumber;
   } else if (kind === "launches") {
     trigger.count = value(form, "launches").valueAsNumber;
@@ -126,6 +138,7 @@ function ruleFrom(form) {
     name: value(form, "ruleName").value, targets: value(form, "targets").value,
     trigger, blockMinutes: value(form, "blockMinutes").valueAsNumber, onActive: value(form, "onActive").value,
     editLock: readFormLock(form), enabled: value(form, "enabled").checked, message: value(form, "ruleMessage").value,
+    allowIndividualUnlock: value(form, "allowIndividualUnlock").checked, chime: value(form, "ruleChime").value,
   };
 }
 
@@ -136,10 +149,13 @@ function configureEditor(form, rule) {
   value(form, "trigger").value = kind;
   value(form, "browsing").value = kind === "time" ? rule?.trigger.minutes ?? 15 : 15;
   value(form, "countMode").value = rule?.trigger.countMode ?? "cumulative";
+  value(form, "pauseWhileIdle").checked = rule?.trigger.pauseWhileIdle === true;
   value(form, "resetMinutes").value = rule?.trigger.resetMinutes ?? 0;
   value(form, "launches").value = kind === "launches" ? rule.trigger.count : 3;
   value(form, "launchWindow").value = kind === "launches" ? rule.trigger.minutes : 60;
   value(form, "onActive").value = rule?.onActive ?? "default";
+  value(form, "allowIndividualUnlock").checked = rule?.allowIndividualUnlock === true;
+  value(form, "ruleChime").value = rule?.chime ?? "default";
   value(form, "blockMinutes").value = rule?.blockMinutes || 30;
   value(form, "enabled").checked = rule?.enabled ?? true;
   value(form, "ruleMessage").value = rule?.message ?? "";
@@ -189,6 +205,9 @@ export function bindBlocking(root) {
     '<p class="field-help">Enter this code to temporarily unlock edits. Active overlays stay in place until you pause or change their blockers.</p>',
     '<code class="blocking-code" id="blocking-random-code"></code>',
     `<label>Unlock code<input name="unlockCode" type="text" maxlength="${MAX_CODE_LENGTH}" required autocapitalize="characters" spellcheck="false" autocomplete="off" aria-describedby="blocking-random-code"></label>`,
+    '<label class="check-label"><input type="checkbox" name="timedUnlock"> Keep unlocked for a set time</label>',
+    secondsFields("unlockTime", "Unlock duration", MAX_UNLOCK_SECONDS),
+    '<p class="field-help">Leave the box unchecked to keep editing unlocked until you re-lock or restart the browser.</p>',
     '<p class="alert" role="alert" hidden></p><div class="blocking-actions">',
     '<button type="button" class="button subtle" data-close>Cancel</button>',
     '<button type="button" class="button secondary" id="blocking-new-code">New code</button>',
@@ -201,6 +220,7 @@ export function bindBlocking(root) {
   let editing;
   let pausing;
   let challenge;
+  let unlocking;
   let photo;
   let photoRequest = 0;
   let previewRequest = 0;
@@ -210,6 +230,7 @@ export function bindBlocking(root) {
   let presetList = [];
   const meters = new Map();
   const renderCodeLength = bindCodeLength({ button: get("code-length"), status: get("code-status"), act, say });
+  bindChimePreview(options, say);
 
   function say(message, error = false) {
     const status = get("feedback");
@@ -262,11 +283,13 @@ export function bindBlocking(root) {
       value(options, "codeWait").value = settings.codeLengthPolicy.waitMinutes;
       value(options, "syncAppearance").checked = settings.syncAppearance;
       paintLock(options, settings.editLock);
+      paintAlertFields(options, settings);
       presets(settings.preset);
     }
     get("option-fields").disabled = data.optionsLocked;
     get("code-policy").disabled = data.activeBlock && !data.unlocked;
     showCodePolicy();
+    showAlertFields(options);
     value(options, "preset").disabled = value(options, "syncAppearance").checked;
     if (data.optionsLocked) get("options-note").textContent = "Blocked by an editing lock. Use Emergency unlock to change these settings.";
     else if (get("options-note").textContent.startsWith("Blocked by an editing lock")) get("options-note").textContent = "";
@@ -322,7 +345,8 @@ export function bindBlocking(root) {
     const progress = element("progress");
     progress.setAttribute("aria-label", "Progress toward blocking " + rule.name);
     metric.append(countdown, progress);
-    meters.set(rule.id, { countdown, progress });
+    const lock = element("p", "blocking-rule-note");
+    meters.set(rule.id, { countdown, progress, lock });
     const actions = element("div", "blocking-actions");
     const edit = button("Edit", () => openEditor(rule));
     const enable = button(rule.enabled ? "Disable" : "Enable", async () => {
@@ -351,6 +375,8 @@ export function bindBlocking(root) {
     }
     pause.hidden = !rule.enabled;
     actions.append(edit, pause, enable, remove);
+    if (rule.lock && rule.allowIndividualUnlock) actions.append(button("Unlock blocker", () => openUnlock(rule)));
+    if (rule.unlock && !data.unlocked) actions.append(button("Re-lock blocker", () => relock(rule)));
     if (rule.enabled && !rule.granted) actions.append(button("Grant site access", async () => {
       try {
         await requestGrant(rule.targets);
@@ -359,14 +385,14 @@ export function bindBlocking(root) {
         say(error.message, true);
       }
     }));
-    const lock = element("p", "blocking-rule-note", lockLabel(rule.lock));
     card.append(heading, sites, element("p", "field-help", formatTrigger(rule)), metric, lock, actions);
     return card;
   }
 
   function paintMeters() {
     for (const rule of data.rules) {
-      const { countdown, progress } = meters.get(rule.id);
+      const { countdown, progress, lock } = meters.get(rule.id);
+      lock.textContent = rule.unlock && !data.unlocked ? unlockLabel(rule.unlock.until) : lockLabel(rule.lock);
       const count = rule.mode === "ready" && rule.granted;
       progress.hidden = !count;
       if (rule.enabled && !rule.granted) countdown.textContent = "Grant access to all sites in this blocker to use it.";
@@ -378,6 +404,7 @@ export function bindBlocking(root) {
         progress.max = rule.trigger.minutes * MINUTE;
         progress.value = rule.used;
         countdown.textContent = duration(rule.used, true) + " of " + duration(progress.max) + " used";
+        if (rule.idlePaused) countdown.textContent += " · Paused while idle";
         if (rule.resetAt > data.at) countdown.textContent += " · Resets in " +
           duration(Math.ceil((rule.resetAt - data.at) / 1000) * 1000, true);
       } else if (count && rule.trigger.kind === "launches") {
@@ -386,6 +413,12 @@ export function bindBlocking(root) {
         countdown.textContent = rule.launches + " of " + progress.max + " launches in the current window";
       } else countdown.textContent = "";
     }
+  }
+
+  function unlockLabel(until) {
+    return until > data.at
+      ? "Re-locks in " + duration(Math.ceil((until - data.at) / 1000) * 1000, true)
+      : "Unlocked until you re-lock or restart the browser.";
   }
 
   function paint() {
@@ -399,12 +432,13 @@ export function bindBlocking(root) {
     get("recovery").toggleAttribute("data-unlocked", data.unlocked);
     get("recovery-title").textContent = data.unlocked ? "Editing unlocked" : "Emergency unlock";
     get("recovery-help").textContent = data.unlocked
-      ? "Adjust the blockers you need, then re-lock everything. Restarting the browser restores locks too."
-      : "Type a random code to edit or pause locked blockers.";
+      ? unlockLabel(data.unlockUntil) : "Type a random code to edit or pause locked blockers.";
+    get("chime").hidden = !data.chime;
+    get("chime-name").textContent = data.chime?.name ?? "";
     paintOptions();
     renderCodeLength(data);
     const key = JSON.stringify([data.revision, data.unlocked, data.rules.map(rule =>
-      [rule.mode, rule.until, rule.granted, rule.lock])]);
+      [rule.mode, rule.until, rule.granted, rule.lock, rule.unlock])]);
     if (key !== listKey) {
       listKey = key;
       meters.clear();
@@ -566,7 +600,7 @@ export function bindBlocking(root) {
   async function newCode() {
     try {
       showError(unlockForm);
-      ({ challenge } = await act({ type: "challenge" }));
+      ({ challenge } = await act({ type: "challenge", ruleId: unlocking?.id }));
       unlockDialog.querySelector("#blocking-random-code").textContent = challenge.code;
       value(unlockForm, "unlockCode").value = "";
       if (!unlockDialog.open) unlockDialog.showModal();
@@ -575,31 +609,56 @@ export function bindBlocking(root) {
       say(error.message, true);
     }
   }
+  function showUnlockTime() {
+    showSeconds(unlockForm, "unlockTime", value(unlockForm, "timedUnlock").checked, MAX_UNLOCK_SECONDS);
+  }
+  function openUnlock(rule) {
+    unlocking = rule;
+    unlockDialog.querySelector("h2").textContent = rule ? "Unlock " + rule.name : "Emergency unlock";
+    value(unlockForm, "timedUnlock").checked = false;
+    paintSeconds(unlockForm, "unlockTime", 300);
+    showUnlockTime();
+    newCode();
+  }
+  unlockForm.addEventListener("change", showUnlockTime);
   unlockDialog.querySelector("#blocking-new-code").addEventListener("click", newCode);
   unlockForm.addEventListener("submit", async event => {
     event.preventDefault();
+    const submit = event.submitter;
+    if (submit.disabled) return;
+    submit.disabled = true;
     try {
-      await act({ type: "unlock", id: challenge.id, code: value(unlockForm, "unlockCode").value });
+      const seconds = value(unlockForm, "timedUnlock").checked ? secondsValue(unlockForm, "unlockTime") : null;
+      await act({ type: "unlock", id: challenge.id, ruleId: unlocking?.id,
+        code: value(unlockForm, "unlockCode").value, seconds });
       unlockDialog.close();
-      say("Editing unlocked in this browser.");
+      say(unlocking ? unlocking.name + " unlocked." : "Editing unlocked in this browser.");
     } catch (error) {
       showError(unlockForm, error.message);
+    } finally {
+      submit.disabled = false;
     }
   });
-  get("unlock").addEventListener("click", newCode);
-  get("relock").addEventListener("click", async () => {
+  get("unlock").addEventListener("click", () => openUnlock());
+  async function relock(rule) {
     try {
-      await act({ type: "relock" });
-      say("Editing locks restored.");
+      await act({ type: "relock", ruleId: rule?.id });
+      say(rule ? rule.name + " re-locked." : "Editing locks restored.");
     } catch (error) {
       say(error.message, true);
     }
+  }
+  get("relock").addEventListener("click", () => relock());
+  get("stop-chime").addEventListener("click", async () => {
+    try { await act({ type: "stop-chime" }); }
+    catch (error) { say(error.message, true); }
   });
   get("add").addEventListener("click", () => openEditor());
 
   options.addEventListener("change", () => {
     showLock(options);
     showCodePolicy();
+    showAlertFields(options);
     value(options, "preset").disabled = value(options, "syncAppearance").checked;
   });
   options.addEventListener("submit", async event => {

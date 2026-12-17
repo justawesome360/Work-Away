@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.3.0
+
+- Turn on an advance warning, a live countdown, or both. Show notices in a corner or over the whole page, and choose how they look and when they dismiss.
+- Pause a timed blocker while the browser detects idle time. It resumes with the same progress when you return to the page.
+- Choose from ten block-end chimes. Set a number of plays, a duration, or repeat until dismissed. Each blocker can follow or override the global switch.
+- Opt in to unlocking a single blocker with its own code. Both kinds of unlock can re-lock after a specified time.
+
 ## 3.2.0
 
 - Add widgets to the Overview dashboard and toolbar popup from the Widgets library.

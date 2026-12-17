@@ -49,6 +49,11 @@
 .blocking-recovery p { margin-top: 4px; }
 .blocking-code-controls { margin-top: 10px; }
 #blocking-code-policy legend { font-weight: 650; padding-inline-end: 8px; }
+.blocking-config { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+.blocking-config summary { cursor: pointer; font-weight: 650; }
+.blocking-config[open] > .blocking-form { margin-top: 12px; }
+.blocking-config .button { justify-self: start; }
+#blocking-chime-name { overflow-wrap: anywhere; }
 #code-length-current-code { display: grid; gap: 8px; justify-items: start; }
 #code-length-current-code label { width: 100%; }
 .blocking-code { display: block; overflow-wrap: anywhere; font: 700 20px/1.55 ui-monospace, monospace;
@@ -67,3 +72,10 @@
 .blocking-cover-photo { display: block; width: 100%; max-height: 30dvh; object-fit: contain; border-radius: 8px; }
 .blocking-cover-end { border-top: 1px solid var(--border); margin-top: 18px; padding-top: 15px; }
 .blocking-cover-end strong { display: block; font-size: calc(20px * var(--text-scale, 1)); font-variant-numeric: tabular-nums; }
+.blocking-notice { padding: 8px; min-height: 0; background: var(--solid-background, var(--canvas)); }
+.blocking-notice-card { padding: 12px 14px; }
+.blocking-notice-card h1 { font-size: calc(16px * var(--text-scale, 1)); line-height: 1.2; }
+.blocking-notice-card p { margin-block-start: 5px; overflow-wrap: anywhere; }
+.blocking-notice-card .blocking-actions { margin-block-start: 9px; gap: 6px; }
+#notice-dismiss { margin-inline-start: auto; }
+#notice-countdown { font-variant-numeric: tabular-nums; }

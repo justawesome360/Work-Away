@@ -76,7 +76,7 @@ function cleanCycle(cycle, rule, at) {
 // Advance the clock for the page that was in the foreground during the last
 // observation. Only the user's current focused web tab starts a new interval.
 // Discard long gaps caused by sleep or shutdown and never log page URLs here.
-export function advanceBlocking(state, { at, foreground, launch, exactOnly, session, allowed }) {
+export function advanceBlocking(state, { at, foreground, launch, exactOnly, session, allowed, idle = false }) {
   const previous = state.last;
   const elapsed = previous?.session === session ? at - previous.at : 0;
   const credit = elapsed > 0 && elapsed <= 90_000 ? elapsed : 0;
@@ -85,18 +85,21 @@ export function advanceBlocking(state, { at, foreground, launch, exactOnly, sess
   const cycles = {};
   let changed = false;
   const previouslyRunning = new Set(previous?.running);
+  const previouslyIdle = new Set(previous?.idle);
   for (const rule of state.rules) {
     if (!rule.enabled) continue;
     const old = state.cycles[rule.id];
     let cycle = cleanCycle(old, rule, at);
-    if (interrupted && cycle.used && rule.trigger.countMode === "continuous" && previouslyRunning.has(rule.id)) {
+    if (interrupted && (cycle.started !== undefined || cycle.used) && rule.trigger.countMode === "continuous" &&
+        (previouslyRunning.has(rule.id) || (previous?.session !== session && previouslyIdle.has(rule.id)))) {
       const awaySince = Math.min(previous.at, at);
       cycle = cleanCycle({ ...cycle, awaySince }, rule, at);
     }
     if (rule.trigger.kind === "time" && credit && previouslyRunning.has(rule.id) && allowed.has(rule.id)
         && ruleStatus(rule, cycle, at).mode === "ready") {
       const used = (cycle.used ?? 0) + credit;
-      cycle = used >= rule.trigger.minutes * MINUTE ? { blockUntil: at + rule.blockMinutes * MINUTE } : { used };
+      cycle = used >= rule.trigger.minutes * MINUTE ? { blockUntil: at + rule.blockMinutes * MINUTE }
+        : { used, started: cycle.started ?? previous.at };
     }
     if (Object.keys(cycle).length) cycles[rule.id] = cycle;
     if (cycles[rule.id] !== old) changed = true;
@@ -114,22 +117,24 @@ export function advanceBlocking(state, { at, foreground, launch, exactOnly, sess
   }
   const url = webUrl(foreground);
   const current = blockingStatuses(next, at);
-  const running = blocksFor(url, current, allowed).length ? [] : current
+  const present = blocksFor(url, current, allowed).length ? [] : current
     .filter(({ rule, mode }) => mode === "ready" && rule.trigger.kind === "time" && allowed.has(rule.id) && matchesRule(rule, url))
-    .map(({ rule }) => rule.id);
+    .map(({ rule }) => rule);
+  const waiting = idle ? present.filter(rule => rule.trigger.pauseWhileIdle).map(rule => rule.id) : [];
+  const running = present.filter(rule => !waiting.includes(rule.id)).map(rule => rule.id);
   for (const { rule } of current) {
     const cycle = cycles[rule.id];
-    if (rule.trigger.countMode !== "continuous" || !cycle?.used) continue;
-    if (running.includes(rule.id)) {
-      if (cycle.awaySince === undefined) continue;
-      cycles[rule.id] = { used: cycle.used };
-    } else if (cycle.awaySince === undefined) {
+    if (running.includes(rule.id) || waiting.includes(rule.id)) {
+      if (cycle?.started !== undefined && cycle.awaySince === undefined) continue;
+      if (!cycle && !running.includes(rule.id)) continue;
+      cycles[rule.id] = { used: cycle?.used ?? 0, started: cycle?.started ?? at };
+    } else if (rule.trigger.countMode === "continuous" && cycle?.started !== undefined && cycle.awaySince === undefined) {
       if (rule.trigger.resetMinutes) cycles[rule.id] = { ...cycle, awaySince: at };
       else delete cycles[rule.id];
     } else continue;
     changed = true;
   }
-  const last = running.length ? { at, session, running } : null;
+  const last = running.length || waiting.length ? { at, session, running, ...(waiting.length ? { idle: waiting } : {}) } : null;
   if (last || previous) changed = true;
   return changed ? { ...next, last } : state;
 }

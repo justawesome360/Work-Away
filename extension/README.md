@@ -116,11 +116,21 @@ Click the Work & Away icon in your browser toolbar to see how much browsing time
 
 The overlay covers the website without closing its tab. Use **Open Blocking** on the overlay, or open the dashboard from the toolbar, to manage your rules. **Pause** stops one blocker for the duration you choose. Browsing and launch counters start from zero afterward. If a schedule is in progress when the pause ends, that occurrence is skipped and the next window applies.
 
+### Advance notices and end chimes
+
+In **Blocking → Editing locks and overlay appearance → Advance notices**, enable a warning, a countdown, or both. Set how many seconds or minutes before the block each one appears. Pick a corner for a floating notice or cover the page until the notice closes. Dismiss it with **OK** or let it fade after the time you set. **Follow main appearance for notices** uses your dashboard look. Launch limits can warn when the next launch would trigger the block. Timed and scheduled limits have a countdown.
+
+In a timed blocker's editor, **Pause the browsing timer while idle** stops accruing time when Chrome reports that you've been inactive. It picks up at the same point when you become active on the matching page. If you leave the site or group, an all-at-once timer still follows its reset setting.
+
+Open **Block-end chime** in the same settings panel to choose and preview one of ten sounds. Play it a set number of times, repeat it for a duration, or repeat until you dismiss it. A blocker can follow the global switch, always play when that block ends, or stay silent. **Dismiss chime** is available in Blocking and in the toolbar popup while a chime is playing.
+
 ### Editing locks
 
 In **Editing locks and overlay appearance**, choose whether an active blocker allows edits, locks only itself, or locks every blocker. A rule can override that default. Add an independent **Editing lock** globally or on a specific rule to lock changes for a duration, during scheduled local hours, or until emergency unlock. These locks cover editing, pausing, disabling, and deleting the affected blockers.
 
 **Emergency unlock** shows a random code of the length you set (4–50 letters and numbers). Type it to open editing. You can then pause, disable, or change individual blockers. The code expires after five minutes. **Re-lock everything** restores the configured editing locks, and restarting your browser also restores them. Your changes made during the unlock are saved.
+
+Enable **Allow unlocking just this blocker** in a rule's editor to give its card an **Unlock blocker** button when locked. Entering its code opens editing only for that rule. In either unlock dialog, select **Keep unlocked for a set time** and choose seconds or minutes to re-lock automatically. Leave it unchecked to keep editing unlocked until you re-lock or restart the browser.
 
 Use **Change code length** in the Emergency unlock card. Under **Editing locks and overlay appearance**, choose whether length changes are allowed when no blocker is active and while a block is active. During a block, you can allow immediate confirmation, require a wait, require typing a random code at the current length, or allow either the wait or the code. The wait starts when you choose a new length and continue. The same request can be reopened while the browser is running. To change the policy itself during an active block, first use Emergency unlock.
 
