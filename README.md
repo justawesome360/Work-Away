@@ -2,6 +2,8 @@
 
 Get the packaged Chromium extension from [GitHub Releases](https://github.com/justawesome360/Work-Away/releases). Extract the release ZIP, then load the folder containing `manifest.json` as an unpacked extension.
 
+The [archived past versions](archive/README.md) index lists the original ZIPs across versions 1.0.0 through 2.10.0.
+
 To install the extension manually from GitHub, follow these steps.
 
 1. Click the green **Code** button near the top of this page and select **Download ZIP**.
