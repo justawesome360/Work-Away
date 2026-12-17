@@ -3,8 +3,10 @@ import { localDay } from "./tracking.js";
 export const widgetNames = {
   reef: "Goal aquarium", clock: "Analog clock", lcd: "Daily timer",
   spectrum: "Activity visualizer", week: "Week & earnings",
+  date: "Pocket calendar", breathing: "Breathing bubble", dice: "Dice tray",
 };
 
+export const widgetPlacements = { overview: "overviewWidgets", popup: "popupWidgets" };
 export const activityNames = { work: "Working", rest: "On a break", done: "Done for today" };
 const ids = Object.keys(widgetNames);
 

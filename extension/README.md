@@ -218,7 +218,11 @@ You can also style individual panels, customize graphs, or assign an emoji or im
 
 On upgrade, distinct layouts previously saved with themes become named layouts. The layout from the theme in use when you first open the extension becomes the active one.
 
-Open **Widgets** to arrange, resize, or hide the goal aquarium, analog clock, LCD timer, activity visualizer, and weekly summary. The aquarium adds fish as you approach your daily goal. The visualizer follows tracker activity and does not listen to audio. Use **Wallpaper & themes** to select a live sky that follows local time or to assign saved dashboard presets to work, breaks, and the end of your day. The mini timer opens from Overview or Widgets. It floats above other windows when the browser supports Document Picture-in-Picture and opens in a regular window otherwise. Widget choices are saved in this profile.
+Open **Widgets** and choose **Add to dashboard** or **Add to popup** on any card. Place a widget in both places if you like. The dashboard shows it on Overview, and the popup opens when you click the Work & Away icon in your browser toolbar. Use **Layout → Overview** or **Layout → Toolbar popup** to move it among the other cards, then choose **Save layout**. Placements and order belong to the active saved layout.
+
+Try the **Pocket calendar** for the current week, use **Breathing bubble** for a one-minute pause, or roll two dice in **Dice tray**. The Goal aquarium grows as you approach your daily goal, and the Activity visualizer follows tracker activity. Use **Arrange previews** to arrange or resize the library previews, and **Wallpaper & themes** to choose a live sky or assign appearance presets to work, breaks, and the end of your day.
+
+The mini timer opens from Overview or Widgets. It floats above other windows when the browser supports Document Picture-in-Picture and opens in a regular window otherwise.
 
 ## Calendar, focus, and reports
 

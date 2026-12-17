@@ -5,7 +5,7 @@ import { makeBackup, readBackup } from "../extension/backup.js";
 import { makeSettingsFile, readSettingsFile } from "../extension/settings-file.js";
 import { applyBackground } from "../extension/appearance.js";
 import { upgradeAppearance } from "../extension/appearance-presets.js";
-import { migrateLayouts } from "../extension/layout-presets.js";
+import { changeLayoutLibrary, migrateLayouts } from "../extension/layout-presets.js";
 import { readLayout, sidebarSections } from "../extension/customization.js";
 import { bindBackupTransfers, transferBackup } from "../extension/backup-transfer.js";
 
@@ -64,6 +64,38 @@ test("sidebar preferences survive settings transfer and always leave Layout acce
     ...Object.keys(sidebarSections).filter(id => id !== "accounting" && id !== "widgets")]);
   assert.deepEqual(sidebar.hiddenSidebar, ["widgets"]);
   assert.deepEqual(restored.preferences.pay.rateChanges, pay.rateChanges);
+});
+
+test("widget placements and orders are independent across surfaces and saved layouts", async () => {
+  const appearance = upgradeAppearance({}, "dark");
+  let layouts = migrateLayouts(appearance, "light", new Date());
+  const [preset] = layouts.presets;
+  // Old layouts contain neither placement list nor a popup order.
+  preset.layout = { widgetOrder: ["total", "focus"], hiddenWidgets: ["activity"] };
+  const defaultLayout = readLayout(preset.layout);
+  assert.deepEqual(defaultLayout.widgetOrder.slice(0, 2), ["total", "focus"]);
+  assert.deepEqual(defaultLayout.overviewWidgets, []);
+  assert.deepEqual(defaultLayout.popupWidgets, []);
+  const change = action => { layouts = changeLayoutLibrary(layouts, { id: preset.id, ...action }); };
+  change({ type: "place-widget", surface: "overview", widget: "reef", added: true });
+  change({ type: "place-widget", surface: "popup", widget: "reef", added: true });
+  change({ type: "place-widget", surface: "popup", widget: "dice", added: true });
+  change({ type: "place-widget", surface: "overview", widget: "reef", added: false });
+  change({ type: "place-widget", surface: "overview", widget: "date", added: true });
+  change({ type: "update", patch: { widgetOrder: ["date", "total", "focus"], popupOrder: ["dice", "popup-clock", "reef"] } });
+  change({ type: "create", name: "Away", newId: "away" });
+  layouts = changeLayoutLibrary(layouts, { id: "away", type: "place-widget", surface: "popup", widget: "reef", added: false });
+  assert.throws(() => change({ type: "place-widget", surface: "menu", widget: "active", added: true }), /where to place/);
+  const saved = await makeSettingsFile({}, { appearance, layouts });
+  const restored = await readSettingsFile(saved, Date.now(), {}, "light");
+  const [original, copy] = restored.layouts.presets.map(item => item.layout);
+  assert.deepEqual(original.hiddenWidgets, ["activity"]);
+  assert.deepEqual(original.overviewWidgets, ["date"]);
+  assert.deepEqual(original.popupWidgets, ["reef", "dice"]);
+  assert.deepEqual(original.widgetOrder.slice(0, 3), ["date", "total", "focus"]);
+  assert.deepEqual(original.popupOrder.slice(0, 3), ["dice", "popup-clock", "reef"]);
+  assert.deepEqual(copy.popupWidgets, ["dice"]);
+  assert.deepEqual(copy.overviewWidgets, ["date"]);
 });
 
 test("one-slide wallpapers and thumbnails use the slide instead of an older photo", async () => {

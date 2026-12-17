@@ -11,6 +11,7 @@ import { backupIsDue, byId, duration, element, overrideAction, send, setTheme, s
 import { readPreferences } from "./preferences.js";
 import { bindPause, renderLiveSummary } from "./live-ui.js";
 import { bindCalls } from "./calls.js";
+import { bindPlacedWidgets } from "./widget-tiles.js";
 
 const toggle = byId("toggle");
 const override = byId("schedule-override");
@@ -23,6 +24,18 @@ let period = "today";
 let observedAt;
 const renderOfflineClock = bindOfflineClock(update, () => openPage("offline-clock-settings"));
 const renderCalls = bindCalls({ root: byId("calls-root"), reload: update, compact: true });
+const popupPanels = byId("popup-panels");
+const renderWidgets = bindPlacedWidgets(popupPanels, "popup");
+
+function setWidgetMotion(settings) {
+  popupPanels.classList.toggle("wa-still", settings?.motion === false);
+}
+
+chrome.storage.local.get("widgetBoard").then(result => setWidgetMotion(result.widgetBoard))
+  .catch(error => console.warn("Couldn’t load motion settings", error));
+chrome.storage.local.onChanged.addListener(({ widgetBoard }) => {
+  if (widgetBoard) setWidgetMotion(widgetBoard.newValue);
+});
 
 function paintBlocking(countdown) {
   byId("popup-block-countdown").hidden = !countdown;
@@ -42,6 +55,7 @@ function paint(data) {
   renderLiveSummary(data.live);
   renderCalls(data);
   renderOfflineClock(data);
+  renderWidgets(data);
   preferences = readPreferences(data.preferences);
   observedAt = data.observedAt ?? Date.now();
   const { totals, sites } = summarize(data.sessions);
@@ -149,6 +163,7 @@ async function openPage(page) {
 byId("open-dashboard").addEventListener("click", () => openPage("overview"));
 byId("open-blocking").addEventListener("click", () => openPage("blocking"));
 byId("popup-block-manage").addEventListener("click", () => openPage("blocking"));
+byId("open-widgets").addEventListener("click", () => openPage("widgets"));
 byId("open-timeline").addEventListener("click", () => openPage("timeline"));
 byId("settings-link").addEventListener("click", () => openPage("popup-settings"));
 byId("open-backup").addEventListener("click", () => openPage("history-settings"));

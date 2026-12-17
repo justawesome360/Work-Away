@@ -1,7 +1,8 @@
-import { graphPanels, insightViews, sidebarSections, styledPanels, widgets } from "./customization.js";
+import { graphPanels, insightViews, popupPanels, sidebarSections, styledPanels, widgets } from "./customization.js";
 import { prepareImage, wallpaperPalette } from "./image-assets.js";
 import { hostFromInput } from "./preferences.js";
 import { byId, element } from "./view.js";
+import { widgetNames } from "./widget-model.js";
 
 function button(label, run, disabled = false) {
   const control = element("button", "button small subtle", label);
@@ -203,11 +204,11 @@ export function bindLayoutOptions(stage, prepare) {
   });
   controls.push(paintPanel);
 
-  function arrange(list, labels, orderKey, hiddenKey, canHide = () => true) {
+  function arrange(list, labels, orderKey, { hiddenKey, canHide = () => true, show = () => true } = {}) {
     const container = byId(list);
     let last;
     controls.push(() => {
-      const order = layout[orderKey];
+      const order = layout[orderKey].filter(id => show(id, layout));
       const hidden = hiddenKey ? layout[hiddenKey] : [];
       const key = JSON.stringify([order, hidden]);
       if (last === key) return;
@@ -229,8 +230,10 @@ export function bindLayoutOptions(stage, prepare) {
           label.prepend(checked);
         }
         const move = amount => {
-          const next = [...order];
-          [next[index + amount], next[index]] = [next[index], next[index + amount]];
+          const next = [...layout[orderKey]];
+          const from = next.indexOf(id);
+          const to = next.indexOf(order[index + amount]);
+          [next[from], next[to]] = [next[to], next[from]];
           stage({ [orderKey]: next });
           const controls = container.querySelectorAll(`[data-layout-item="${id}"] button`);
           const preferred = controls[amount < 0 ? 0 : 1];
@@ -248,13 +251,19 @@ export function bindLayoutOptions(stage, prepare) {
     });
   }
 
-  arrange("custom-sidebar", sidebarSections, "sidebarOrder", "hiddenSidebar", id => id !== "layout");
+  arrange("custom-sidebar", sidebarSections, "sidebarOrder", { hiddenKey: "hiddenSidebar", canHide: id => id !== "layout" });
   byId("reset-sidebar").addEventListener("click", () => stage({
     sidebarOrder: Object.keys(sidebarSections), hiddenSidebar: [],
   }));
-  arrange("custom-widgets", widgets, "widgetOrder", "hiddenWidgets");
+  const builtIn = id => !Object.hasOwn(widgetNames, id);
+  arrange("custom-widgets", widgets, "widgetOrder", {
+    hiddenKey: "hiddenWidgets", canHide: builtIn, show: (id, current) => builtIn(id) || current.overviewWidgets.includes(id),
+  });
+  arrange("custom-popup-widgets", popupPanels, "popupOrder", {
+    show: (id, current) => builtIn(id) || current.popupWidgets.includes(id),
+  });
   arrange("custom-insights-tabs", insightViews, "insightOrder");
-  arrange("custom-graphs", graphPanels, "graphOrder", "hiddenGraphs");
+  arrange("custom-graphs", graphPanels, "graphOrder", { hiddenKey: "hiddenGraphs" });
 
   const site = byId("custom-icon-site");
   const emoji = byId("custom-icon-emoji");

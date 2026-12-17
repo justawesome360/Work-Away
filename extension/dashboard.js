@@ -27,6 +27,7 @@ import { bindPause, renderLiveSummary } from "./live-ui.js";
 import { bindPay } from "./pay-ui.js";
 import { bindPatterns } from "./patterns.js";
 import { bindWidgets } from "./widgets.js";
+import { bindPlacedWidgets } from "./widget-tiles.js";
 import { bindCalls } from "./calls.js";
 import { bindBlocking } from "./blocking/dashboard.js";
 import { bindPanelDisclosures } from "./panel-disclosures.js";
@@ -39,7 +40,7 @@ const pageDescriptions = {
   pay: "Estimated gross earnings and submitted timesheets",
   patterns: "Work habits and a preview of different idle limits",
   meetings: "Review time away and match calls to your calendar",
-  widgets: "Your clocks, goal progress and desktop appearance",
+  widgets: "Add widgets to the dashboard or toolbar popup",
   blocking: "Website limits, schedules, and editing locks",
   totals: "Grouped hours for your spreadsheet",
   appearance: "Themes, colors, and glass finishes",
@@ -48,6 +49,7 @@ const pageDescriptions = {
   about: "",
 };
 const pagePanels = Object.fromEntries(Object.keys(headings).map(name => [name, byId(`${name}-panel`)]));
+const renderOverviewWidgets = bindPlacedWidgets(pagePanels.overview, "overview");
 const sectionPages = new Map(Object.entries(pagePanels).flatMap(([name, panel]) =>
   Array.from(panel.querySelectorAll("[data-page-section]"), section => [section.id, name])));
 const insightsTabs = byId("insights-tabs");
@@ -112,7 +114,11 @@ const renderFocus = bindFocusTimer(refreshStatus);
 const renderOfflineClock = bindOfflineClock(load);
 const renderPay = bindPay({ root: byId("pay-root"), reload: load });
 const renderCalls = bindCalls({ root: byId("calls-root"), reload: load, compact: false });
-const renderWidgets = bindWidgets({ root: byId("widgets-root") });
+const widgetLibrary = bindWidgets({
+  root: byId("widgets-root"),
+  placeWidget: (...args) => layoutSettings.placeWidget(...args),
+  setMotion: motion => pagePanels.overview.classList.toggle("wa-still", !motion),
+});
 const refreshPatterns = bindPatterns({ root: byId("patterns-root") });
 const blocking = bindBlocking(byId("blocking-panel"));
 const renderGraphs = bindGraphs(showTimeline);
@@ -150,7 +156,7 @@ function openTimelineRange(first, last = first) {
   setRange(first, last, first !== last ? "custom" : first === localDay() ? "today" : "day");
 }
 const calendar = bindCalendar({ openNote, openEntry, openDay: openTimelineRange });
-const layoutSettings = bindLayoutSettings();
+const layoutSettings = bindLayoutSettings(widgetLibrary.showLayout);
 const totals = bindTotals((weeks, feedback) => applyPreferences({ totalsWeeks: weeks }, "", feedback), openTimelineRange);
 function withSavedSettings(operation, reload = false) {
   return afterAppearanceSaves(() => layoutSettings.afterSaves(operation, reload), reload);
@@ -278,7 +284,8 @@ function renderPreferences() {
 function renderLiveStatus(data) {
   liveStatus = data;
   if (data.live) {
-    renderWidgets(data);
+    widgetLibrary.render(data);
+    renderOverviewWidgets(data);
     renderLiveSummary(data.live, page === "overview");
     if (page === "pay") renderPay(data);
     if (page === "meetings") renderCalls(data);

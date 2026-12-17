@@ -2,6 +2,7 @@ import { layoutUpdates, readLayouts } from "./history.js";
 import { contrastInk, rgbChannels } from "./palette.js";
 import { applySiteIcons } from "./site-icons.js";
 import { byId, deviceTheme } from "./view.js";
+import { widgetNames } from "./widget-model.js";
 
 export function watchLayouts(onChange, onError) {
   let token = 0;
@@ -51,6 +52,13 @@ export function paintLayout(layout) {
     panel.style.setProperty("--widget-muted", ink ? `color-mix(in srgb, ${ink} 78%, ${override.color})` : "");
   }
 
+  const absent = selected => Object.keys(widgetNames).filter(id => !selected.includes(id));
+  const popup = byId("popup-panels");
+  if (popup) {
+    if (arrangePanels(popup, "data-popup-panel", layout.popupOrder, absent(layout.popupWidgets))) {
+      document.dispatchEvent(new Event("widget-layout"));
+    }
+  }
   const overview = byId("overview-panel");
   if (!overview) return;
   arrangePanels(byId("sidebar-navigation"), "data-page", layout.sidebarOrder, layout.hiddenSidebar, "hidden");
@@ -59,7 +67,8 @@ export function paintLayout(layout) {
   root.dataset.chartBars = layout.chartBars;
   root.dataset.chartLegend = layout.chartLegend;
   root.style.setProperty("--chart-half-stroke", `${layout.chartStroke / 2}px`);
-  const widgetsChanged = arrangePanels(overview, "data-widget", layout.widgetOrder, layout.hiddenWidgets);
+  const widgetsChanged = arrangePanels(overview, "data-widget", layout.widgetOrder,
+    [...layout.hiddenWidgets, ...absent(layout.overviewWidgets)]);
   const insightsChanged = arrangePanels(byId("insights-tabs"), "data-page", layout.insightOrder);
   const graphsChanged = arrangePanels(byId("graphs-content"), "data-graph-panel", layout.graphOrder, layout.hiddenGraphs);
   byId("graphs-layout-empty").hidden = layout.hiddenGraphs.length !== layout.graphOrder.length;

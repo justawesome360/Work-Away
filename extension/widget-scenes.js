@@ -1,9 +1,17 @@
-import { duration, element, timeLabel } from "./view.js";
+import { localDay, offsetDay } from "./tracking.js";
+import { dateLabel, duration, element, timeLabel } from "./view.js";
 import { aquariumProgress } from "./widget-model.js";
 
 const pad = number => String(number).padStart(2, "0");
 
-export function aquarium(panel) {
+function dashboardLink(label, anchor, popup) {
+  const link = element("a", "text-link", label);
+  link.href = (popup ? "dashboard.html" : "") + "#" + anchor;
+  if (popup) link.target = "_blank";
+  return link;
+}
+
+export function aquarium(panel, popup) {
   const tank = element("div", "wa-reef");
   tank.setAttribute("aria-hidden", "true");
   const school = [0, 168, 316, 44, 231, 343, 107, 193, 0].map((hue, i) => {
@@ -31,8 +39,7 @@ export function aquarium(panel) {
     tank.append(bubble);
   }
   const label = element("span", "wa-tank-label");
-  const link = element("a", "text-link", "Edit goal");
-  link.href = "#reporting-settings";
+  const link = dashboardLink("Edit goal", "reporting-settings", popup);
   const line = element("div", "wa-board-row");
   line.append(label, link);
   panel.append(tank, line);
@@ -119,6 +126,131 @@ export function spectrum(panel) {
     label.textContent = !active ? "Paused" : focusing ? "Playing · Focus session"
       : status === "browser-page" ? "Playing · Ambient" : "Playing · Work in progress";
   };
+}
+
+export function weekSummary(panel) {
+  const total = element("strong", "wa-week-total");
+  const estimate = element("span", "wa-estimate");
+  const pay = element("strong", "wa-pay");
+  panel.append(total, estimate, pay);
+  return ({ live, preferences }) => {
+    const goal = preferences.weeklyGoal * 60_000;
+    total.textContent = duration(live.weekly) + (goal ? " / " + duration(goal) : " this week");
+    estimate.textContent = live.forecast || "Set a weekly goal for your finish estimate.";
+    pay.hidden = !live.earnings;
+    pay.textContent = live.earnings ? "Est. today · " + live.earnings : "";
+  };
+}
+
+const weekday = new Intl.DateTimeFormat(undefined, { weekday: "long" });
+const monthYear = new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric" });
+const dayInitial = new Intl.DateTimeFormat(undefined, { weekday: "narrow" });
+const dayNumber = new Intl.NumberFormat();
+
+export function pocketCalendar(panel, popup) {
+  const banner = element("div", "wa-date-banner");
+  const number = element("strong", "wa-date-number");
+  const label = element("time");
+  banner.append(number, label);
+  const week = element("ol", "wa-date-week");
+  week.setAttribute("aria-label", "Current week");
+  panel.append(banner, week, dashboardLink("Open calendar", "calendar", popup));
+  let last;
+  return (data, now) => {
+    const today = localDay(now);
+    const start = data?.preferences?.totalsWeeks?.weekday ?? 1;
+    const weekOffset = (now.getDay() - start + 7) % 7;
+    const first = offsetDay(today, -weekOffset);
+    const key = today + "/" + first;
+    if (last === key) return;
+    last = key;
+    number.textContent = dayNumber.format(now.getDate());
+    label.dateTime = today;
+    label.textContent = weekday.format(now) + " · " + monthYear.format(now);
+    week.replaceChildren(...Array.from({ length: 7 }, (_, index) => {
+      const day = offsetDay(first, index);
+      const date = new Date(day + "T12:00:00");
+      const item = element("li");
+      item.title = dateLabel(day, true);
+      if (day === today) item.setAttribute("aria-current", "date");
+      const initial = element("span", "", dayInitial.format(date));
+      const daylabel = element("strong", "", dayNumber.format(date.getDate()));
+      item.append(initial, daylabel);
+      return item;
+    }));
+  };
+}
+
+export function breathingBubble(panel) {
+  const stage = element("div", "wa-breathing-stage");
+  stage.append(element("div", "wa-bubble"));
+  stage.setAttribute("aria-hidden", "true");
+  const row = element("div", "wa-widget-row");
+  const instruction = element("span", "wa-scene-label", "1 minute · 4s in, 6s out");
+  instruction.role = "status";
+  const action = element("button", "button secondary small", "Start");
+  action.type = "button";
+  row.append(instruction, action);
+  panel.append(stage, row);
+  let start;
+  function stop(message) {
+    start = undefined;
+    delete stage.dataset.breath;
+    action.textContent = "Start";
+    instruction.textContent = message;
+  }
+  function paint(now) {
+    if (start === undefined) return;
+    const elapsed = Math.max(0, Number(now) - start);
+    if (elapsed >= 60_000) {
+      stop("One minute complete");
+      return;
+    }
+    const phase = elapsed % 10_000 < 4_000 ? "in" : "out";
+    if (stage.dataset.breath === phase) return;
+    stage.dataset.breath = phase;
+    instruction.textContent = phase === "in" ? "Breathe in" : "Breathe out";
+  }
+  action.addEventListener("click", () => {
+    if (start !== undefined) {
+      stop("1 minute · 4s in, 6s out");
+    } else {
+      start = Date.now();
+      action.textContent = "Stop";
+      paint(start);
+    }
+  });
+  return (_, now) => paint(now);
+}
+
+const dicePips = [[4], [2, 6], [2, 4, 6], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3, 5, 6, 8]];
+export function diceTray(panel) {
+  const mat = element("div", "wa-dice-mat");
+  mat.setAttribute("aria-hidden", "true");
+  const dice = Array.from({ length: 2 }, () => {
+    const face = element("div", "wa-die");
+    const dots = Array.from({ length: 9 }, () => element("i"));
+    face.append(...dots);
+    mat.append(face);
+    return value => dots.forEach((dot, i) => dot.toggleAttribute("data-pip", dicePips[value - 1].includes(i)));
+  });
+  dice[0](2);
+  dice[1](5);
+  const row = element("div", "wa-widget-row");
+  const result = element("span", "wa-scene-label", "Two six-sided dice");
+  result.role = "status";
+  const roll = element("button", "button secondary small", "Roll dice");
+  roll.type = "button";
+  roll.addEventListener("click", () => {
+    const values = dice.map(paint => {
+      const value = 1 + Math.floor(Math.random() * 6);
+      paint(value);
+      return value;
+    });
+    result.textContent = `${values[0]} + ${values[1]} = ${values[0] + values[1]}`;
+  });
+  row.append(result, roll);
+  panel.append(mat, row);
 }
 
 // Local time drives the sun, moon and sky even when decorative motion is off.

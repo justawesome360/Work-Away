@@ -1,8 +1,9 @@
 import { imageRecord } from "./image-assets.js";
 import { hexColor } from "./palette.js";
 import { hostFromInput } from "./preferences.js";
+import { widgetNames } from "./widget-model.js";
 
-export const widgets = {
+const overviewCards = {
   active: "Active",
   "short-idle": "Short Idle",
   "long-idle": "Long Idle",
@@ -13,6 +14,16 @@ export const widgets = {
   goals: "Work goals",
   focus: "Focus timer",
   recent: "Recent sessions",
+};
+
+export const widgets = { ...overviewCards, ...widgetNames };
+export const popupPanels = {
+  "popup-clock": "Offline clock",
+  "popup-backup": "Backup reminder",
+  "popup-summary": "Activity",
+  "popup-calls": "Recent break",
+  "popup-websites": "Top websites",
+  ...widgetNames,
 };
 
 export const insightViews = { graphs: "Graphs", calendar: "Calendar", totals: "Totals" };
@@ -46,6 +57,7 @@ export const styledPanels = {
   "popup-clock": "Toolbar · Offline clock",
   "popup-summary": "Toolbar · Activity",
   "popup-websites": "Toolbar · Top websites",
+  ...Object.fromEntries(Object.entries(widgetNames).map(([id, name]) => [`popup-${id}`, `Toolbar · ${name}`])),
 };
 
 export const typefaces = { geist: "Geist", serif: '"DejaVu Serif"', mono: '"DejaVu Mono"' };
@@ -72,7 +84,7 @@ function panelOrder(panels, supplied) {
   return [...new Set([...order, ...Object.keys(panels)])];
 }
 
-function hiddenPanels(panels, supplied) {
+function listedPanels(panels, supplied) {
   return Array.isArray(supplied) ? Object.keys(panels).filter(id => supplied.includes(id)) : [];
 }
 
@@ -91,12 +103,15 @@ function readPanelOverrides(saved) {
 export function readLayout(saved = {}) {
   return {
     sidebarOrder: panelOrder(sidebarSections, saved.sidebarOrder),
-    hiddenSidebar: hiddenPanels(sidebarSections, saved.hiddenSidebar).filter(id => id !== "layout"),
+    hiddenSidebar: listedPanels(sidebarSections, saved.hiddenSidebar).filter(id => id !== "layout"),
     widgetOrder: panelOrder(widgets, saved.widgetOrder),
-    hiddenWidgets: hiddenPanels(widgets, saved.hiddenWidgets),
+    hiddenWidgets: listedPanels(overviewCards, saved.hiddenWidgets),
+    overviewWidgets: listedPanels(widgetNames, saved.overviewWidgets),
+    popupOrder: panelOrder(popupPanels, saved.popupOrder),
+    popupWidgets: listedPanels(widgetNames, saved.popupWidgets),
     insightOrder: panelOrder(insightViews, saved.insightOrder),
     graphOrder: panelOrder(graphPanels, saved.graphOrder),
-    hiddenGraphs: hiddenPanels(graphPanels, saved.hiddenGraphs),
+    hiddenGraphs: listedPanels(graphPanels, saved.hiddenGraphs),
     panelOverrides: readPanelOverrides(saved),
     chartGridlines: saved.chartGridlines !== false,
     chartStroke: numberBetween(saved.chartStroke, 1, 8, 3),

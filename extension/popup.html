@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="customization.css">
   <link rel="stylesheet" href="calls.css">
+  <link rel="stylesheet" href="widgets.css">
   <script type="module" src="popup.js"></script>
 </head>
 <body class="popup">
@@ -18,7 +19,7 @@
   </svg>
   <div class="wallpaper" aria-hidden="true"></div>
   <div class="background-glass" aria-hidden="true"></div>
-  <main class="popup-panels" aria-label="Work &amp; Away">
+  <main class="popup-panels" id="popup-panels" aria-label="Work &amp; Away">
     <button class="card popup-launch" data-style-panel="popup-header" id="open-dashboard" type="button" aria-label="Show dashboard">
       <img class="brand-mark" src="icons/128.png" width="36" height="36" alt="">
       <span class="popup-launch-text">
@@ -44,7 +45,7 @@
       </div>
       <button class="button secondary small" id="popup-block-manage" type="button">Manage blocker</button>
     </div>
-    <section class="card offline-clock-card" data-style-panel="popup-clock" aria-labelledby="offline-clock-heading">
+    <section class="card offline-clock-card" data-style-panel="popup-clock" data-popup-panel="popup-clock" aria-labelledby="offline-clock-heading">
       <header class="offline-clock-header">
         <div class="offline-clock-status">
           <h2 id="offline-clock-heading">Offline clock</h2>
@@ -59,12 +60,12 @@
       </div>
       <p class="save-feedback" id="offline-clock-feedback" role="status" hidden></p>
     </section>
-    <div class="card reminder-strip timer-strip" id="backup-due" hidden>
+    <div class="card reminder-strip timer-strip" id="backup-due" data-popup-panel="popup-backup" hidden>
       <span class="icon" aria-hidden="true">schedule</span>
       <strong>History backup due</strong>
       <button class="text-link" id="open-backup" type="button">Open Backups <span class="icon" aria-hidden="true">arrow_forward</span></button>
     </div>
-    <section class="card popup-summary" data-style-panel="popup-summary" aria-labelledby="popup-activity">
+    <section class="card popup-summary" data-style-panel="popup-summary" data-popup-panel="popup-summary" aria-labelledby="popup-activity">
       <div class="popup-section-heading">
         <h2 id="popup-activity">Activity</h2>
         <div class="segmented" role="group" aria-label="Activity period">
@@ -86,11 +87,12 @@
         <span id="live-forecast"></span>
       </div>
     </section>
-    <div id="calls-root"></div>
-    <section class="card popup-sites" data-style-panel="popup-websites" aria-labelledby="sites-heading">
+    <div id="calls-root" data-popup-panel="popup-calls"></div>
+    <section class="card popup-sites" data-style-panel="popup-websites" data-popup-panel="popup-websites" aria-labelledby="sites-heading">
       <div class="popup-section-heading">
         <h2 id="sites-heading">Top websites</h2>
         <div class="input-actions">
+          <button class="text-link" id="open-widgets" type="button">Widgets</button>
           <button class="text-link" id="open-blocking" type="button">Blocking</button>
           <button class="text-link" id="open-timeline" type="button">Timeline <span class="icon" aria-hidden="true">arrow_forward</span></button>
         </div>

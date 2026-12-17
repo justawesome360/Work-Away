@@ -31,7 +31,9 @@ You can also split time spent on calls, import calendar meetings, separate perso
 
 **New in 3.0.** Open **Blocking** to set website limits, schedule an overlay, and choose which edits require an emergency unlock. Make a rule for one domain, an exact URL, or a group of sites. Give the overlay a message, a photo, or a different theme. See the [changelog](CHANGELOG.md) for the full update.
 
-**New in 3.1.** Reorder or hide sidebar sections in **Layout**. Settings, Appearance, and Layout start with their panels collapsed. Open **Accounting** for Pay, Patterns, and Meetings, with dated hourly rates, timesheet CSVs, and payment comparisons.
+**New in 3.2.** Add widgets to Overview or the toolbar popup, then move them in **Layout**. Try the Pocket calendar, Breathing bubble, and Dice tray.
+
+Reorder or hide sidebar sections in **Layout**. Settings, Appearance, and Layout start with their panels collapsed. Open **Accounting** for Pay, Patterns, and Meetings, with dated hourly rates, timesheet CSVs, and payment comparisons.
 
 Also added a bunch of appearance customization options to make it look nice and make it yours, including the ability to make it look like **Y2K / Frutiger Aero**.
 

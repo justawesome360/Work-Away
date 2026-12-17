@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.2.0
+
+- Add widgets to the Overview dashboard and toolbar popup from the Widgets library.
+- Reorder widgets alongside the other cards in **Layout → Overview** or **Layout → Toolbar popup**. Each saved layout has its own widget placements and order.
+- Try the Pocket calendar, Breathing bubble, and Dice tray on either surface or in the library.
+
 ## 3.1.1
 
 - Open panels in Settings, Appearance, and Layout collapse when you leave the section.

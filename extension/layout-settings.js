@@ -6,7 +6,7 @@ import { activeLayout } from "./layout-presets.js";
 import { paintLayout, watchLayouts } from "./layout-runtime.js";
 import { byId, deviceTheme } from "./view.js";
 
-export function bindLayoutSettings() {
+export function bindLayoutSettings(onLayout) {
   const bar = byId("layout-save-bar");
   const picker = byId("layout-active");
   const create = byId("layout-add");
@@ -162,11 +162,20 @@ export function bindLayoutSettings() {
     for (const id of drafts.keys()) {
       if (!library.presets.some(preset => preset.id === id)) drafts.delete(id);
     }
-    paintLayout(activeLayout(library).layout);
+    const preset = activeLayout(library);
+    paintLayout(preset.layout);
+    onLayout(preset);
     render();
   }, error => showError(error));
 
   return {
+    placeWidget(widget, surface, added) {
+      const id = library.activeId;
+      return enqueue(async () => {
+        await changeLayout({ type: "place-widget", id, widget, surface, added }, deviceTheme());
+        await refresh();
+      });
+    },
     show(page) {
       open = page === "layout";
       bar.hidden = !open;

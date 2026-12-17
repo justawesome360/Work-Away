@@ -1,5 +1,6 @@
 import { activeAppearancePreset } from "./appearance-presets.js";
 import { readLayout } from "./customization.js";
+import { widgetNames, widgetPlacements } from "./widget-model.js";
 
 const version = 1;
 const defaultId = "default";
@@ -61,6 +62,11 @@ function layoutName(name) {
   return name.trim();
 }
 
+function updateLayout(library, preset, patch) {
+  const layout = readLayout({ ...preset.layout, ...patch });
+  return { ...library, presets: library.presets.map(item => item === preset ? { ...item, layout } : item) };
+}
+
 export function changeLayoutLibrary(library, action) {
   const { presets } = library;
   const preset = presets.find(item => item.id === action.id);
@@ -78,9 +84,17 @@ export function changeLayoutLibrary(library, action) {
       const name = layoutName(action.name);
       return { ...library, presets: presets.map(item => item === preset ? { ...item, name } : item) };
     }
-    case "update": {
-      const layout = readLayout({ ...preset.layout, ...action.patch });
-      return { ...library, presets: presets.map(item => item === preset ? { ...item, layout } : item) };
+    case "update":
+      return updateLayout(library, preset, action.patch);
+    case "place-widget": {
+      const { surface, widget, added } = action;
+      if (!Object.hasOwn(widgetPlacements, surface) || !Object.hasOwn(widgetNames, widget)) {
+        throw new Error("Choose a widget and where to place it.");
+      }
+      const key = widgetPlacements[surface];
+      const current = Array.isArray(preset.layout[key]) ? preset.layout[key] : [];
+      const selected = added ? [...current, widget] : current.filter(id => id !== widget);
+      return updateLayout(library, preset, { [key]: selected });
     }
     case "delete": {
       if (presets.length === 1) throw new Error("Keep at least one layout.");
