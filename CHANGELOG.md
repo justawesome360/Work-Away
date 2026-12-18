@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.4.1
+
+- Reopen local storage when the browser closes a database connection. The dashboard, tracking, blockers, and backup tools can resume using the existing databases.
+
 ## 3.4.0
 
 - Enter custom site paths such as `www.example.com/search` to cover a page and its subpages across changing queries and fragments. Use `*.` to include subdomains or `path:` before a copied full URL to match its path. Existing full URL rules still match exact addresses.

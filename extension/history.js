@@ -1,5 +1,6 @@
 import { changeAppearanceLibrary, upgradeAppearance } from "./appearance-presets.js";
 import { readLayout } from "./customization.js";
+import { databaseTransactions, requestResult, transactionDone } from "./indexed-db.js";
 import { changeLayoutLibrary, detachLegacyLayouts, migrateLayouts } from "./layout-presets.js";
 
 let appearanceChannel;
@@ -13,38 +14,18 @@ export function layoutUpdates() {
   return layoutChannel ??= new BroadcastChannel("work-and-away-layout");
 }
 
-let connection;
-
-function requestResult(request) {
-  return new Promise((resolve, reject) => {
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-  });
-}
-
-function database() {
-  if (!connection) {
-    const request = indexedDB.open("five-minute-web-timer", 2);
-    request.onupgradeneeded = event => {
-      const db = request.result;
-      if (event.oldVersion < 1) {
-        const sessions = db.createObjectStore("sessions", { keyPath: ["day", "id"] });
-        sessions.createIndex("byDay", "day");
-        db.createObjectStore("tracking");
-      }
-      db.createObjectStore("edits", { keyPath: "id" });
-    };
-    connection = requestResult(request).catch(error => {
-      connection = null;
-      throw error;
-    });
+const startTransaction = databaseTransactions("five-minute-web-timer", 2, (database, oldVersion) => {
+  if (oldVersion < 1) {
+    const sessions = database.createObjectStore("sessions", { keyPath: ["day", "id"] });
+    sessions.createIndex("byDay", "day");
+    database.createObjectStore("tracking");
   }
-  return connection;
-}
+  database.createObjectStore("edits", { keyPath: "id" });
+});
 
 export async function readTracker() {
-  const db = await database();
-  const store = db.transaction("tracking").objectStore("tracking");
+  const transaction = await startTransaction("tracking");
+  const store = transaction.objectStore("tracking");
   const [state, preferences] = await Promise.all([
     requestResult(store.get("state")), requestResult(store.get("preferences")),
   ]);
@@ -52,8 +33,8 @@ export async function readTracker() {
 }
 
 export async function readAppearance() {
-  const db = await database();
-  const store = db.transaction("tracking").objectStore("tracking");
+  const transaction = await startTransaction("tracking");
+  const store = transaction.objectStore("tracking");
   const [appearance, preferences] = await Promise.all([
     requestResult(store.get("appearance")), requestResult(store.get("preferences")),
   ]);
@@ -61,8 +42,7 @@ export async function readAppearance() {
 }
 
 async function updatePersonalization(scheme, change) {
-  const db = await database();
-  const transaction = db.transaction("tracking", "readwrite");
+  const transaction = await startTransaction("tracking", "readwrite");
   const saved = transactionDone(transaction);
   const store = transaction.objectStore("tracking");
   const current = store.get("appearance");
@@ -97,8 +77,8 @@ export function readPersonalization(scheme) {
 }
 
 export async function readLayouts(scheme) {
-  const db = await database();
-  const existing = await requestResult(db.transaction("tracking").objectStore("tracking").get("layouts"));
+  const transaction = await startTransaction("tracking");
+  const existing = await requestResult(transaction.objectStore("tracking").get("layouts"));
   if (!existing) return (await readPersonalization(scheme)).layouts;
   const presets = existing.presets.map(preset => ({ ...preset, layout: readLayout(preset.layout) }));
   return { ...existing, presets };
@@ -114,13 +94,6 @@ export async function changeLayout(action, scheme) {
   await updatePersonalization(scheme, (store, { layouts }) =>
     store.put(changeLayoutLibrary(layouts, action), "layouts"));
   layoutUpdates().postMessage(null);
-}
-
-function transactionDone(transaction) {
-  return new Promise((resolve, reject) => {
-    transaction.oncomplete = resolve;
-    transaction.onabort = () => reject(transaction.error);
-  });
 }
 
 function writeCheckpoint(tracker, sessions, { state, changes }) {
@@ -142,10 +115,9 @@ function notifyPersonalization() {
 }
 
 export async function saveTracking({ state, changes, edits = [] }, preferences, personalization) {
-  const db = await database();
   const stores = ["sessions", "tracking"];
   if (edits.length) stores.push("edits");
-  const transaction = db.transaction(stores, "readwrite");
+  const transaction = await startTransaction(stores, "readwrite");
   const saved = transactionDone(transaction);
   const sessions = transaction.objectStore("sessions");
   const tracker = transaction.objectStore("tracking");
@@ -161,39 +133,37 @@ export async function saveTracking({ state, changes, edits = [] }, preferences, 
 }
 
 export async function sessionsForRange(from, to) {
-  const db = await database();
-  const byDay = db.transaction("sessions").objectStore("sessions").index("byDay");
+  const transaction = await startTransaction("sessions");
+  const byDay = transaction.objectStore("sessions").index("byDay");
   const range = from === to ? from : IDBKeyRange.bound(from, to);
   const sessions = await requestResult(byDay.getAll(range));
   return sessions.sort((a, b) => a.start - b.start);
 }
 
 export async function allSessions() {
-  const db = await database();
-  return requestResult(db.transaction("sessions").objectStore("sessions").getAll());
+  const transaction = await startTransaction("sessions");
+  return requestResult(transaction.objectStore("sessions").getAll());
 }
 
 export async function allEdits() {
-  const db = await database();
-  return requestResult(db.transaction("edits").objectStore("edits").getAll());
+  const transaction = await startTransaction("edits");
+  return requestResult(transaction.objectStore("edits").getAll());
 }
 
 export async function readNotes() {
-  const db = await database();
-  return (await requestResult(db.transaction("tracking").objectStore("tracking").get("daily-notes"))) ?? [];
+  const transaction = await startTransaction("tracking");
+  return (await requestResult(transaction.objectStore("tracking").get("daily-notes"))) ?? [];
 }
 
 export async function saveNotes(notes) {
-  const db = await database();
-  const transaction = db.transaction("tracking", "readwrite");
+  const transaction = await startTransaction("tracking", "readwrite");
   const saved = transactionDone(transaction);
   transaction.objectStore("tracking").put(notes, "daily-notes");
   await saved;
 }
 
 export async function saveEdits(entries) {
-  const db = await database();
-  const transaction = db.transaction("edits", "readwrite");
+  const transaction = await startTransaction("edits", "readwrite");
   const saved = transactionDone(transaction);
   const store = transaction.objectStore("edits");
   for (const entry of entries) store.put(entry);
@@ -201,8 +171,7 @@ export async function saveEdits(entries) {
 }
 
 export async function mergeHistory(incoming, liveIds, edits, preferences, notes, { syncDevice, checkpoint, personalization } = {}) {
-  const db = await database();
-  const transaction = db.transaction(["sessions", "edits", "tracking"], "readwrite");
+  const transaction = await startTransaction(["sessions", "edits", "tracking"], "readwrite");
   const done = transactionDone(transaction);
   const store = transaction.objectStore("sessions");
   const tracker = transaction.objectStore("tracking");

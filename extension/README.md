@@ -6,7 +6,7 @@ A local browser extension that separates active work on websites from short brea
 
 For a first install, extract the downloaded repository ZIP and open `vivaldi://extensions`. Turn on **Developer mode**, click **Load unpacked**, and select the extracted `extension` folder containing `manifest.json`. In Chrome, the Extensions page is at `chrome://extensions`.
 
-To update an existing installation, copy the contents of the new `extension` folder into the **same folder Vivaldi already loads**. Open `vivaldi://extensions` and click **Reload** on the existing timer card. The existing extension keeps its history.
+To update an existing installation, copy the files next to the new `manifest.json` into the **same folder Vivaldi already loads**. Open `vivaldi://extensions`, click **Reload** on the existing Work & Away card, and reopen the dashboard. Vivaldi uses that installation's extension ID to find your saved data.
 
 ## How the timer counts
 
@@ -93,6 +93,8 @@ With a weekly goal and tracking hours set, Overview and the popup estimate when 
 In **Settings → Tracking**, choose days and local tracking hours. An overnight window continues into the next day, and matching start and end times run until the same time the next day. The tracker closes any open session or break when scheduled tracking ends. Select **Track for 1 hour** in the dashboard or popup to temporarily track outside those hours. During a live gap, the timer shows the elapsed time and how it counts.
 
 Open **Backups** in the sidebar. **Quick backup** downloads settings and history in one JSON file. **Quick restore** immediately restores settings, history, or both from the JSON file you select. History merges with your existing records. Settings replace your saved preferences, appearance presets, and layouts.
+
+If an earlier version reports that its database connection is closing, install the update in the existing extension folder and reload the existing card. Check the dashboard for your saved data before using **Quick restore**.
 
 To check a file first, open **Backup and restore**. Select a combined file or separate history and settings files. The preview shows date coverage and counts for the selected contents before you choose **Restore selected**. Counts describe the files, so a merge that skips duplicates can add fewer entries. If a combined file is missing either section, restore stops without applying the other section.
 
