@@ -583,7 +583,7 @@
         <strong id="preset-editing">Appearance preset</strong>
         <p class="field-help" id="preset-save-status" role="status"></p>
       </div>
-      <div class="input-actions">
+      <div class="input-actions" id="preset-save-actions">
         <button class="button primary small" id="preset-save" type="button" disabled>Save preset</button>
         <button class="button secondary small" id="preset-discard" type="button" disabled>Discard changes</button>
       </div>
@@ -1509,8 +1509,8 @@
           <input type="file" id="quick-restore-file" accept=".json,application/json" hidden>
           <button class="button secondary" type="button" id="advanced-backup" aria-haspopup="dialog">Backup and restore</button>
         </div>
-        <p class="field-help backup-intro">Quick backup downloads your settings and history in one JSON file.</p>
-        <p class="field-help backup-intro" id="quick-restore-help">Quick restore applies whatever is in the file you choose. Settings replace your saved preferences, themes, and layouts. History merges with your records.</p>
+        <p class="field-help backup-intro">Quick backup downloads your settings, blockers, and history in one JSON file.</p>
+        <p class="field-help backup-intro" id="quick-restore-help">Quick restore applies the contents of the file you choose. Settings replace your saved preferences, themes, and layouts. Blockers and history merge with your records.</p>
         <p class="save-feedback" id="quick-restore-status" role="status"></p>
         <div class="settings-row">
           <div><h3>History</h3><p>Save a copy of your sessions and notes, or merge an existing history backup.</p></div>
@@ -1522,7 +1522,7 @@
         </div>
         <p class="save-feedback" id="backup-feedback" role="status"></p>
         <div class="settings-row">
-          <div><h3>Settings</h3><p>Transfer preferences, appearance presets, and layouts.</p></div>
+          <div><h3>Settings</h3><p>Transfer preferences, appearance presets, layouts, and blockers.</p></div>
           <div class="input-actions">
             <button class="button secondary" type="button" id="export-settings"><span class="icon" aria-hidden="true">download</span>Export settings</button>
             <button class="button secondary" type="button" id="import-settings"><span class="icon" aria-hidden="true">upload</span>Import settings</button>

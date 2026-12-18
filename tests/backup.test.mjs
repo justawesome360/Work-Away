@@ -8,6 +8,9 @@ import { upgradeAppearance } from "../extension/appearance-presets.js";
 import { changeLayoutLibrary, migrateLayouts } from "../extension/layout-presets.js";
 import { readLayout, sidebarSections } from "../extension/customization.js";
 import { bindBackupTransfers, transferBackup } from "../extension/backup-transfer.js";
+import { makeBlockingBackup, planBlockingRestore, readBlockingBackup } from "../extension/blocking/backup.js";
+import { createState } from "../extension/blocking/engine.js";
+import { MINUTE, readRule } from "../extension/blocking/rules.js";
 
 test("a combined backup requires both supported sections", () => {
   const settings = { format: SETTINGS_FORMAT, version: 3 };
@@ -30,6 +33,66 @@ test("old history formats load and invalid current notes are rejected", () => {
   assert.throws(() => readBackup({ ...current, notes: undefined }), /day notes/);
   assert.throws(() => readBackup({ ...current, notes: [{}] }), /day notes/);
   assert.throws(() => readBackup({ ...current, sessions: [{}] }), /invalid session/);
+});
+
+const backupAt = Date.parse("2026-12-18T10:00:00Z");
+
+function sampleBlocker(name, overrides = {}) {
+  return readRule({ name, enabled: true, targets: "path:https://media.test/feed\nwww.example.com/search",
+    exceptions: "media.test/feed/favorites", trigger: { kind: "time", minutes: 7, countMode: "continuous",
+      resetMinutes: 3, pauseWhileIdle: true }, onActive: "self", blockMinutes: 10, message: "Break time",
+    allowIndividualUnlock: true, editLock: { mode: "none" }, chime: "on", ...overrides }, undefined, backupAt);
+}
+
+test("full and settings backups carry blocker rules, photos, and preferences without their live state", async () => {
+  const state = createState();
+  const rule = sampleBlocker("Videos", { editLock: { mode: "timer", minutes: 5 } });
+  rule.photoName = "Break photo";
+  const photo = { name: rule.photoName, data: btoa("RIFF\u0000\u0000\u0000\u0000WEBP") };
+  state.rules.push(rule);
+  state.cycles[rule.id] = { blockUntil: backupAt + 20 * MINUTE };
+  state.options = { ...state.options, codeLength: 18, syncAppearance: false, preset: "preset:quiet",
+    notice: { ...state.options.notice, countdownSeconds: 51 }, chime: { ...state.options.chime, seconds: 42 } };
+  const appearance = upgradeAppearance({}, "dark");
+  const layouts = migrateLayouts(appearance, "light", new Date(backupAt));
+  const blocking = makeBlockingBackup(state, new Map([[rule.id, photo]]));
+  const settings = await makeSettingsFile({ dailyGoal: 330 }, { appearance, layouts, blocking });
+  assert.deepEqual(Object.keys(settings.blocking), ["version", "options", "rules"]);
+  const history = makeBackup([], [], []);
+  const parsed = backupParts(JSON.parse(JSON.stringify(fullBackup(settings, history))));
+  const restored = await readSettingsFile(parsed.settings, backupAt + 6 * MINUTE, {}, "light");
+  assert.deepEqual(restored.blocking.options, state.options);
+  assert.deepEqual(restored.blocking.rules, [rule]);
+  assert.deepEqual(restored.blocking.photos.get(rule.id), photo);
+  assert.equal(restored.blocking.rules[0].editLock.until, backupAt + 5 * MINUTE);
+  const { blocking: _blocking, ...oldSettings } = settings;
+  assert.equal((await readSettingsFile(oldSettings, backupAt, {}, "light")).blocking, undefined);
+  const repeated = { ...blocking, rules: [...blocking.rules, blocking.rules[0]] };
+  await assert.rejects(readSettingsFile({ ...settings, blocking: repeated }, backupAt, {}, "light"), /duplicate blocker ID/);
+  const invalidPhoto = { ...blocking.rules[0], photo: { name: "Photo", data: "AAAA" } };
+  assert.throws(() => readBlockingBackup({ ...blocking, rules: [invalidPhoto] }, backupAt), /valid photo/);
+});
+
+test("restoring blockers merges by stable ID and preserves unrelated or unchanged rule progress", () => {
+  const state = createState();
+  const local = sampleBlocker("Local only");
+  const shared = sampleBlocker("Shared");
+  state.rules = [local, shared];
+  state.cycles = { [local.id]: { used: 2500 }, [shared.id]: { used: 5000 } };
+  state.last = { at: backupAt, session: "profile", running: [local.id, shared.id] };
+  const added = sampleBlocker("From backup");
+  const imported = { ...shared, name: "Restored name" };
+  const previousPhotos = new Map();
+  const normalized = rules => readBlockingBackup(makeBlockingBackup({ ...state, rules }, new Map()), backupAt);
+  const backup = normalized([imported, added]);
+  const first = planBlockingRestore(state, backup, previousPhotos);
+  assert.deepEqual(first.next.rules, [local, imported, added]);
+  assert.deepEqual(first.next.cycles, state.cycles);
+  assert.equal(planBlockingRestore(first.next, backup, previousPhotos).next, first.next);
+  const retargeted = { ...imported, trigger: { ...imported.trigger, minutes: 10 } };
+  const changed = planBlockingRestore(first.next, normalized([retargeted]), previousPhotos);
+  assert.deepEqual(changed.next.cycles, { [local.id]: { used: 2500 } });
+  assert.deepEqual(changed.next.last.running, [local.id]);
 });
 
 test("portable goal and week options round-trip while device settings stay local", async () => {

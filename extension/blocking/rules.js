@@ -205,7 +205,7 @@ export function readCodeLength(length) {
   return whole(length, 4, MAX_CODE_LENGTH, "the unlock code length");
 }
 
-export function readOptions(value, previous, at) {
+export function readOptions(value, previous, at, { restore = false } = {}) {
   if (!ACTIVE_POLICIES.includes(value?.activePolicy)) throw new Error("Choose what happens to editing during a block.");
   const preset = clean(value.preset, 100);
   if (preset && !/^(preset|theme):[\w-]+$/.test(preset)) throw new Error("Choose a saved preset or a bundled theme.");
@@ -216,8 +216,8 @@ export function readOptions(value, previous, at) {
     codeLengthPolicy: value.codeLengthPolicy ? readCodeLengthPolicy(value.codeLengthPolicy) : previous.codeLengthPolicy,
     syncAppearance: value.syncAppearance !== false,
     preset,
-    notice: readNotice(value.notice, previous.notice ?? defaultNotice()),
-    chime: readChime(value.chime, previous.chime ?? defaultChime()),
+    notice: readNotice(value.notice, previous.notice ?? defaultNotice(), restore),
+    chime: readChime(value.chime, previous.chime ?? defaultChime(), restore),
   };
 }
 
@@ -255,6 +255,21 @@ export function readRule(value, previous, at) {
 
 export function readPause(value) {
   return whole(value, 1, 10_080, "the pause");
+}
+
+export function cycleKey(rule) {
+  const { pauseWhileIdle, ...trigger } = rule.trigger;
+  return JSON.stringify([rule.enabled, trigger, rule.targets, rule.exceptions ?? [], rule.blockMinutes]);
+}
+
+export function readBlockingPhoto(photo) {
+  if (photo == null) return photo;
+  const data = photo.data;
+  if (typeof data !== "string" || data.length > Math.ceil(MAX_PHOTO_BYTES / 3) * 4
+      || data.length % 4 !== 0 || !/^[a-z0-9+/]+={0,2}$/i.test(data)) throw new Error("Choose a smaller photo.");
+  const header = atob(data.slice(0, 16));
+  if (!header.startsWith("RIFF") || header.slice(8, 12) !== "WEBP") throw new Error("Choose a valid photo.");
+  return { name: typeof photo.name === "string" ? photo.name.slice(0, 100) : "Photo", data };
 }
 
 export function createCode(length) {

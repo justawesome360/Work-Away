@@ -14,12 +14,19 @@ export async function readBlockers() {
 
 export const readPhoto = id => read("photo:" + id);
 
-export async function writeBlockers(state, photoId, photo) {
+export async function readPhotos(ids) {
+  if (!ids.length) return new Map();
+  const transaction = await startTransaction("blocking");
+  const store = transaction.objectStore("blocking");
+  return new Map(await Promise.all(ids.map(async id => [id, await requestResult(store.get("photo:" + id))])));
+}
+
+export async function writeBlockers(state, photos = []) {
   const transaction = await startTransaction("blocking", "readwrite");
   const saved = transactionDone(transaction);
   const store = transaction.objectStore("blocking");
   store.put(state, "state");
-  if (photoId && photo !== undefined) {
+  for (const [photoId, photo] of photos) {
     if (photo === null) store.delete("photo:" + photoId);
     else store.put(photo, "photo:" + photoId);
   }

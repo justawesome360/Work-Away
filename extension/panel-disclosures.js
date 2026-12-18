@@ -41,6 +41,8 @@ function makePanel(card, updateActions) {
 
 export function bindPanelDisclosures(pages) {
   const actions = byId("panel-disclosure-actions");
+  const headerActions = actions.parentElement;
+  const presetActions = byId("preset-save-actions");
   const expand = byId("expand-panels");
   const collapse = byId("collapse-panels");
   const pageCards = new Map();
@@ -74,6 +76,8 @@ export function bindPanelDisclosures(pages) {
         for (const panel of visible) panel.set(false);
         visible = next;
       }
+      const destination = page === "appearance" ? presetActions : headerActions;
+      if (actions.parentElement !== destination) destination.prepend(actions);
       updateActions();
     },
     expand(card) {

@@ -408,7 +408,8 @@ async function mergeBackup(backup, { syncDevice, restored, checkpoint } = {}) {
 }
 
 async function exportSettings(scheme) {
-  return makeSettingsFile(preferences, await readPersonalization(scheme));
+  const [personalization, blockers] = await Promise.all([readPersonalization(scheme), blocking.exportBackup()]);
+  return makeSettingsFile(preferences, { ...personalization, blocking: blockers });
 }
 
 function restoreFiles({ history, settings, scheme }) {
@@ -420,11 +421,14 @@ function restoreFiles({ history, settings, scheme }) {
       return mergeBackup(backup);
     }
     const restored = await readSettingsFile(settings, observation.at, preferences, scheme);
-    if (!backup) return storePreferences(observation, restored.preferences, restored);
-    const update = await preferencesCheckpoint(observation, restored.preferences);
-    const result = await mergeBackup(backup, { restored, checkpoint: update });
-    await updateServices(observation.at).catch(error => console.warn("Backup restored:", error));
-    return result;
+    async function saveSettings() {
+      if (!backup) return storePreferences(observation, restored.preferences, restored);
+      const update = await preferencesCheckpoint(observation, restored.preferences);
+      const result = await mergeBackup(backup, { restored, checkpoint: update });
+      await updateServices(observation.at).catch(error => console.warn("Backup restored:", error));
+      return result;
+    }
+    return restored.blocking ? blocking.restoreBackup(restored.blocking, saveSettings) : saveSettings();
   });
 }
 
@@ -601,7 +605,7 @@ chrome.permissions.onRemoved.addListener(() => refresh());
 chrome.runtime.onStartup.addListener(() => refresh());
 chrome.runtime.onInstalled.addListener(() => refresh());
 bindBackupTransfers(handleMessage);
-installBlocking();
+const blocking = installBlocking();
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
   if (sender.id !== chrome.runtime.id || typeof message?.type !== "string" || message.type.startsWith("blocking-")) return false;
   Promise.resolve().then(() => handleMessage(message)).then(

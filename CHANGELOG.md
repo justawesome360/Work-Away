@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.4.2
+
+- Include blocker rules, photos, and Blocking preferences in full and settings backups. Restore matches existing rules by ID and merges them with your other blockers.
+- Move Appearance’s expand and collapse controls into the sticky preset editing bar.
+
 ## 3.4.1
 
 - Reopen local storage when the browser closes a database connection. The dashboard, tracking, blockers, and backup tools can resume using the existing databases.

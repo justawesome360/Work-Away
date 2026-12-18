@@ -92,7 +92,7 @@ With a weekly goal and tracking hours set, Overview and the popup estimate when 
 
 In **Settings → Tracking**, choose days and local tracking hours. An overnight window continues into the next day, and matching start and end times run until the same time the next day. The tracker closes any open session or break when scheduled tracking ends. Select **Track for 1 hour** in the dashboard or popup to temporarily track outside those hours. During a live gap, the timer shows the elapsed time and how it counts.
 
-Open **Backups** in the sidebar. **Quick backup** downloads settings and history in one JSON file. **Quick restore** immediately restores settings, history, or both from the JSON file you select. History merges with your existing records. Settings replace your saved preferences, appearance presets, and layouts.
+Open **Backups** in the sidebar. **Quick backup** downloads settings, blockers, and history in one JSON file. **Quick restore** applies the contents of the selected file. History merges with your existing records. Settings replace your saved preferences, appearance presets, and layouts.
 
 If an earlier version reports that its database connection is closing, install the update in the existing extension folder and reload the existing card. Check the dashboard for your saved data before using **Quick restore**.
 
@@ -147,7 +147,9 @@ Use **Change code length** in the Emergency unlock card. Under **Editing locks a
 
 Add a **Custom message**, a **Custom photo**, or both in the blocker editor. To style the overlay, leave **Sync with main appearance settings** on to use the active main appearance preset. Turn it off to select an independent preset or one of the bundled looks, including Aero & Y2K. For your own colors, backgrounds, and glass effects, customize a saved preset in **Appearance** and select it here. **Preview overlay** shows the result without starting a block.
 
-Blocking works on ordinary HTTP and HTTPS pages with site access. Some browser-protected pages prevent overlays. If a site refuses to load the themed frame, the overlay uses a simpler design. Blocking settings and photos stay in this profile and are separate from timesheet backups and history sync.
+Blocking works on ordinary HTTP and HTTPS pages with site access. Some browser-protected pages prevent overlays. If a site refuses to load the themed frame, the overlay uses a simpler design.
+
+**Quick backup** and **Export settings** save blocker rules, custom photos, and Blocking preferences. Restore adds rules from the file and updates matching rules by ID. It keeps other rules in the profile and respects current editing locks. New rules and rules with changed targets or timing start fresh counters. On a different profile, open **Blocking** and choose **Grant site access** for any restored rules marked **Needs access**. Backups made before 3.4.2 restore the settings and history they contain and keep your current blockers.
 
 ## Break reminders and timed pauses
 
@@ -197,7 +199,7 @@ Bundled themes use 50% panel transparency. The Black & white and Color collectio
 
 Use **On this page** in the sidebar to jump to a section of the current dashboard page.
 
-Edits preview in Appearance and stay with their preset while the dashboard is open. Click **Save preset** to apply them or **Discard changes** to restore that preset’s saved appearance.
+Edits preview in Appearance and stay with their preset while the dashboard is open. Click **Save preset** to apply them or **Discard changes** to restore that preset’s saved appearance. **Expand all panels** and **Collapse all panels** are in the sticky **Editing** bar.
 
 - **Manual** applies the preset you click. A single preset works, and you can switch its theme directly under **Theme and colors**.
 - **Match device theme** lets you choose separate presets for the light and dark preferences reported by your browser. Click a thumbnail to preview and edit that preset while automatic switching continues.
@@ -263,7 +265,7 @@ Optional desktop tracking records app names from a Linux X11 or KDE Plasma Wayla
 
 ## Transfer settings
 
-Open **Backups → Export settings** to download preferences, appearance presets, theme switch rules, layouts, and uploaded images as JSON. On the other browser, use **Import settings** to apply the file. Older settings exports move any saved layout settings into the layout list. Importing settings starts a new backup reminder interval.
+Open **Backups → Export settings** to download preferences, appearance presets, theme switch rules, layouts, blockers, and uploaded images as JSON. On the other browser, use **Import settings** to apply the file. Older settings exports move any saved layout settings into the layout list. Importing settings starts a new backup reminder interval.
 
 Open **About** in the sidebar for the installed version, privacy information, credits, and GitHub project.
 

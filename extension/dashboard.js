@@ -13,7 +13,7 @@ import { bindGraphs } from "./report-graphs.js";
 import { bindWorkflowSettings, feedback } from "./workflow-settings.js";
 import { bindCalendar } from "./calendar-view.js";
 import { bindTotals } from "./totals.js";
-import { bindBackupControls } from "./backup-controls.js";
+import { bindBackupControls, blockingRestoreMessage } from "./backup-controls.js";
 import { activityCsv } from "./activity-export.js";
 import { bindWorkflows, bindExtraReports } from "./workflow-reports.js";
 import { bindFocusTimer } from "./focus-ui.js";
@@ -1027,9 +1027,10 @@ async function transferSettings(file) {
   try {
     if (file) {
       const settings = JSON.parse(await file.text());
-      await withSavedSettings(() => send("import-settings", { settings, scheme: deviceTheme() }), true);
+      const { blockingRestore } = await withSavedSettings(() => send("import-settings", { settings, scheme: deviceTheme() }), true);
       await load();
-      feedback.textContent = "Settings imported.";
+      feedback.textContent = ["Settings imported.", blockingRestoreMessage(blockingRestore)].filter(Boolean).join(" ");
+      feedback.classList.toggle("is-error", Boolean(blockingRestore?.error));
     } else {
       const { settings } = await withSavedSettings(() => send("export-settings", { scheme: deviceTheme() }));
       download(JSON.stringify(settings, null, 2), `work-and-away-settings-${localDay()}.json`, "application/json");

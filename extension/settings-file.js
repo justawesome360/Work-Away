@@ -1,5 +1,6 @@
 import { readAppearanceSettings } from "./appearance.js";
 import { upgradeAppearance, validateAppearanceLibrary } from "./appearance-presets.js";
+import { readBlockingBackup } from "./blocking/backup.js";
 import { readLayout } from "./customization.js";
 import { migrateLayouts, validateLayoutLibrary } from "./layout-presets.js";
 import { readPreferences } from "./preferences.js";
@@ -77,7 +78,7 @@ function decodeImage(record) {
   return { id: crypto.randomUUID(), name: record.name.slice(0, 255), image: new Blob([bytes], { type: record.type }) };
 }
 
-export async function makeSettingsFile(preferences, { appearance, layouts }) {
+export async function makeSettingsFile(preferences, { appearance, layouts, blocking }) {
   const saved = readPreferences(preferences);
   // These values describe the browser's current tracking state.
   const { paused, pausedUntil, overrideUntil, backupReminder, desktopEnabled, ...portable } = saved;
@@ -89,6 +90,7 @@ export async function makeSettingsFile(preferences, { appearance, layouts }) {
     appearance: await mapPresets(appearance,
       settings => mapImages(readAppearanceSettings(settings), encodeImage)),
     layouts: await mapLayouts(layouts, layout => mapLayoutImages(readLayout(layout), encodeImage)),
+    ...(blocking === undefined ? {} : { blocking }),
   };
 }
 
@@ -97,6 +99,7 @@ export async function readSettingsFile(file, at, current, scheme) {
     || !objectRecord(file.appearance) || (file.version === 1 && !objectRecord(file.appearance.popupAppearance))) {
     throw new Error("Choose a settings JSON file exported from Work & Away.");
   }
+  const blocking = file.blocking === undefined ? undefined : readBlockingBackup(file.blocking, at);
   const { backupReminder: reminder, showTabTitles } = file.preferences;
   const preferences = readPreferences({
     ...file.preferences,
@@ -118,6 +121,7 @@ export async function readSettingsFile(file, at, current, scheme) {
     preferences,
     appearance: await mapPresets(appearance, async settings => readAppearanceSettings(await mapImages(settings, decodeImage))),
     layouts,
+    ...(blocking === undefined ? {} : { blocking }),
   };
 }
 

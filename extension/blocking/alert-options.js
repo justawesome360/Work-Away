@@ -22,30 +22,30 @@ function positive(value, max, label) {
   throw new Error(`Enter a whole number from 1 to ${max} for ${label}.`);
 }
 
-export function readNotice(value, previous) {
+export function readNotice(value, previous, restore = false) {
   if (!value) return previous;
   const warning = value.warning === true;
   const countdown = value.countdown === true;
   const automatic = value.dismissal === "automatic";
   return {
-    warning, warningSeconds: warning ? positive(value.warningSeconds, MAX_ALERT_SECONDS, "the warning lead in seconds") : previous.warningSeconds,
-    countdown, countdownSeconds: countdown ? positive(value.countdownSeconds, MAX_ALERT_SECONDS, "the countdown lead in seconds") : previous.countdownSeconds,
+    warning, warningSeconds: warning || restore ? positive(value.warningSeconds, MAX_ALERT_SECONDS, "the warning lead in seconds") : previous.warningSeconds,
+    countdown, countdownSeconds: countdown || restore ? positive(value.countdownSeconds, MAX_ALERT_SECONDS, "the countdown lead in seconds") : previous.countdownSeconds,
     presentation: value.presentation === "modal" ? "modal" : "corner",
     corner: corners.includes(value.corner) ? value.corner : previous.corner,
     dismissal: automatic ? "automatic" : "button",
-    dismissSeconds: automatic ? positive(value.dismissSeconds, MAX_ALERT_SECONDS, "the dismissal delay in seconds") : previous.dismissSeconds,
+    dismissSeconds: automatic || restore ? positive(value.dismissSeconds, MAX_ALERT_SECONDS, "the dismissal delay in seconds") : previous.dismissSeconds,
     syncAppearance: value.syncAppearance === true,
   };
 }
 
-export function readChime(value, previous) {
+export function readChime(value, previous, restore = false) {
   if (!value) return previous;
   if (!Object.hasOwn(chimeNames, value.sound)) throw new Error("Choose a chime sound.");
   if (!["count", "duration", "until-dismissed"].includes(value.repeat)) throw new Error("Choose how the chime repeats.");
   return {
     enabled: value.enabled === true, sound: value.sound, repeat: value.repeat,
-    count: value.repeat === "count" ? positive(value.count, 100, "the number of chimes") : previous.count,
-    seconds: value.repeat === "duration" ? positive(value.seconds, MAX_ALERT_SECONDS, "the chime duration in seconds") : previous.seconds,
+    count: value.repeat === "count" || restore ? positive(value.count, 100, "the number of chimes") : previous.count,
+    seconds: value.repeat === "duration" || restore ? positive(value.seconds, MAX_ALERT_SECONDS, "the chime duration in seconds") : previous.seconds,
   };
 }
 

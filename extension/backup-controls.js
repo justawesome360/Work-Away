@@ -12,6 +12,18 @@ const modes = {
 
 const count = (number, name) => number.toLocaleString() + " " + name + (number === 1 ? "" : "s");
 
+export function blockingRestoreMessage(result) {
+  if (!result) return "";
+  if (result.error) return "Couldn’t restore blockers. " + result.error + " Restore the same file again to retry.";
+  const message = result.count ? count(result.count, "blocker") + " restored." : "";
+  if (result.needsAccess) {
+    return message + " " + count(result.needsAccess, "blocker") + " still "
+      + (result.needsAccess === 1 ? "needs" : "need") + " site access. Open Blocking and choose Grant site access.";
+  }
+  if (result.count && result.needsAccess === undefined) return message + " Open Blocking to check site access.";
+  return message;
+}
+
 // Validate with the same readers as the worker, without writing any data.
 // These are source counts, since merging may skip duplicates or overlaps.
 async function describeBackup(parts) {
@@ -36,9 +48,9 @@ async function describeBackup(parts) {
       count(edits.length, "timeline change"), count(savedNotes.length, "day note")].filter(Boolean).join(" · ");
   }
   if (parts.settings) {
-    const { appearance, layouts } = await readSettingsFile(parts.settings, Date.now(), {}, deviceTheme());
+    const { appearance, layouts, blocking } = await readSettingsFile(parts.settings, Date.now(), {}, deviceTheme());
     result.settings = ["Preferences", count(appearance.presets.length, "appearance preset"),
-      count(layouts.presets.length, "layout")].join(" · ");
+      count(layouts.presets.length, "layout"), ...(blocking ? [count(blocking.rules.length, "blocker")] : [])].join(" · ");
   }
   return result;
 }
@@ -139,7 +151,8 @@ export function bindBackupControls({ withSettings, onStatus, reload, notice }) {
         messages.push(`History merged. ${result.added} new sessions · ${result.extended} updated sessions · ${result.entries} timeline changes`);
         if (result.skipped) messages.push(`${result.skipped} overlapping entries skipped`);
       }
-      show(status, messages.join(" "));
+      messages.push(blockingRestoreMessage(result.blockingRestore));
+      show(status, messages.filter(Boolean).join(" "), Boolean(result.blockingRestore?.error));
     } catch (error) {
       const message = error instanceof SyntaxError ? "Choose a valid JSON backup file." : error.message;
       show(status, message || "Couldn’t restore the backup.", true);

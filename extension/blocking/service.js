@@ -1,11 +1,12 @@
+import { makeBlockingBackup, planBlockingRestore } from "./backup.js";
 import {
-  checkCode, createCode, matchesRule, MAX_PHOTO_BYTES, MAX_RULES, MINUTE, permissionsFor,
-  readCodeLength, readOptions, readPause, readRule, restoreCodeOptions, webUrl,
+  checkCode, createCode, cycleKey, matchesRule, MAX_RULES, MINUTE, permissionsFor,
+  readBlockingPhoto, readCodeLength, readOptions, readPause, readRule, restoreCodeOptions, webUrl,
 } from "./rules.js";
 import {
   advanceBlocking, blockingStatuses, blocksFor, launchSignal, locksFor, nextBlockingEvent, pausedCycle,
 } from "./engine.js";
-import { readBlockers, readPhoto, writeBlockers } from "./store.js";
+import { readBlockers, readPhoto, readPhotos, writeBlockers } from "./store.js";
 import { codeChangeGate, mayConfirmCodeLength, needsCode } from "./code-length.js";
 import { completionChime, NOTICE_LOOKAHEAD } from "./alert-options.js";
 import { planNotice, upcomingBlock } from "./notices.js";
@@ -241,19 +242,11 @@ export function installBlocking() {
     }
   }
 
-  function readPhotoAction(photo) {
-    if (photo == null) return photo;
-    const data = photo.data;
-    if (typeof data !== "string" || data.length > Math.ceil(MAX_PHOTO_BYTES / 3) * 4
-        || !/^[a-z0-9+/]+={0,2}$/i.test(data)) throw new Error("Choose a smaller photo.");
-    let header;
-    try {
-      header = atob(data.slice(0, 16));
-    } catch {
-      throw new Error("Choose a valid photo.");
+  function requireCodePolicy(options, snapshot) {
+    if (hasActiveBlock(snapshot) && !emergencyUnlocked(session, snapshot.at) &&
+        JSON.stringify(state.options.codeLengthPolicy) !== JSON.stringify(options.codeLengthPolicy)) {
+      throw new Error("Wait for active blocks to end or use Emergency unlock to change the code length policy.");
     }
-    if (!header.startsWith("RIFF") || header.slice(8, 12) !== "WEBP") throw new Error("Choose a valid photo.");
-    return { name: typeof photo.name === "string" ? photo.name.slice(0, 100) : "Photo", data };
   }
 
   function newChallenge(id, at) {
@@ -352,24 +345,17 @@ export function installBlocking() {
     let photoId, photo;
     if (action.type === "options") {
       next.options = readOptions(action.options, state.options, at);
-      if (hasActiveBlock(snapshot) && !emergencyUnlocked(session, at) &&
-          JSON.stringify(state.options.codeLengthPolicy) !== JSON.stringify(next.options.codeLengthPolicy)) {
-        throw new Error("Wait for active blocks to end or use Emergency unlock to change the code length policy.");
-      }
+      requireCodePolicy(next.options, snapshot);
     } else if (action.type === "save") {
       if (action.id && !current) throw new Error("This blocker was removed.");
       if (!current && state.rules.length >= MAX_RULES) throw new Error("Remove an existing blocker before adding another.");
       const rule = readRule(action.rule, current, at);
       await requireGrant(rule);
       photoId = rule.id;
-      photo = readPhotoAction(action.photo);
+      photo = readBlockingPhoto(action.photo);
       if (photo !== undefined) rule.photoName = photo?.name ?? "";
       if (current) next.rules[index] = rule;
       else next.rules.push(rule);
-      const cycleKey = row => {
-        const { pauseWhileIdle, ...trigger } = row.trigger;
-        return JSON.stringify([row.enabled, trigger, row.targets, row.exceptions ?? [], row.blockMinutes]);
-      };
       if (!current || cycleKey(current) !== cycleKey(rule)) delete next.cycles[rule.id];
     } else if (!current) {
       throw new Error("This blocker is unavailable.");
@@ -390,16 +376,65 @@ export function installBlocking() {
       throw new Error("Choose a valid blocking action.");
     }
 
-    await writeBlockers(next, photoId, photo);
+    await writeBlockers(next, photoId && photo !== undefined ? [[photoId, photo]] : []);
     state = next;
-    if (current && session.ruleUnlocks && Object.hasOwn(session.ruleUnlocks, current.id) &&
-        !state.rules.some(rule => rule.id === current.id && rule.allowIndividualUnlock)) {
-      const ruleUnlocks = { ...session.ruleUnlocks };
-      delete ruleUnlocks[current.id];
-      await saveSession({ ...session, ruleUnlocks });
-    }
+    await removeUnusedUnlocks();
     permissions = undefined;
     return dashboard(await tick());
+  }
+
+  async function removeUnusedUnlocks() {
+    const entries = Object.entries(session.ruleUnlocks ?? {});
+    if (!entries.length) return;
+    const ruleUnlocks = Object.fromEntries(entries.filter(([id]) =>
+      state.rules.some(rule => rule.id === id && rule.allowIndividualUnlock)));
+    if (Object.keys(ruleUnlocks).length !== entries.length) {
+      await saveSession({ ...session, ruleUnlocks });
+    }
+  }
+
+  function exportBackup() {
+    return enqueue(async () => makeBlockingBackup(state, await readPhotos(state.rules.map(rule => rule.id))));
+  }
+
+  function restoreBackup(backup, saveSettings) {
+    return enqueue(async () => {
+      const snapshot = await tick();
+      const currentPhotos = await readPhotos(backup.rules.map(rule => rule.id));
+      const { next, optionsChanged, changed, photos } = planBlockingRestore(state, backup, currentPhotos);
+      const revision = state.revision;
+      if (optionsChanged) {
+        requireEditable({ type: "options", revision }, snapshot);
+        requireCodePolicy(next.options, snapshot);
+        if (next.options.codeLength !== state.options.codeLength && lengthGate(snapshot) !== "immediate") {
+          throw new Error("Use Emergency unlock in Blocking before restoring a different code length.");
+        }
+      }
+      for (const id of changed) requireEditable({ type: "save", id, revision }, snapshot);
+
+      // Validate both parts and current locks before writing either database.
+      // If the second commit fails, report the applied settings and let a retry merge by ID.
+      const result = await saveSettings();
+      let allowed = snapshot.allowed;
+      if (next !== state) {
+        try {
+          await writeBlockers(next, photos);
+        } catch (error) {
+          return { ...result, blockingRestore: { error: error.message || "The blocker database could not be written." } };
+        }
+        state = next;
+        permissions = undefined;
+        try {
+          await removeUnusedUnlocks();
+          allowed = (await tick({ force: true })).allowed;
+        } catch (error) {
+          allowed = undefined;
+          console.warn("Couldn’t refresh restored blockers", error);
+        }
+      }
+      const needsAccess = allowed && backup.rules.filter(rule => rule.enabled && !allowed.has(rule.id)).length;
+      return { ...result, blockingRestore: { count: backup.rules.length, needsAccess } };
+    });
   }
 
   function observe(event) {
@@ -519,4 +554,5 @@ export function installBlocking() {
       error => respond({ ok: false, error: error.message || "Couldn’t update Blocking." }));
     return true;
   });
+  return { exportBackup, restoreBackup };
 }
