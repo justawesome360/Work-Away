@@ -1,7 +1,7 @@
 import { bundledThemeGroups } from "../bundled-themes.js";
 import { appearanceUpdates, readAppearance } from "../history.js";
 import { calendarTime, duration, element, send } from "../view.js";
-import { MAX_CODE_LENGTH, MINUTE, permissionsFor, readTargets } from "./rules.js";
+import { matchesTarget, MAX_CODE_LENGTH, MINUTE, permissionsFor, readTargets, readTestUrl } from "./rules.js";
 import { bindCodeLength } from "./code-length-ui.js";
 import { alertFields, bindChimePreview, paintAlertFields, paintSeconds, readAlertFields,
   secondsFields, secondsValue, showAlertFields, showSeconds } from "./alerts-ui.js";
@@ -61,8 +61,18 @@ const ruleEditor = [
   '<form class="blocking-form">',
   '<h2 id="blocking-rule-heading">New blocker</h2>',
   '<label>Name<input name="ruleName" maxlength="80" required placeholder="Social feeds"></label>',
-  '<label>Websites or exact URLs<textarea name="targets" rows="3" required spellcheck="false" placeholder="example.com&#10;https://example.net/feed"></textarea></label>',
-  '<p class="form-help">One per line. A domain includes its subdomains. A full URL matches the exact path, query and fragment.</p>',
+  '<label>Websites or URLs<textarea name="targets" rows="3" required spellcheck="false" aria-describedby="blocking-target-help blocking-targets-error" placeholder="example.com&#10;example.net/feed"></textarea></label>',
+  '<p class="form-help" id="blocking-target-help">One per line. <code>example.com</code> covers the site and its subdomains. <code>example.net/feed</code> covers that page and its subpages. A full URL matches the exact address.</p>',
+  '<p class="notice is-error" id="blocking-targets-error" role="alert" hidden></p>',
+  '<details class="blocking-config" id="blocking-site-options"><summary>Matching options, exceptions and URL test</summary>',
+  '<div class="blocking-form"><p class="form-help">Paths without a scheme cover both HTTP and HTTPS. Use <code>*.example.net/feed</code> to include subdomains. Put <code>path:</code> before a full URL to match the path and its subpages regardless of the query or fragment.</p>',
+  '<p class="form-help">Add a query or fragment to a path entry to match the exact page and the details you entered.</p>',
+  '<label>Exceptions (optional)<textarea name="exceptions" rows="2" spellcheck="false" aria-describedby="blocking-exceptions-help blocking-exceptions-error" placeholder="example.net/feed/favorites"></textarea></label>',
+  '<p class="form-help" id="blocking-exceptions-help">Enter one exception per line using the same formats. Matching addresses are excluded from this blocker.</p>',
+  '<p class="notice is-error" id="blocking-exceptions-error" role="alert" hidden></p>',
+  '<label>URL to test<input name="testUrl" type="text" inputmode="url" autocomplete="off" spellcheck="false" aria-describedby="blocking-url-result" placeholder="https://example.net/feed?sort=new"></label>',
+  '<button class="button secondary small" type="button" id="blocking-test-url">Test URL</button>',
+  '<p class="form-help" id="blocking-url-result" role="status"></p></div></details>',
   '<label>Start blocking<select name="trigger"><option value="time">After a browsing time limit</option>',
   '<option value="launches">After a number of launches</option><option value="schedule">On a schedule</option></select></label>',
   '<fieldset data-trigger="time"><label>Browsing minutes before blocking<input name="browsing" type="number" min="1" max="10080" required></label>',
@@ -135,7 +145,7 @@ function ruleFrom(form) {
     trigger.minutes = value(form, "launchWindow").valueAsNumber;
   } else trigger.schedule = readFormSchedule(form, "trigger");
   return {
-    name: value(form, "ruleName").value, targets: value(form, "targets").value,
+    name: value(form, "ruleName").value, targets: value(form, "targets").value, exceptions: value(form, "exceptions").value,
     trigger, blockMinutes: value(form, "blockMinutes").valueAsNumber, onActive: value(form, "onActive").value,
     editLock: readFormLock(form), enabled: value(form, "enabled").checked, message: value(form, "ruleMessage").value,
     allowIndividualUnlock: value(form, "allowIndividualUnlock").checked, chime: value(form, "ruleChime").value,
@@ -146,6 +156,7 @@ function configureEditor(form, rule) {
   const kind = rule?.trigger.kind ?? "time";
   value(form, "ruleName").value = rule?.name ?? "";
   value(form, "targets").value = rule?.targets.map(target => target.value).join("\n") ?? "";
+  value(form, "exceptions").value = rule?.exceptions?.map(target => target.value).join("\n") ?? "";
   value(form, "trigger").value = kind;
   value(form, "browsing").value = kind === "time" ? rule?.trigger.minutes ?? 15 : 15;
   value(form, "countMode").value = rule?.trigger.countMode ?? "cumulative";
@@ -181,7 +192,9 @@ export function bindBlocking(root) {
   const options = get("options");
   const editor = modal("blocking-rule-heading", ruleEditor);
   const form = editor.querySelector("form");
-  const ruleError = editor.querySelector("#blocking-rule-error");
+  const siteOptions = editor.querySelector("#blocking-site-options");
+  const testUrl = value(form, "testUrl");
+  const testResult = editor.querySelector("#blocking-url-result");
   const photoName = editor.querySelector("#blocking-photo-name");
   const removePhoto = editor.querySelector("#blocking-photo-remove");
   const preview = modal("blocking-preview-heading", [
@@ -495,6 +508,65 @@ export function bindBlocking(root) {
     removePhoto.hidden = !name;
   }
 
+  function siteError(name, message = "") {
+    const input = value(form, name);
+    const note = editor.querySelector("#blocking-" + name + "-error");
+    note.textContent = message;
+    note.hidden = !message;
+    if (message) {
+      input.setAttribute("aria-invalid", "true");
+      if (name === "exceptions") siteOptions.open = true;
+      input.focus();
+    } else input.removeAttribute("aria-invalid");
+  }
+
+  function readSiteField(name, optional = false) {
+    siteError(name);
+    try {
+      return readTargets(value(form, name).value, { optional });
+    } catch (error) {
+      siteError(name, error.message);
+      return null;
+    }
+  }
+
+  function readEditorSites() {
+    const targets = readSiteField("targets");
+    if (!targets) return null;
+    const exceptions = readSiteField("exceptions", true);
+    return exceptions && { targets, exceptions };
+  }
+
+  function runUrlTest() {
+    testResult.textContent = "";
+    const sites = readEditorSites();
+    if (!sites) return;
+    try {
+      const url = readTestUrl(testUrl.value);
+      const target = sites.targets.find(entry => matchesTarget(entry, url));
+      const exception = sites.exceptions.find(entry => matchesTarget(entry, url));
+      testResult.textContent = !target ? "No target matches " + url.href : exception
+        ? "This URL is exempt under " + exception.value : "Matches " + target.value;
+    } catch (error) {
+      testResult.textContent = error.message;
+      testUrl.focus();
+    }
+  }
+
+  for (const name of ["targets", "exceptions"]) {
+    value(form, name).addEventListener("input", () => {
+      siteError(name);
+      testResult.textContent = "";
+    });
+  }
+  testUrl.addEventListener("input", () => { testResult.textContent = ""; });
+  testUrl.addEventListener("keydown", event => {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    runUrlTest();
+  });
+  editor.querySelector("#blocking-test-url").addEventListener("click", runUrlTest);
+
   function openEditor(rule) {
     editing = { rule, revision: data.revision };
     photoRequest++;
@@ -503,6 +575,11 @@ export function bindBlocking(root) {
     editor.querySelector("h2").textContent = rule ? "Edit blocker" : "New blocker";
     showError(form);
     configureEditor(form, rule);
+    siteOptions.open = Boolean(rule?.exceptions?.length);
+    siteError("targets");
+    siteError("exceptions");
+    testUrl.value = "";
+    testResult.textContent = "";
     showEditorOptions();
     pickPhoto();
     editor.showModal();
@@ -540,15 +617,16 @@ export function bindBlocking(root) {
     event.preventDefault();
     const save = editor.querySelector("#blocking-rule-save");
     if (save.disabled) return;
+    showError(form);
+    const sites = readEditorSites();
+    if (!sites) return;
     save.disabled = true;
     const edit = editing;
     const image = photo;
-    showError(form);
     try {
       if (busyPhoto) throw new Error("Wait for the photo to finish preparing.");
       const rule = ruleFrom(form);
-      const targets = readTargets(rule.targets);
-      if (rule.enabled) await requestGrant(targets);
+      if (rule.enabled) await requestGrant(sites.targets);
       await act({ type: "save", id: edit.rule?.id, rule, photo: image, revision: edit.revision });
       if (editing === edit) editor.close();
       say("Blocker saved.");

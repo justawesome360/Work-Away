@@ -106,10 +106,17 @@ Under **Backups → Activity exports**, choose the date range and CSV format. Tu
 
 ## Blocking websites
 
-Open **Blocking → New blocker**. Enter one domain or full URL per line. A domain such as `example.com` includes its subdomains. A URL such as `https://example.com/feed?view=popular` matches that exact address, including its path, query, and fragment. Entries in one blocker share a single counter and schedule. Enable the blocker and grant access to its websites.
+Open **Blocking → New blocker** and enter one address per line under **Websites or URLs**. Entries in one blocker share a counter and schedule. Enable the blocker and grant access to its websites.
+
+- `example.com` covers the whole domain and its subdomains.
+- `example.com/feed` covers `/feed` and pages under it, such as `/feed/news`. It works on HTTP and HTTPS and includes all queries and fragments. Use `*.example.com/feed` to cover the same path on subdomains too.
+- `example.com/feed?view=popular` requires that exact path and query on either HTTP or HTTPS. A fragment such as `#top` can narrow the match further.
+- `https://example.com/feed?view=popular#top` matches the exact address. Put `path:` before a full URL to keep its scheme, host, and path while matching its subpages and any query or fragment.
+
+Open **Matching options, exceptions and URL test** in the editor to exempt pages from the current blocker. Exceptions use the same formats. Use **Test URL** to see whether an address matches the current entries or an exception before you save. The tester assumes HTTPS when the test address omits the scheme.
 
 - **After a browsing time limit** counts focused time on sites in the rule. **Cumulative across visits** keeps the time you used when you leave and come back. **All at once** starts fresh after you spend the chosen number of minutes away from every site in the group. Set the grace period to 0 to reset as soon as you leave. For example, with a five-minute limit and a two-minute grace period, returning after one minute leaves you with your previous progress. Returning after two minutes gives you the full five minutes again.
-- **After a number of launches** counts completed page loads and reloads in a rolling window. Switching to an already open tab does not count. Navigation within a page can count when it enters an exact URL rule. On the launch that reaches the limit, the overlay starts for the duration you set.
+- **After a number of launches** counts completed page loads and reloads in a rolling window. Switching to an already open tab does not count. Navigation within a page can count when it matches an exact URL or enters a path blocker's scope. On the launch that reaches the limit, the overlay starts for the duration you set.
 - **On a schedule** applies the overlay during the chosen local hours and days. A Friday window from 10 PM to 2 AM carries into Saturday morning. Choose matching times for a full day starting at that time.
 
 Click the Work & Away icon in your browser toolbar to see how much browsing time remains or when a scheduled block starts for the current site.

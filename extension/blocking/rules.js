@@ -12,6 +12,7 @@ export const ACTIVE_POLICIES = ["allow", "self", "all"];
 const lockModes = ["none", "timer", "schedule", "emergency"];
 const confirmations = ["immediate", "wait", "code", "either"];
 const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const MAX_ADDRESS_LENGTH = 8192;
 
 const clean = (value, length) => typeof value === "string" ? value.trim().slice(0, length) : "";
 
@@ -32,32 +33,89 @@ export function webUrl(value) {
   }
 }
 
-export function readTargets(lines) {
-  const values = typeof lines === "string" ? lines.split(/\r?\n/).map(line => line.trim()).filter(Boolean) : [];
-  if (!values.length || values.length > MAX_TARGETS) {
-    throw new Error("Enter 1 to " + MAX_TARGETS + " domains or full URLs, one per line.");
+const ipHost = host => host.startsWith("[") || /^\d+(?:\.\d+){3}$/.test(host);
+const domainSubdomains = host => host.includes(".") && !ipHost(host);
+
+function addressDetails(url) {
+  // URL.search and URL.hash both drop a delimiter when its value is empty.
+  const suffix = url.href.slice(url.origin.length + url.pathname.length);
+  const fragment = suffix.indexOf("#");
+  return fragment < 0 ? { search: suffix, hash: "" }
+    : { search: suffix.slice(0, fragment), hash: suffix.slice(fragment) };
+}
+
+function parseAddress(value) {
+  if (value.length > MAX_ADDRESS_LENGTH || /[\u0000-\u001f\u007f\\]/.test(value)) return null;
+  const [, prefix = "", wildcard = "", authority, suffix] = /^((?:https?:)?\/\/)?(\*\.)?([^/?#]+)(.*)$/i.exec(value) ?? [];
+  const host = /^(?:\[[\da-f:.]+\]|[^\s:@*\[\]]+)(?::(\d+))?$/i.exec(authority ?? "");
+  if (!host) return null;
+  const hasScheme = prefix !== "" && prefix !== "//";
+  const url = webUrl((hasScheme ? prefix : "https://") + authority + suffix);
+  if (!url || !/^(?:[a-z\d_.-]+|\[[\da-f:.]+\])$/i.test(url.hostname) || (wildcard && ipHost(url.hostname))) return null;
+  return { url, protocol: hasScheme ? url.protocol : "", subdomains: Boolean(wildcard),
+    port: host[1] === undefined ? "" : String(Number(host[1])), suffix };
+}
+
+function parseTarget(value) {
+  const pathOnly = /^path:/i.test(value);
+  const address = parseAddress(pathOnly ? value.slice(5).trim() : value);
+  if (!address) return null;
+  const { url, protocol, subdomains, port, suffix } = address;
+  if (protocol && !subdomains && !pathOnly) return { type: "url", value: url.href };
+  if (!protocol && !pathOnly && !port && !suffix && (!subdomains || domainSubdomains(url.hostname))) {
+    return { type: "domain", value: url.hostname };
   }
+  const { search, hash } = pathOnly ? { search: "", hash: "" } : addressDetails(url);
+  const host = (subdomains ? "*." : "") + url.hostname + (port ? ":" + port : "");
+  const prefix = (pathOnly ? "path:" : "") + (protocol ? protocol + "//" : "");
+  return { type: "path", value: prefix + host + url.pathname + search + hash,
+    host: url.hostname, protocol, subdomains, port, pathname: url.pathname, search, hash };
+}
+
+export function readTargets(lines, { optional = false } = {}) {
   const targets = new Map();
-  for (const value of values) {
-    if (value.length > 2048 || /\s/.test(value)) throw new Error("Enter a domain or a full HTTP or HTTPS URL on each line.");
-    const exact = /^https?:\/\//i.test(value);
-    const url = webUrl(exact ? value : "https://" + value);
-    if (!url || !/^[a-z0-9.-]+$/i.test(url.hostname) || (!exact && /[/:?#@\\%]/.test(value))) {
-      throw new Error("Use a domain like example.com or a full URL like https://example.com/page.");
+  const entries = typeof lines === "string" ? lines.split(/\r?\n/) : [];
+  let count = 0;
+  for (const [index, line] of entries.entries()) {
+    const value = line.trim();
+    if (!value) continue;
+    if (++count > MAX_TARGETS) throw new Error("Enter up to " + MAX_TARGETS + " entries, one per line.");
+    const target = parseTarget(value);
+    if (!target || target.value.length > MAX_ADDRESS_LENGTH) {
+      throw new Error("Check line " + (index + 1) + ". Enter a domain, an address with a path, or a full HTTP or HTTPS URL.");
     }
-    const key = exact ? url.href : url.hostname;
-    targets.set(key, { type: exact ? "url" : "domain", value: key });
+    targets.set(target.value, target);
   }
+  if (!targets.size && !optional) throw new Error("Enter at least one website or URL.");
   return [...targets.values()];
 }
 
-export function matchesTarget(target, url) {
-  if (!url) return false;
-  return target.type === "url" ? url.href === target.value
-    : url.hostname === target.value || url.hostname.endsWith("." + target.value);
+export function readTestUrl(value) {
+  const address = parseAddress(value.trim());
+  if (!address || address.subdomains) throw new Error("Enter an HTTP or HTTPS page address to test.");
+  return address.url;
 }
 
-export const matchesRule = (rule, url) => rule.targets.some(target => matchesTarget(target, url));
+const matchesHost = (host, target, subdomains) => host === target || (subdomains && host.endsWith("." + target));
+
+export function matchesTarget(target, url) {
+  if (!url) return false;
+  if (target.type === "url") return url.href === target.value;
+  if (target.type === "domain") return matchesHost(url.hostname, target.value, true);
+  if (target.type !== "path" || !matchesHost(url.hostname, target.host, target.subdomains)) return false;
+  if (target.protocol && url.protocol !== target.protocol) return false;
+  if (target.port && target.port !== (url.port || (url.protocol === "https:" ? "443" : "80"))) return false;
+  if (target.search || target.hash) {
+    if (url.pathname !== target.pathname) return false;
+    const { search, hash } = addressDetails(url);
+    return (!target.search || search === target.search) && (!target.hash || hash === target.hash);
+  }
+  const prefix = target.pathname.endsWith("/") ? target.pathname : target.pathname + "/";
+  return url.pathname === target.pathname || url.pathname.startsWith(prefix);
+}
+
+export const matchesRule = (rule, url) => rule.targets.some(target => matchesTarget(target, url))
+  && !rule.exceptions?.some(target => matchesTarget(target, url));
 
 export function permissionsFor(targets) {
   const origins = new Set();
@@ -66,9 +124,11 @@ export function permissionsFor(targets) {
       const url = webUrl(target.value);
       origins.add(url.protocol + "//" + url.hostname + "/*");
     } else {
-      const subdomains = target.value.includes(".") && !/^\d+(?:\.\d+){3}$/.test(target.value);
-      const host = (subdomains ? "*." : "") + target.value;
-      for (const scheme of ["http", "https"]) origins.add(scheme + "://" + host + "/*");
+      const path = target.type === "path";
+      const subdomains = path ? target.subdomains : domainSubdomains(target.value);
+      const host = (subdomains ? "*." : "") + (path ? target.host : target.value);
+      const protocols = path && target.protocol ? [target.protocol] : ["http:", "https:"];
+      for (const protocol of protocols) origins.add(protocol + "//" + host + "/*");
     }
   }
   return { permissions: ["scripting"], origins: [...origins] };
@@ -184,7 +244,7 @@ export function readRule(value, previous, at) {
   }
   return {
     id: previous?.id ?? crypto.randomUUID(), name, enabled: value.enabled === true,
-    targets: readTargets(value.targets), trigger,
+    targets: readTargets(value.targets), exceptions: readTargets(value.exceptions, { optional: true }), trigger,
     blockMinutes: kind === "schedule" ? 0 : whole(value.blockMinutes, 1, 10_080, "the block duration"),
     message: clean(value.message, 320), photoName: previous?.photoName ?? "",
     onActive: value.onActive, editLock: readLock(value.editLock, previous?.editLock, at),

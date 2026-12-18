@@ -53,6 +53,7 @@
 .blocking-config summary { cursor: pointer; font-weight: 650; }
 .blocking-config[open] > .blocking-form { margin-top: 12px; }
 .blocking-config .button { justify-self: start; }
+#blocking-url-result { overflow-wrap: anywhere; }
 #blocking-chime-name { overflow-wrap: anywhere; }
 #code-length-current-code { display: grid; gap: 8px; justify-items: start; }
 #code-length-current-code label { width: 100%; }

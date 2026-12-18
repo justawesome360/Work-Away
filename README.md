@@ -31,7 +31,7 @@ A Chromium extension (Chrome, Vivaldi, Brave, Opera) that automatically tracks y
 
 You can also split time spent on calls, import calendar meetings, separate personal browsing, estimate weekly finish times and gross pay, and customize a widget dashboard. See the [Work & Away guide](extension/README.md) for setup and examples.
 
-**New in 3.0.** Open **Blocking** to set website limits, schedule an overlay, and choose which edits require an emergency unlock. Make a rule for one domain, an exact URL, or a group of sites. Give the overlay a message, a photo, or a different theme. See the [changelog](CHANGELOG.md) for the full update.
+Open **Blocking** to set website limits, schedule an overlay, and choose which edits require an emergency unlock. Use domains, path patterns, or exact URLs in a blocker. Give the overlay a message, a photo, or a different theme. In 3.4 you can also add exceptions and test addresses before saving. [Changelog](CHANGELOG.md)
 
 **New in 3.2.** Add widgets to Overview or the toolbar popup, then move them in **Layout**. Try the Pocket calendar, Breathing bubble, and Dice tray.
 

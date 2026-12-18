@@ -183,7 +183,7 @@ export function installBlocking() {
     const allowed = await allowedRules();
     const { tab: focused, idle } = event.noFocus || !allowed.size ? {} : await foreground(event.idle);
     const next = advanceBlocking(state, { at, foreground: focused?.url, launch: event.launch,
-      exactOnly: event.exactOnly, session: session.id, allowed, idle });
+      sameDocumentFrom: event.sameDocumentFrom, session: session.id, allowed, idle });
     if (next !== state) {
       await writeBlockers(next);
       state = next;
@@ -368,7 +368,7 @@ export function installBlocking() {
       else next.rules.push(rule);
       const cycleKey = row => {
         const { pauseWhileIdle, ...trigger } = row.trigger;
-        return JSON.stringify([row.enabled, trigger, row.targets, row.blockMinutes]);
+        return JSON.stringify([row.enabled, trigger, row.targets, row.exceptions ?? [], row.blockMinutes]);
       };
       if (!current || cycleKey(current) !== cycleKey(rule)) delete next.cycles[rule.id];
     } else if (!current) {
@@ -408,10 +408,10 @@ export function installBlocking() {
 
   chrome.tabs.onUpdated.addListener((id, details, tab) => {
     if (!details.status && !details.url) return;
-    const { state: next, reset, launch, exactOnly } = launchSignal(navigation.get(id), details, tab);
+    const { state: next, reset, launch, sameDocumentFrom } = launchSignal(navigation.get(id), details, tab);
     if (next) navigation.set(id, next);
     if (reset) navigation.delete(id);
-    observe({ tab, launch, exactOnly });
+    observe({ tab, launch, sameDocumentFrom });
   });
   chrome.tabs.onActivated.addListener(() => observe());
   chrome.tabs.onRemoved.addListener(id => {

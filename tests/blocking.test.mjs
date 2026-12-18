@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   checkCode, createCode, defaultOptions, matchesRule, MINUTE, permissionsFor, readCodeLength, readLock, readOptions,
-  readRule, readTargets, restoreCodeOptions, scheduleAt, webUrl,
+  readRule, readTargets, readTestUrl, restoreCodeOptions, scheduleAt, webUrl,
 } from "../extension/blocking/rules.js";
 import { codeChangeGate, mayConfirmCodeLength, waitUntil } from "../extension/blocking/code-length.js";
 import { CHIME_INTERVAL, chimeNames, completionChime, defaultChime, readChime } from "../extension/blocking/alert-options.js";
@@ -115,6 +115,7 @@ test("chime settings validate ten sounds and set finite or dismiss-only playback
 
 test("domain and exact URL rules scope matches and permission grants", () => {
   const social = rule();
+  delete social.exceptions; // Rules saved before exceptions were introduced.
   for (const url of ["http://www.example.com", "https://example.com/v", "https://videos.test/feed?q=1#top"]) {
     assert.ok(matchesRule(social, webUrl(url)));
   }
@@ -126,10 +127,51 @@ test("domain and exact URL rules scope matches and permission grants", () => {
     permissions: ["scripting"],
     origins: ["http://*.example.com/*", "https://*.example.com/*", "https://videos.test/*"],
   });
-  for (const value of ["", "*", "file:///tmp/a", "example.com/a", "http://user:test@example.com", "chrome://settings"]) {
+  for (const value of ["", "*", "file:///tmp/a", "/a", "http://user:test@example.com", "chrome://settings"]) {
     assert.throws(() => readTargets(value));
   }
   assert.deepEqual(readTargets("EXAMPLE.COM\nexample.com."), [{ type: "domain", value: "example.com" }]);
+});
+
+test("path targets apply generically and cover query and fragment variants within their host and path", () => {
+  const blocker = rule({ targets: ["www.google.com/search", "*.example.net/media", "path:https://example.org/inbox?sort=new#top",
+    "bücher.example/angebote", "localhost:3000/dev", "[::1]:443/dev", "example.com/feed?view=short#today",
+    "https://literal.test/*"].join("\n") });
+  for (const url of ["www.google.com/search?q=hello#top", "http://www.google.com/search/images?q=dog", "https://example.net/media",
+    "https://dev.example.net/media/clip", "https://example.org/inbox/updates?sort=old#last", "https://bücher.example/angebote",
+    "http://localhost:3000/dev/room", "https://[::1]/dev", "http://example.com/feed?view=short#today", "https://literal.test/*"]) {
+    assert.ok(matchesRule(blocker, readTestUrl(url)), url);
+  }
+  for (const url of ["www.google.com", "www.google.com/searching?q=hello", "mail.google.com/search", "https://example.net.evil.test/media",
+    "http://example.org/inbox", "https://example.org/inboxes", "http://localhost:3001/dev/room", "http://[::1]/dev",
+    "https://example.com/feed?view=short#yesterday", "https://example.com/feed/child?view=short#today", "https://literal.test/elsewhere"]) {
+    assert.equal(matchesRule(blocker, readTestUrl(url)), false, url);
+  }
+  assert.deepEqual(permissionsFor(blocker.targets), {
+    permissions: ["scripting"],
+    origins: ["http://www.google.com/*", "https://www.google.com/*", "http://*.example.net/*", "https://*.example.net/*",
+      "https://example.org/*", "http://xn--bcher-kva.example/*", "https://xn--bcher-kva.example/*", "http://localhost/*",
+      "https://localhost/*", "http://[::1]/*", "https://[::1]/*", "http://example.com/*", "https://example.com/*", "https://literal.test/*"],
+  });
+  assert.deepEqual(readTargets(blocker.targets.map(target => target.value).join("\n")), blocker.targets);
+  const emptyQuery = rule({ targets: "example.com/filtered?#" });
+  assert.ok(matchesRule(emptyQuery, webUrl("https://example.com/filtered?#")));
+  assert.equal(matchesRule(emptyQuery, webUrl("https://example.com/filtered?q=one#")), false);
+  assert.throws(() => readTargets("example.com\n\nfile:///tmp/test"), /line 3/);
+  assert.throws(() => readTestUrl("*.example.net/feed"), /address to test/);
+});
+
+test("exceptions leave pages available without widening grants or affecting a separate blocker", () => {
+  const group = rule({ targets: "example.com\nanother.test/library", exceptions: "example.com/study\nhttps://another.test/library?q=one\nelsewhere.test" });
+  const other = rule({ targets: "example.com/study" });
+  const safe = webUrl("https://example.com/study/chapter?tag=biology");
+  assert.equal(matchesRule(group, safe), false);
+  assert.ok(matchesRule(other, safe));
+  assert.ok(matchesRule(group, webUrl("https://example.com/studying")));
+  assert.equal(matchesRule(group, webUrl("https://another.test/library?q=one")), false);
+  assert.ok(matchesRule(group, webUrl("https://another.test/library?q=two")));
+  assert.ok(!permissionsFor(group.targets).origins.some(origin => origin.includes("elsewhere.test")));
+  assert.deepEqual(readTargets(" \n", { optional: true }), []);
 });
 
 test("one browsing budget follows a group, survives a tab switch and covers every member", () => {
@@ -221,15 +263,15 @@ test("clock does not charge sleep, browser restarts or missing site grants", () 
 test("launch thresholds use a rolling window and reset after pause", () => {
   const blocker = rule({ trigger: { kind: "launches", count: 3, minutes: 5 } });
   let state = withRules(blocker);
-  const launch = (at, url = "https://example.com", exactOnly = false) =>
-    state = observe(state, at, { launch: url, exactOnly });
+  const launch = (at, url = "https://example.com", sameDocumentFrom) =>
+    state = observe(state, at, { launch: url, sameDocumentFrom });
   launch(start);
   launch(start + 2 * MINUTE, "https://videos.test/feed?q=1#top");
   launch(start + 5 * MINUTE);
   assert.equal(status(state, start + 5 * MINUTE).launches, 2);
-  launch(start + 5 * MINUTE + 1, "https://example.com/#anchor", true);
+  launch(start + 5 * MINUTE + 1, "https://example.com/#anchor", "https://example.com/");
   assert.equal(status(state, start + 5 * MINUTE + 1).launches, 2);
-  launch(start + 5 * MINUTE + 2, "https://videos.test/feed?q=1#top", true);
+  launch(start + 5 * MINUTE + 2, "https://videos.test/feed?q=1#top", "https://videos.test/feed?q=1");
   assert.equal(status(state, start + 5 * MINUTE + 2).mode, "blocked");
   const until = start + 10 * MINUTE;
   state.cycles[blocker.id] = pausedCycle(blocker, until);
@@ -247,7 +289,28 @@ test("launch events count one committed load and recognize precise same-document
   assert.equal(launchSignal(committed.state, { status: "complete" }, { url, status: "complete" }).launch, undefined);
   const updated = launchSignal(committed.state, { url: url + "#a" }, { url: url + "#a", status: "complete" });
   assert.equal(updated.launch, url + "#a");
-  assert.equal(updated.exactOnly, true);
+  assert.equal(updated.sameDocumentFrom, url);
+});
+
+test("same-document navigation counts entry into a path but skips changes within it and exceptions", () => {
+  const blocker = rule({ targets: "example.com/search", exceptions: "example.com/search/help",
+    trigger: { kind: "launches", count: 3, minutes: 10 } });
+  let state = withRules(blocker);
+  let navigation;
+  function navigate(url, offset, reload = false) {
+    const tab = { url, status: "complete" };
+    if (reload) navigation = launchSignal(navigation, { status: "loading" }, { ...tab, status: "loading" }).state;
+    const { state: next, ...signal } = launchSignal(navigation, reload ? { status: "complete" } : { url }, tab);
+    navigation = next;
+    state = observe(state, start + offset, signal);
+    return status(state, start + offset);
+  }
+  assert.equal(navigate("https://example.com/", 0).launches, 0);
+  assert.equal(navigate("https://example.com/search?q=one", 1000).launches, 1);
+  assert.equal(navigate("https://example.com/search?q=two#top", 2000).launches, 1);
+  assert.equal(navigate("https://example.com/search/help", 3000).launches, 1);
+  assert.equal(navigate("https://example.com/search/images", 4000).launches, 2);
+  assert.equal(navigate("https://example.com/search/images", 5000, true).mode, "blocked");
 });
 
 test("overnight schedules belong to the day the window starts, and a pause skips only that occurrence", () => {

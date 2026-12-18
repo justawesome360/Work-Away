@@ -53,6 +53,13 @@ export function blocksFor(url, statuses, allowed) {
     .sort((a, b) => b.until - a.until);
 }
 
+function entersTarget(rule, url, previousUrl) {
+  if (!previousUrl) return true;
+  if (rule.targets.some(target => target.type === "url" && matchesTarget(target, url))) return true;
+  return !matchesRule(rule, previousUrl)
+    && rule.targets.some(target => target.type === "path" && matchesTarget(target, url));
+}
+
 function awayDeadline(rule, cycle) {
   if (rule.trigger.countMode === "continuous" && cycle?.awaySince !== undefined) {
     return cycle.awaySince + rule.trigger.resetMinutes * MINUTE;
@@ -76,12 +83,13 @@ function cleanCycle(cycle, rule, at) {
 // Advance the clock for the page that was in the foreground during the last
 // observation. Only the user's current focused web tab starts a new interval.
 // Discard long gaps caused by sleep or shutdown and never log page URLs here.
-export function advanceBlocking(state, { at, foreground, launch, exactOnly, session, allowed, idle = false }) {
+export function advanceBlocking(state, { at, foreground, launch, sameDocumentFrom, session, allowed, idle = false }) {
   const previous = state.last;
   const elapsed = previous?.session === session ? at - previous.at : 0;
   const credit = elapsed > 0 && elapsed <= 90_000 ? elapsed : 0;
   const interrupted = previous && (previous.session !== session || elapsed < 0 || elapsed > 90_000);
   const launchUrl = webUrl(launch);
+  const previousUrl = webUrl(sameDocumentFrom);
   const cycles = {};
   let changed = false;
   const previouslyRunning = new Set(previous?.running);
@@ -109,7 +117,7 @@ export function advanceBlocking(state, { at, foreground, launch, exactOnly, sess
   if (launchUrl && !blocksFor(launchUrl, statuses, allowed).length) {
     for (const { rule, mode } of statuses) {
       if (mode !== "ready" || rule.trigger.kind !== "launches" || !allowed.has(rule.id) || !matchesRule(rule, launchUrl)) continue;
-      if (exactOnly && !rule.targets.some(target => target.type === "url" && matchesTarget(target, launchUrl))) continue;
+      if (!entersTarget(rule, launchUrl, previousUrl)) continue;
       const launches = [...(cycles[rule.id]?.launches ?? []), at];
       cycles[rule.id] = launches.length >= rule.trigger.count ? { blockUntil: at + rule.blockMinutes * MINUTE } : { launches };
       changed = true;
@@ -174,10 +182,10 @@ export function launchSignal(previous, change, tab) {
     const changed = previous?.href !== url.href;
     const launch = previous?.loading || changed;
     const before = webUrl(previous?.href);
-    // Within a site, a same-document change can enter an exact URL rule.
-    // It is not a new launch for a domain rule.
-    const exactOnly = Boolean(launch && !previous?.loading && before?.hostname === url.hostname);
-    return { state: { href: url.href, loading: false }, ...(launch ? { launch: url.href, exactOnly } : {}) };
+    // Same-document navigation can enter a page-specific target. The old URL
+    // lets a path rule distinguish entering its scope from changing a query.
+    const sameDocumentFrom = launch && !previous?.loading && before?.hostname === url.hostname ? before.href : undefined;
+    return { state: { href: url.href, loading: false }, ...(launch ? { launch: url.href, sameDocumentFrom } : {}) };
   }
   return {};
 }

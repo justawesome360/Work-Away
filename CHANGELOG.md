@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.4.0
+
+- Enter custom site paths such as `www.example.com/search` to cover a page and its subpages across changing queries and fragments. Use `*.` to include subdomains or `path:` before a copied full URL to match its path. Existing full URL rules still match exact addresses.
+- Add exceptions to each blocker and test an address in the editor before saving. Exceptions apply to browsing time, launch counts, countdowns, and active overlays.
+- Count navigation within a site when it enters a path blocker's scope. Changing the query or fragment while already in scope keeps the same launch count.
+
 ## 3.3.0
 
 - Turn on an advance warning, a live countdown, or both. Show notices in a corner or over the whole page, and choose how they look and when they dismiss.
