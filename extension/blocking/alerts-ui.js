@@ -1,4 +1,4 @@
-import { chimeNames, DEFAULT_CHIME_VOLUME, MAX_ALERT_SECONDS } from "./alert-options.js";
+import { chimeNames, DEFAULT_CHIME_VOLUME, MAX_ALERT_SECONDS, MAX_CHIME_VOLUME } from "./alert-options.js";
 import { playChimeSound } from "./chime-sounds.js";
 import { value } from "./controls.js";
 
@@ -61,7 +61,7 @@ export const alertFields = `
       <div class="range-control">
         <label for="blocking-chime-volume">Chime volume</label>
         <output id="blocking-chime-volume-value" for="blocking-chime-volume" aria-hidden="true"></output>
-        <input type="range" name="chimeVolume" id="blocking-chime-volume" min="0" max="100" step="1" value="${DEFAULT_CHIME_VOLUME}">
+        <input type="range" name="chimeVolume" id="blocking-chime-volume" min="0" max="${MAX_CHIME_VOLUME}" step="1" value="${DEFAULT_CHIME_VOLUME}">
       </div>
       <label id="blocking-chime-count">Number of plays<input name="chimeCount" type="number" min="1" max="100" step="1" required></label>
       ${secondsFields("chimeTime", "Repeat for")}

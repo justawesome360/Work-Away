@@ -2,6 +2,7 @@ export const MAX_ALERT_SECONDS = 86_400;
 export const NOTICE_LOOKAHEAD = 60_000;
 export const CHIME_INTERVAL = 2400;
 export const DEFAULT_CHIME_VOLUME = 100;
+export const MAX_CHIME_VOLUME = 500;
 
 export const chimeNames = {
   glass: "Glass bell", droplets: "Water droplets", digital: "Digital ping", wood: "Wood taps",
@@ -47,7 +48,9 @@ export function readChime(value, previous, restore = false) {
   if (!Object.hasOwn(chimeNames, value.sound)) throw new Error("Choose a chime sound.");
   if (!["count", "duration", "until-dismissed"].includes(value.repeat)) throw new Error("Choose how the chime repeats.");
   const volume = value.volume ?? previous.volume ?? DEFAULT_CHIME_VOLUME;
-  if (!Number.isInteger(volume) || volume < 0 || volume > 100) throw new Error("Set the chime volume from 0 to 100 percent.");
+  if (!Number.isInteger(volume) || volume < 0 || volume > MAX_CHIME_VOLUME) {
+    throw new Error(`Set the chime volume from 0 to ${MAX_CHIME_VOLUME} percent.`);
+  }
   const showNotice = value.showNotice ?? previous.showNotice;
   const automatic = (value.dismissal ?? previous.dismissal) === "automatic";
   return {

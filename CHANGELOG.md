@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.4.7
+
+- Raise the maximum block-end chime volume to 500% of the standard level for both preview and playback.
+
 ## 3.4.6
 
 - Re-lock emergency unlocks after one minute by default. Choose your own duration for global and individual unlocks.

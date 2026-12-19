@@ -1,4 +1,4 @@
-import { DEFAULT_CHIME_VOLUME } from "./alert-options.js";
+import { DEFAULT_CHIME_VOLUME, MAX_CHIME_VOLUME } from "./alert-options.js";
 
 const sounds = {
   glass: ["sine", [784, 1047, 1319], .13, .31],
@@ -15,7 +15,7 @@ const sounds = {
 let audio;
 
 export async function playChimeSound(id, percent = DEFAULT_CHIME_VOLUME) {
-  const level = Math.max(0, Math.min(100, percent)) / 100;
+  const level = Math.max(0, Math.min(MAX_CHIME_VOLUME, percent)) / 100;
   if (!level) return () => {};
   const [type, notes, spacing, length] = sounds[id] ?? sounds.glass;
   audio ??= new AudioContext();

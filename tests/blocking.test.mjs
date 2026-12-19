@@ -147,10 +147,12 @@ test("block-end volume defaults for older settings and supports silent notices",
   delete legacy.volume;
   assert.equal(readChime(legacy, defaults, true).volume, 100);
   assert.equal(restoreCodeOptions({ ...state.options, chime: legacy }).chime.volume, 100);
-  assert.throws(() => readChime({ ...defaults, volume: 101 }, defaults), /chime volume/);
+  assert.throws(() => readChime({ ...defaults, volume: 501 }, defaults), /chime volume/);
   assert.throws(() => readChime({ ...defaults, volume: 0.5 }, defaults), /chime volume/);
   const audible = readChime({ ...defaults, volume: 35 }, defaults);
   assert.equal(completionChime(state.rules, audible, start).volume, 35);
+  const boosted = readChime({ ...defaults, volume: 500 }, defaults);
+  assert.equal(completionChime(state.rules, boosted, start).volume, 500);
   const silent = readChime({ ...defaults, volume: 0, dismissal: "automatic" }, defaults);
   const job = completionChime(state.rules, silent, start);
   assert.equal(job.volume, 0);
@@ -487,13 +489,13 @@ test("second-based confirmation delays enforce the exact deadline and survive ba
   assert.throws(() => readOptions({ ...state.options, codeLengthPolicy: { ...legacy, waitSeconds: 0 } }, state.options, start),
     /wait in seconds/);
   const options = readOptions({ ...state.options, codeLengthPolicy: { ...legacy, waitSeconds: 17 },
-    chime: { ...defaultChime(), volume: 34 } }, state.options, start);
+    chime: { ...defaultChime(), volume: 500 } }, state.options, start);
   const backup = JSON.parse(JSON.stringify(makeBlockingBackup({ ...state, options }, new Map())));
   const restored = readBlockingBackup(backup, start);
   assert.deepEqual(restored.options.codeLengthPolicy, {
     whenIdle: true, whileActive: true, confirmation: "wait", waitSeconds: 17,
   });
-  assert.equal(restored.options.chime.volume, 34);
+  assert.equal(restored.options.chime.volume, 500);
   assert.equal(restored.rules[0].id, state.rules[0].id);
   const policy = restored.options.codeLengthPolicy;
   const change = { since: start };
