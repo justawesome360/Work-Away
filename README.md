@@ -74,6 +74,10 @@ See [Privacy](PRIVACY.md), [Security](SECURITY.md), and [Attribution](NOTICE.md)
 
 The extension also features a massive amount of customization options, allowing you to make it look however you want it to look! 
 
+<img width="1280" height="800" alt="image" src="https://github.com/user-attachments/assets/6de634b5-3283-4413-bbdf-2dfcd5ae633a" />
+
+<img width="1280" height="800" alt="image" src="https://github.com/user-attachments/assets/7632365c-fdec-443f-b10f-2e0d789d3180" />
+
 <img width="3643" height="1665" alt="image" src="https://github.com/user-attachments/assets/74b2f3f0-c02f-40d3-95c4-7e8537fa3117" />
 
 <img width="3764" height="1654" alt="image" src="https://github.com/user-attachments/assets/c6514f90-7271-4b1e-a0cf-05f211f3afcd" />
