@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.4.4
+
+- Deliver the blocking overlay after warnings and countdowns by confirming the correct script received the block command.
+- Show a pop-up when a block-end chime plays. Choose OK or a timed fade, and dismiss the chime from the website, the blocking overlay, or the toolbar popup.
+
 ## 3.4.3
 
 - Give Editing locks, Overlay appearance, Advance notices, and Block-end chime their own always-open panels in Blocking.

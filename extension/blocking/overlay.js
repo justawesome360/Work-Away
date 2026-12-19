@@ -70,6 +70,7 @@ function paint(data) {
   message.hidden = !message.textContent;
   byId("block-overlay-label").textContent = preview ? "Preview · Available in" : "Until " + calendarTime(data.until);
   byId("block-overlay-open").hidden = preview;
+  byId("block-overlay-dismiss-chime").hidden = preview || !data.chimeId;
   byId("block-overlay").hidden = false;
   clock();
   renderTheme();
@@ -86,6 +87,7 @@ async function refresh() {
       cover = data;
       byId("block-overlay-counter").textContent = "Ending…";
       byId("block-overlay-open").disabled = true;
+      byId("block-overlay-dismiss-chime").hidden = true;
     }
   } catch {
     // The parent verifies its own grant and removes the curtain if the worker
@@ -95,13 +97,30 @@ async function refresh() {
   }
 }
 
+function showError(error) {
+  const feedback = byId("block-overlay-error");
+  feedback.textContent = error.message;
+  feedback.hidden = false;
+}
+
 byId("block-overlay-open").addEventListener("click", async () => {
   try {
     await send("blocking-open");
   } catch (error) {
-    const feedback = byId("block-overlay-error");
-    feedback.textContent = error.message;
-    feedback.hidden = false;
+    showError(error);
+  }
+});
+
+byId("block-overlay-dismiss-chime").addEventListener("click", async event => {
+  const button = event.currentTarget;
+  button.disabled = true;
+  try {
+    const { chimeId } = await send("blocking-stop-chime", { id: cover?.chimeId });
+    button.hidden = !chimeId;
+  } catch (error) {
+    showError(error);
+  } finally {
+    button.disabled = false;
   }
 });
 

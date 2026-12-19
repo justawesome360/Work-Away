@@ -6,21 +6,21 @@
 
   const overlayUrl = chrome.runtime.getURL("blocking/overlay.html");
   const overlayOrigin = overlayUrl.slice(0, overlayUrl.lastIndexOf("/blocking/"));
-  let host, frame, fallback, dialog, observer, verifyTimer;
+  let host, frame, fallback, dialog, observer, verifyTimer, dismissChime, chimeId;
   let until = 0;
 
   function clear() {
     clearTimeout(verifyTimer);
     observer?.disconnect();
     host?.remove();
-    host = frame = fallback = dialog = observer = null;
+    host = frame = fallback = dialog = observer = dismissChime = chimeId = null;
     until = 0;
   }
 
   async function verify() {
     try {
       const result = await chrome.runtime.sendMessage({ type: "blocking-cover" });
-      if (result?.ok) show(result.until);
+      if (result?.ok) show(result.until, result.chimeId);
       else clear();
     } catch {
       clear();
@@ -42,10 +42,12 @@
     }
   }
 
-  function show(deadline) {
+  function show(deadline, activeChime) {
     if (!(deadline > Date.now())) return clear();
     until = deadline;
+    chimeId = activeChime;
     if (host) {
+      dismissChime.hidden = !chimeId;
       scheduleVerification();
       return;
     }
@@ -78,12 +80,22 @@
     const open = document.createElement("button");
     open.type = "button";
     open.textContent = "Open Blocking";
-    Object.assign(open.style, { padding: "9px 16px", borderRadius: "9px", border: "1px solid #aec6f8",
-      color: "#132044", background: "#e3ecff", font: "inherit", cursor: "pointer", justifySelf: "center" });
+    const buttonStyle = { padding: "9px 16px", borderRadius: "9px", border: "1px solid #aec6f8",
+      color: "#132044", background: "#e3ecff", font: "inherit", cursor: "pointer", justifySelf: "center" };
+    Object.assign(open.style, buttonStyle);
     open.addEventListener("click", () => {
       chrome.runtime.sendMessage({ type: "blocking-open" }).catch(() => verify());
     });
-    fallback.append(title, detail, open);
+    dismissChime = document.createElement("button");
+    dismissChime.type = "button";
+    dismissChime.textContent = "Dismiss chime";
+    dismissChime.hidden = !chimeId;
+    Object.assign(dismissChime.style, buttonStyle);
+    dismissChime.addEventListener("click", async () => {
+      await chrome.runtime.sendMessage({ type: "blocking-stop-chime", id: chimeId }).catch(() => {});
+      await verify();
+    });
+    fallback.append(title, detail, open, dismissChime);
     dialog.append(frame, fallback);
     root.append(dialog);
     document.documentElement.append(host);
@@ -106,8 +118,8 @@
 
   chrome.runtime.onMessage.addListener((message, sender, respond) => {
     if (sender.id !== chrome.runtime.id || message?.type !== "blocking-curtain") return false;
+    show(message.until, message.chimeId);
     respond({ ok: true });
-    show(message.until);
     return false;
   });
 })();

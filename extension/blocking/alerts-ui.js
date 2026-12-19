@@ -57,6 +57,10 @@ export const alertFields = `
     </div>
     <label id="blocking-chime-count">Number of plays<input name="chimeCount" type="number" min="1" max="100" step="1" required></label>
     ${secondsFields("chimeTime", "Repeat for")}
+    <label class="check-label"><input type="checkbox" name="chimeNotice"> Show a pop-up when the chime plays</label>
+    <label id="blocking-chime-dismissal">Dismiss pop-up<select name="chimeDismissal"><option value="button">Click OK</option>
+      <option value="automatic">Fade away automatically</option></select></label>
+    ${secondsFields("chimeDelay", "Fade away after")}
     <button class="button secondary small" id="blocking-chime-preview" type="button">Preview chime</button>
   </section>`;
 
@@ -70,7 +74,9 @@ export function readAlertFields(form) {
       syncAppearance: value(form, "noticeAppearance").checked,
     },
     chime: { enabled: value(form, "chimeEnabled").checked, sound: value(form, "chimeSound").value,
-      repeat: value(form, "chimeRepeat").value, count: value(form, "chimeCount").valueAsNumber, seconds: secondsValue(form, "chimeTime") },
+      repeat: value(form, "chimeRepeat").value, count: value(form, "chimeCount").valueAsNumber, seconds: secondsValue(form, "chimeTime"),
+      showNotice: value(form, "chimeNotice").checked, dismissal: value(form, "chimeDismissal").value,
+      dismissSeconds: secondsValue(form, "chimeDelay") },
   };
 }
 
@@ -89,6 +95,9 @@ export function paintAlertFields(form, { notice, chime }) {
   value(form, "chimeRepeat").value = chime.repeat;
   value(form, "chimeCount").value = chime.count;
   paintSeconds(form, "chimeTime", chime.seconds);
+  value(form, "chimeNotice").checked = chime.showNotice;
+  value(form, "chimeDismissal").value = chime.dismissal;
+  paintSeconds(form, "chimeDelay", chime.dismissSeconds);
 }
 
 export function showAlertFields(form) {
@@ -99,6 +108,9 @@ export function showAlertFields(form) {
   const repeat = value(form, "chimeRepeat").value;
   form.querySelector("#blocking-chime-count").hidden = value(form, "chimeCount").disabled = repeat !== "count";
   showSeconds(form, "chimeTime", repeat === "duration");
+  const chimeNotice = value(form, "chimeNotice").checked;
+  form.querySelector("#blocking-chime-dismissal").hidden = value(form, "chimeDismissal").disabled = !chimeNotice;
+  showSeconds(form, "chimeDelay", chimeNotice && value(form, "chimeDismissal").value === "automatic");
 }
 
 export function bindChimePreview(form, feedback) {

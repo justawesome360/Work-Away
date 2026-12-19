@@ -12,6 +12,15 @@ export function upcomingBlock({ rule, mode, used, next }, state, at) {
   }
 }
 
+export function chimeNotice(job, statuses, allowed, tab, settings) {
+  const url = tab?.incognito ? null : webUrl(tab?.url);
+  if (!job?.notice || !url || blocksFor(url, statuses, allowed).length) return null;
+  const { ruleIds, dismissAt } = job.notice;
+  if (!statuses.some(({ rule }) => allowed.has(rule.id) && ruleIds.includes(rule.id) && matchesRule(rule, url))) return null;
+  return { key: job.id, kind: "chime", name: job.name, presentation: "corner", corner: settings.corner,
+    dismissal: dismissAt ? "automatic" : "button", dismissAt, syncAppearance: settings.syncAppearance };
+}
+
 export function planNotice(state, statuses, allowed, tab, dismissed, at) {
   const settings = state.options.notice;
   const url = tab?.incognito ? null : webUrl(tab?.url);

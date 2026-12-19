@@ -5,8 +5,9 @@ import {
   readRule, readTargets, readTestUrl, restoreCodeOptions, scheduleAt, webUrl,
 } from "../extension/blocking/rules.js";
 import { codeChangeGate, mayConfirmCodeLength, waitUntil } from "../extension/blocking/code-length.js";
-import { CHIME_INTERVAL, chimeNames, completionChime, defaultChime, readChime } from "../extension/blocking/alert-options.js";
-import { planNotice } from "../extension/blocking/notices.js";
+import { CHIME_INTERVAL, chimeNames, completionChime, currentChime, defaultChime, readChime } from "../extension/blocking/alert-options.js";
+import { chimeNotice, planNotice } from "../extension/blocking/notices.js";
+import { sendPage } from "../extension/blocking/service.js";
 import { emergencyUnlocked, individualUnlock, nextUnlockEvent, unlockDeadline } from "../extension/blocking/unlock.js";
 import {
   advanceBlocking, blockingStatuses, blocksFor, createState, launchSignal, locksFor, nextBlockingEvent,
@@ -32,6 +33,31 @@ function observe(state, at, extra = {}) {
 function status(state, at, blocker = state.rules[0]) {
   return ruleStatus(blocker, state.cycles[blocker.id], at);
 }
+
+test("a notice receiver without an overlay reply still triggers overlay injection", async t => {
+  const previous = globalThis.chrome;
+  const messages = [];
+  const injections = [];
+  globalThis.chrome = {
+    tabs: { sendMessage: async (id, message, options) => {
+      messages.push({ id, message, options });
+      if (injections.length) return { ok: true };
+    } },
+    scripting: { executeScript: async options => { injections.push(options); } },
+  };
+  t.after(() => {
+    if (previous === undefined) delete globalThis.chrome;
+    else globalThis.chrome = previous;
+  });
+
+  const curtain = { type: "blocking-curtain", until: start + MINUTE };
+  assert.equal(await sendPage(9, curtain, "blocking/page.js", false), false);
+  assert.deepEqual(injections, []);
+  messages.length = 0;
+  assert.equal(await sendPage(9, curtain, "blocking/page.js", true), true);
+  assert.deepEqual(injections, [{ target: { tabId: 9 }, files: ["blocking/page.js"] }]);
+  assert.deepEqual(messages, Array(2).fill({ id: 9, message: curtain, options: { frameId: 0 } }));
+});
 
 test("idle detection preserves an all-at-once visit while other timers can keep counting", () => {
   const pausing = rule({ trigger: { kind: "time", minutes: 1, countMode: "continuous", resetMinutes: 0, pauseWhileIdle: true } });
@@ -111,6 +137,33 @@ test("chime settings validate ten sounds and set finite or dismiss-only playback
   const dismissed = readChime({ ...fixed, repeat: "until-dismissed" }, defaults);
   assert.equal(completionChime(rules, dismissed, start).until, 0);
   assert.throws(() => readChime({ ...defaults, sound: "unknown" }, defaults), /chime sound/);
+});
+
+test("end-of-block pop-ups stay until OK or expire and stop the chime at the selected time", () => {
+  const blocker = rule();
+  const options = defaultOptions();
+  const state = withRules(blocker);
+  const statuses = blockingStatuses(state, start);
+  const manual = completionChime([blocker], defaultChime(), start);
+  assert.equal(manual.until, start + CHIME_INTERVAL);
+  assert.equal(currentChime(manual, manual.until), manual);
+  const tab = { url: "https://example.com/path" };
+  const plan = chimeNotice(manual, statuses, allowed(state), tab, options.notice);
+  assert.equal(plan.kind, "chime");
+  assert.equal(plan.dismissal, "button");
+  assert.equal(chimeNotice(manual, statuses, allowed(state), { url: "https://unrelated.test" }, options.notice), null);
+
+  const automatic = readChime({ ...defaultChime(), repeat: "until-dismissed", dismissal: "automatic", dismissSeconds: 8 }, defaultChime());
+  const job = completionChime([blocker], automatic, start);
+  assert.equal(job.until, start + 8000);
+  assert.equal(job.notice.dismissAt, job.until);
+  assert.equal(currentChime(job, job.until - 1), job);
+  assert.equal(currentChime(job, job.until), null);
+  const audioOnly = completionChime([blocker], { ...defaultChime(), showNotice: false }, start);
+  assert.equal(currentChime(audioOnly, audioOnly.until), null);
+  const older = { enabled: true, sound: "glass", repeat: "count", count: 1, seconds: 10 };
+  assert.equal(restoreCodeOptions({ ...options, chime: older }).chime.showNotice, true);
+  assert.equal(readChime(older, defaultChime(), true).dismissal, "button");
 });
 
 test("domain and exact URL rules scope matches and permission grants", () => {

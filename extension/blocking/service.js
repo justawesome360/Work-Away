@@ -8,8 +8,8 @@ import {
 } from "./engine.js";
 import { readBlockers, readPhoto, readPhotos, writeBlockers } from "./store.js";
 import { codeChangeGate, mayConfirmCodeLength, needsCode } from "./code-length.js";
-import { completionChime, NOTICE_LOOKAHEAD } from "./alert-options.js";
-import { planNotice, upcomingBlock } from "./notices.js";
+import { completionChime, currentChime, NOTICE_LOOKAHEAD } from "./alert-options.js";
+import { chimeNotice, planNotice, upcomingBlock } from "./notices.js";
 import { emergencyUnlocked, individualUnlock, nextUnlockEvent, unlockDeadline } from "./unlock.js";
 import { sendChime } from "../chime-client.js";
 import { INPUT_IDLE_SECONDS } from "../tracking.js";
@@ -21,6 +21,20 @@ const overlayFile = "blocking/overlay.html";
 const advancePageFile = "blocking/notice-page.js";
 const noticeFile = "blocking/notice.html";
 const dashboardFile = "dashboard.html";
+
+export async function sendPage(id, message, file, inject) {
+  const acknowledged = async () => (await chrome.tabs.sendMessage(id, message, { frameId: 0 }))?.ok === true;
+  if (await acknowledged().catch(() => false)) return true;
+  // A script in the tab can receive a message meant for a handler that has not been injected yet.
+  if (!inject) return false;
+  try {
+    await chrome.scripting.executeScript({ target: { tabId: id }, files: [file] });
+    return await acknowledged();
+  } catch {
+    // Injection can be refused by browser pages, closed tabs or revoked grants.
+    return false;
+  }
+}
 
 export function installBlocking() {
   let state;
@@ -78,38 +92,22 @@ export function installBlocking() {
     return { tab, idle: idle === "idle" };
   }
 
-  async function sendPage(id, message, file, inject) {
-    const send = () => chrome.tabs.sendMessage(id, message, { frameId: 0 });
-    try {
-      await send();
-      return true;
-    } catch {
-      if (!inject) return false;
-      try {
-        await chrome.scripting.executeScript({ target: { tabId: id }, files: [file] });
-        await send();
-        return true;
-      } catch {
-        // Injection can be refused by browser pages, closed tabs or revoked grants.
-        return false;
-      }
-    }
-  }
-
   async function notifyPage(tab, blocks) {
     if (tab.id === undefined) return;
     if (tab.incognito || !webUrl(tab.url)) {
       coveredTabs.delete(tab.id);
       return;
     }
-    const message = { type: "blocking-curtain", until: blocks[0]?.until ?? 0 };
+    const message = { type: "blocking-curtain", until: blocks[0]?.until ?? 0,
+      chimeId: blocks.length ? session.chime?.id : undefined };
     if (!message.until) coveredTabs.delete(tab.id);
     if (await sendPage(tab.id, message, pageFile, Boolean(message.until)) && message.until) coveredTabs.add(tab.id);
   }
 
   async function syncScreens(statuses, allowed, tab, force = false) {
     const active = statuses.filter(({ rule, mode }) => allowed.has(rule.id) && mode === "blocked");
-    const key = JSON.stringify(active.map(({ rule, until }) => [rule.id, until, state.revision]));
+    const key = JSON.stringify([active.map(({ rule, until }) => [rule.id, until, state.revision]),
+      active.length ? session.chime?.id : null]);
     if (force || key !== screenKey) {
       screenKey = key;
       const tabs = active.length || coveredTabs.size ? await chrome.tabs.query({}) : [];
@@ -161,18 +159,17 @@ export function installBlocking() {
       else if (["ready", "waiting"].includes(mode) && session.blockEnds?.[rule.id] <= at &&
                (rule.chime === "on" || (rule.chime !== "off" && settings.enabled))) ended.push(rule);
     }
-    let job = session.chime ?? null;
-    if (job?.until && job.until <= at) job = null;
-    if (ended.length) job = completionChime(ended, settings, at);
+    const job = ended.length ? completionChime(ended, settings, at) : currentChime(session.chime, at);
     if (job !== (session.chime ?? null) || JSON.stringify(blockEnds) !== JSON.stringify(session.blockEnds ?? {})) {
       await saveSession({ ...session, blockEnds, chime: job });
     }
-    await syncChime(job);
+    await syncChime(job?.until && job.until <= at ? null : job);
   }
 
   async function syncAlarm(at, statuses, noticeWake = Infinity) {
+    const soundEnd = session.chime?.until;
     const next = Math.min(nextBlockingEvent(state, statuses, at), nextUnlockEvent(session, at),
-      session.chime?.until || Infinity, noticeWake);
+      soundEnd > at ? soundEnd : Infinity, session.chime?.notice?.dismissAt || Infinity, noticeWake);
     if (next === scheduled) return;
     if (Number.isFinite(next)) await chrome.alarms.create(alarmName, { when: next });
     else if (scheduled !== undefined) await chrome.alarms.clear(alarmName);
@@ -190,11 +187,14 @@ export function installBlocking() {
       state = next;
     }
     const statuses = blockingStatuses(state, at);
-    const plan = planNotice(state, statuses, allowed, focused, session.noticeDismissed ?? [], at);
-    const noticeWake = plan?.nextAt - at > NOTICE_LOOKAHEAD ? plan.nextAt - NOTICE_LOOKAHEAD : Infinity;
+    const advance = planNotice(state, statuses, allowed, focused, session.noticeDismissed ?? [], at);
+    const noticeWake = advance?.nextAt - at > NOTICE_LOOKAHEAD ? advance.nextAt - NOTICE_LOOKAHEAD : Infinity;
     await finishBlocks(statuses, allowed, at);
+    const ended = advance?.notice ? null : chimeNotice(session.chime, statuses, allowed, focused, state.options.notice);
+    const plan = ended ? { notice: ended, nextAt: advance?.nextAt } : advance;
     await syncAlarm(at, statuses, noticeWake);
-    await syncScreens(statuses, allowed, event.tab, event.force);
+    const tab = event.tab ?? (focused && !coveredTabs.has(focused.id) ? focused : undefined);
+    await syncScreens(statuses, allowed, tab, event.force);
     const notice = await syncAdvance(focused, plan, at, event.force || (focused && event.tab?.id === focused.id));
     return { at, statuses, allowed, focused, notice, noticeWake };
   }
@@ -334,8 +334,7 @@ export function installBlocking() {
     }
     if (action.type === "stop-chime") {
       await stopChime();
-      await syncAlarm(at, snapshot.statuses, snapshot.noticeWake);
-      return dashboard(snapshot);
+      return dashboard(await tick());
     }
 
     requireEditable(action, snapshot);
@@ -522,13 +521,17 @@ export function installBlocking() {
         const tabId = sender.tab.id;
         const notice = deliveredNotice?.id === tabId ? deliveredNotice.plan.notice : null;
         if (message.type === "blocking-dismiss-notice" && notice && notice.key === message.key) {
-          const closed = [...new Set([...(session.noticeDismissed ?? []), ...notice.keys])].slice(-150);
-          await saveSession({ ...session, noticeDismissed: closed });
+          if (notice.kind === "chime") {
+            if (session.chime?.id === notice.key) await stopChime();
+          } else {
+            const closed = [...new Set([...(session.noticeDismissed ?? []), ...notice.keys])].slice(-150);
+            await saveSession({ ...session, noticeDismissed: closed });
+          }
         }
         const snapshot = await tick();
         return { plan: snapshot.focused?.id === tabId ? snapshot.notice : null };
       }
-      if ((!fromPage && !fromOverlay) || !["blocking-cover", "blocking-open"].includes(message.type)) {
+      if ((!fromPage && !fromOverlay) || !["blocking-cover", "blocking-open", "blocking-stop-chime"].includes(message.type)) {
         throw new Error("This blocking action is unavailable here.");
       }
       const at = Date.now();
@@ -542,10 +545,18 @@ export function installBlocking() {
         await chrome.tabs.create({ url: pageUrl(dashboardFile) + "#blocking" });
         return {};
       }
-      if (!fromOverlay) return { until: first.until };
+      if (message.type === "blocking-stop-chime") {
+        if (session.chime?.id && session.chime.id === message.id) {
+          await stopChime();
+          await tick();
+        }
+        return { chimeId: session.chime?.id ?? null };
+      }
+      const chimeId = session.chime?.id;
+      if (!fromOverlay) return { until: first.until, chimeId };
       const key = first.rule.id + "/" + state.revision;
       return {
-        until: first.until, name: first.rule.name, message: first.rule.message,
+        until: first.until, name: first.rule.name, message: first.rule.message, chimeId,
         key, ...(message.key === key ? {} : { photo: await readPhoto(first.rule.id) }),
         options: { syncAppearance: state.options.syncAppearance, preset: state.options.preset },
         others: matching.length - 1,

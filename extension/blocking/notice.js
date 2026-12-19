@@ -6,11 +6,13 @@ const { plan } = await send("blocking-advance").catch(() => ({}));
 const notice = plan?.notice;
 if (notice) {
   const main = document.querySelector("main");
-  byId("notice-heading").textContent = notice.warning ? "Website block approaching" : "Block countdown";
+  const ended = notice.kind === "chime";
+  byId("notice-heading").textContent = ended ? "Block ended" : notice.warning ? "Website block approaching" : "Block countdown";
   byId("notice-name").textContent = notice.name;
   const message = byId("notice-message");
-  message.hidden = !notice.warning;
-  message.textContent = notice.kind === "launches" ? "The next launch will start this block." : "Save your work before this site is blocked.";
+  message.hidden = !ended && !notice.warning;
+  message.textContent = ended ? "This page is available again." : notice.kind === "launches"
+    ? "The next launch will start this block." : "Save your work before this site is blocked.";
   const counter = byId("notice-countdown");
   counter.hidden = !notice.countdown;
   function clock() {

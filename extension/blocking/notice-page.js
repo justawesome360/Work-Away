@@ -27,17 +27,26 @@
     }
   }
 
+  function fadeAway(done) {
+    if (fading) return;
+    fading = true;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return done();
+    for (const surface of [host, pane]) {
+      surface.style.setProperty("transition", "opacity 160ms ease-out", "important");
+      surface.style.setProperty("opacity", "0", "important");
+    }
+    clearTimeout(autoTimer);
+    autoTimer = setTimeout(done, 160);
+  }
+
   function dismiss(automatic = false) {
     if (!displayed || fading) return;
     const { key } = displayed;
-    fading = true;
-    if (automatic && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      for (const surface of [host, pane]) {
-        surface.style.setProperty("transition", "opacity 160ms ease-out", "important");
-        surface.style.setProperty("opacity", "0", "important");
-      }
-      autoTimer = setTimeout(() => ask("blocking-dismiss-notice", key), 160);
-    } else ask("blocking-dismiss-notice", key);
+    if (!automatic) return ask("blocking-dismiss-notice", key);
+    fadeAway(() => {
+      close();
+      ask("blocking-dismiss-notice", key);
+    });
   }
 
   function count() {
@@ -47,6 +56,7 @@
 
   function build(notice) {
     const modal = notice.presentation === "modal";
+    const ended = notice.kind === "chime";
     const width = "min(355px, calc(100vw - 28px))";
     displayed = notice;
     host = document.createElement("div");
@@ -59,7 +69,7 @@
     for (const [name, value] of Object.entries(style)) host.style.setProperty(name, value, "important");
     const shadow = host.attachShadow({ mode: "closed" });
     pane = document.createElement(modal ? "dialog" : "div");
-    pane.setAttribute("aria-label", "Upcoming website block");
+    pane.setAttribute("aria-label", ended ? "Block ended" : "Upcoming website block");
     Object.assign(pane.style, { border: "0", padding: "0", overflow: "hidden", borderRadius: "14px",
       width: modal ? width : "100%", height: "180px", maxHeight: "calc(100vh - 28px)",
       position: modal ? "fixed" : "relative", margin: modal ? "auto" : "0", inset: modal ? "0" : "auto",
@@ -74,13 +84,14 @@
       display: "grid", gap: "6px", alignContent: "start", padding: "13px 15px", overflow: "auto", height: "100%" });
     fallback.setAttribute("role", "status");
     const heading = document.createElement("strong");
-    heading.textContent = notice.warning ? "Website block approaching" : "Block countdown";
+    heading.textContent = ended ? "Block ended" : notice.warning ? "Website block approaching" : "Block countdown";
     const name = document.createElement("span");
     name.textContent = notice.name;
     name.style.overflowWrap = "anywhere";
     const text = document.createElement("span");
-    text.textContent = notice.kind === "launches" ? "The next launch will start this block." : "Save your work before this site is blocked.";
-    text.hidden = !notice.warning;
+    text.textContent = ended ? "This page is available again." : notice.kind === "launches"
+      ? "The next launch will start this block." : "Save your work before this site is blocked.";
+    text.hidden = !ended && !notice.warning;
     counter = document.createElement("strong");
     counter.hidden = !notice.countdown;
     const button = document.createElement("button");
@@ -95,7 +106,7 @@
       clockTimer = setInterval(count, 500);
     }
     frame = document.createElement("iframe");
-    frame.title = "Work & Away advance notice";
+    frame.title = ended ? "Work & Away block-end notice" : "Work & Away advance notice";
     Object.assign(frame.style, { position: "absolute", inset: "0", width: "100%", height: "100%", border: "0", visibility: "hidden" });
     frame.src = frameUrl;
     pane.append(fallback, frame);
@@ -105,14 +116,19 @@
       try { pane.showModal(); }
       catch { pane.setAttribute("open", ""); }
     }
-    if (notice.dismissal === "automatic") autoTimer = setTimeout(() => dismiss(true), notice.dismissSeconds * 1000);
+    if (notice.dismissal === "automatic") {
+      const delay = ended ? Math.max(0, notice.dismissAt - Date.now()) : notice.dismissSeconds * 1000;
+      autoTimer = setTimeout(() => dismiss(true), delay);
+    }
   }
 
   function paint(plan) {
     clearTimeout(checkTimer);
     const notice = plan?.notice;
-    if (!notice) close();
-    else if (JSON.stringify(notice) !== JSON.stringify(displayed)) {
+    if (!notice) {
+      if (displayed?.dismissAt && displayed.dismissAt <= Date.now()) fadeAway(close);
+      else close();
+    } else if (JSON.stringify(notice) !== JSON.stringify(displayed)) {
       close();
       build(notice);
     }
@@ -133,8 +149,8 @@
 
   chrome.runtime.onMessage.addListener((message, sender, respond) => {
     if (sender.id !== chrome.runtime.id || message?.type !== "blocking-advance-page") return false;
-    respond({ ok: true });
     paint(message.plan);
+    respond({ ok: true });
     return false;
   });
 })();

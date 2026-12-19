@@ -187,6 +187,7 @@ export function restoreCodeOptions(saved) {
   return {
     ...defaults,
     ...saved,
+    chime: { ...defaults.chime, ...saved.chime },
     codeLength: Number.isInteger(saved.codeLength) && saved.codeLength >= 4
       ? Math.min(saved.codeLength, MAX_CODE_LENGTH) : defaults.codeLength,
     codeLengthPolicy: saved.codeLengthPolicy ?? defaults.codeLengthPolicy,
