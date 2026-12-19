@@ -88,7 +88,6 @@ const ruleEditor = [
   '<fieldset data-trigger="schedule">', scheduleFields("trigger"), '</fieldset>',
   '<label id="blocking-duration">Block for this many minutes<input name="blockMinutes" type="number" min="1" max="10080" required></label>',
   '<label>While this blocker is active<select name="onActive"><option value="default">Use the default policy</option>' + activeOptions + '</select></label>',
-  lockFields(),
   '<label class="check-label"><input type="checkbox" name="allowIndividualUnlock"> Allow unlocking just this blocker</label>',
   '<label>Completion chime<select name="ruleChime"><option value="default">Follow blocking settings</option>',
   '<option value="on">Always play for this blocker</option><option value="off">Silent for this blocker</option></select></label>',
@@ -149,7 +148,7 @@ function ruleFrom(form) {
   return {
     name: value(form, "ruleName").value, targets: value(form, "targets").value, exceptions: value(form, "exceptions").value,
     trigger, blockMinutes: value(form, "blockMinutes").valueAsNumber, onActive: value(form, "onActive").value,
-    editLock: readFormLock(form), enabled: value(form, "enabled").checked, message: value(form, "ruleMessage").value,
+    enabled: value(form, "enabled").checked, message: value(form, "ruleMessage").value,
     allowIndividualUnlock: value(form, "allowIndividualUnlock").checked, chime: value(form, "ruleChime").value,
   };
 }
@@ -174,11 +173,11 @@ function configureEditor(form, rule) {
   value(form, "ruleMessage").value = rule?.message ?? "";
   value(form, "photo").value = "";
   setFormSchedule(form, "trigger", rule?.trigger.schedule);
-  paintLock(form, rule?.editLock);
 }
 
 function lockLabel(lock) {
   if (!lock) return "";
+  if (lock.mode === "timer") return "Locked for " + duration(Math.max(0, Math.ceil((lock.until - Date.now()) / 1000)) * 1000, true);
   return lock.mode === "emergency" ? "Locked until emergency unlock"
     : "Locked until " + calendarTime(lock.until) + (lock.mode === "active" ? " while " + lock.name + " is blocked" : "");
 }
@@ -215,6 +214,14 @@ export function bindBlocking(root) {
     '<button type="submit" class="button primary">Pause</button></div></form>',
   ].join(""));
   const pauseForm = pauseDialog.querySelector("form");
+  const lockDialog = modal("blocking-modifications-heading", [
+    '<form class="blocking-form"><h2 id="blocking-modifications-heading">Lock blocker modifications</h2>',
+    '<p class="field-help" id="blocking-modifications-name"></p>', lockFields(),
+    '<p class="alert" role="alert" hidden></p><div class="blocking-actions">',
+    '<button type="button" class="button subtle" data-close>Cancel</button>',
+    '<button type="submit" class="button primary">Save modification lock</button></div></form>',
+  ].join(""));
+  const lockForm = lockDialog.querySelector("form");
   const unlockDialog = modal("blocking-unlock-heading", [
     '<form class="blocking-form"><h2 id="blocking-unlock-heading">Emergency unlock</h2>',
     '<p class="field-help">Enter this code to temporarily unlock edits. Active overlays stay in place until you pause or change their blockers.</p>',
@@ -234,6 +241,7 @@ export function bindBlocking(root) {
   let refreshing = false;
   let editing;
   let pausing;
+  let locking;
   let challenge;
   let unlocking;
   let photo;
@@ -364,6 +372,8 @@ export function bindBlocking(root) {
     meters.set(rule.id, { countdown, progress, lock });
     const actions = element("div", "blocking-actions");
     const edit = button("Edit", () => openEditor(rule));
+    const modLock = button("Lock modifications of this blocker", () => openLock(rule));
+    modLock.classList.add("blocking-lock-button");
     const enable = button(rule.enabled ? "Disable" : "Enable", async () => {
       enable.disabled = true;
       try {
@@ -384,12 +394,12 @@ export function bindBlocking(root) {
         ruleAction(rule, { type: "remove" }, "Blocker deleted.");
       }
     }, "subtle");
-    for (const control of [edit, pause, enable, remove]) {
+    for (const control of [edit, pause, enable, remove, modLock]) {
       control.disabled = Boolean(rule.lock);
       if (rule.lock) control.title = lockLabel(rule.lock);
     }
     pause.hidden = !rule.enabled;
-    actions.append(edit, pause, enable, remove);
+    actions.append(edit, pause, enable, remove, modLock);
     if (rule.lock && rule.allowIndividualUnlock) actions.append(button("Unlock blocker", () => openUnlock(rule)));
     if (rule.unlock && !data.unlocked) actions.append(button("Re-lock blocker", () => relock(rule)));
     if (rule.enabled && !rule.granted) actions.append(button("Grant site access", async () => {
@@ -501,7 +511,6 @@ export function bindBlocking(root) {
     editor.querySelector("#blocking-count-help").textContent = continuous
       ? "Time stops when you leave the site or group. Set the time away that resets the visit, or enter 0 to reset immediately."
       : "Time carries over when you leave and come back. Sites in a group share one timer.";
-    showLock(form);
   }
 
   function pickPhoto() {
@@ -647,6 +656,32 @@ export function bindBlocking(root) {
       showPreview({ name: rule.name.trim() || "Social feeds", message: rule.message, photo: image, options: data.options });
     } catch (error) {
       showError(form, error.message);
+    }
+  });
+
+  function openLock(rule) {
+    locking = { id: rule.id, revision: data.revision };
+    lockDialog.querySelector("#blocking-modifications-name").textContent = rule.name;
+    paintLock(lockForm, rule.editLock);
+    if (rule.editLock?.mode === "timer" && rule.editLock.until <= Date.now()) value(lockForm, "restartLock").checked = true;
+    showError(lockForm);
+    lockDialog.showModal();
+  }
+  lockForm.addEventListener("change", () => showLock(lockForm));
+  lockForm.addEventListener("submit", async event => {
+    event.preventDefault();
+    const submit = event.submitter;
+    if (submit.disabled) return;
+    submit.disabled = true;
+    showError(lockForm);
+    try {
+      await act({ type: "edit-lock", ...locking, editLock: readFormLock(lockForm) });
+      lockDialog.close();
+      say("Modification lock saved.");
+    } catch (error) {
+      showError(lockForm, error.message);
+    } finally {
+      submit.disabled = false;
     }
   });
 

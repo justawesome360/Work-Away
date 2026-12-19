@@ -20,7 +20,7 @@
 .graphs-grid > [data-widget-hidden] { display: none !important; }
 #backup-dialog { width: min(540px, calc(100vw - 28px)); max-height: calc(100dvh - 28px); }
 #backup-dialog .settings-block { padding-bottom: 8px; }
-#backup-dialog .save-feedback:empty, #quick-restore-status:empty { display: none; }
+#backup-dialog .save-feedback:empty, #quick-restore-status:empty, #blocker-backup-status:empty { display: none; }
 #backup-dialog .input-actions label { font-weight: 620; }
 .restore-preview {
   display: grid;

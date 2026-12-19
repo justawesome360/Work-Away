@@ -2,7 +2,7 @@ import { allEdits, allSessions, mergeHistory, readPersonalization, readTracker, 
 import { advance, canContinue, INPUT_IDLE_SECONDS, isDay, localDay, offsetDay, phaseOf, readTabTitle } from "./tracking.js";
 import { changePreferences, isExcluded, readCategoryRules, readPreferences } from "./preferences.js";
 import { makeBackup, readBackup } from "./backup.js";
-import { fullBackup } from "./backup-files.js";
+import { BLOCKERS_FORMAT, fullBackup } from "./backup-files.js";
 import { bindBackupTransfers } from "./backup-transfer.js";
 import { backupDueAt, trackingWindow, weekStart } from "./schedule.js";
 import { editConflict, mergeEdits, readEdit, readOrigin, visibleSessions } from "./sessions.js";
@@ -21,6 +21,7 @@ import {
 } from "./offline-clock.js";
 import { desktopState, updateDesktop } from "./desktop-connection.js";
 import { SYNC_ALARM, configureSync, exchangeHistory, recordSync, syncSetup, syncStatus } from "./sync.js";
+import { readBlockingBackup } from "./blocking/backup.js";
 import { installBlocking } from "./blocking/service.js";
 
 const HEARTBEAT = "save-session";
@@ -409,7 +410,8 @@ async function mergeBackup(backup, { syncDevice, restored, checkpoint } = {}) {
 
 async function exportSettings(scheme) {
   const [personalization, blockers] = await Promise.all([readPersonalization(scheme), blocking.exportBackup()]);
-  return makeSettingsFile(preferences, { ...personalization, blocking: blockers });
+  const settings = await makeSettingsFile(preferences, { ...personalization, blocking: blockers });
+  return { ...settings, extensionVersion: chrome.runtime.getManifest().version };
 }
 
 function restoreFiles({ history, settings, scheme }) {
@@ -504,6 +506,12 @@ function handleMessage(message) {
       });
     case "import-settings":
       return restoreFiles({ settings: message.settings, scheme: message.scheme });
+    case "export-blockers":
+      return blocking.exportBackup().then(backup => ({
+        backup: { format: BLOCKERS_FORMAT, ...backup, extensionVersion: chrome.runtime.getManifest().version },
+      }));
+    case "restore-blockers":
+      return blocking.restoreBackup(readBlockingBackup(message.blocking, Date.now()));
     case "live":
       return withObservation(undefined, async observation => {
         await checkpoint(observation);

@@ -96,7 +96,7 @@ Open **Backups** in the sidebar. **Quick backup** downloads settings, blockers, 
 
 If an earlier version reports that its database connection is closing, install the update in the existing extension folder and reload the existing card. Check the dashboard for your saved data before using **Quick restore**.
 
-To check a file first, open **Backup and restore**. Select a combined file or separate history and settings files. The preview shows date coverage and counts for the selected contents before you choose **Restore selected**. Counts describe the files, so a merge that skips duplicates can add fewer entries. If a combined file is missing either section, restore stops without applying the other section.
+To check a file first, open **Backup and restore**. Select a combined, history, settings, or blocker backup. The preview shows date coverage and counts for the selected contents before you choose **Restore selected**. Counts describe the files, so a merge that skips duplicates can add fewer entries. If a combined file is missing either section, restore stops without applying the other section.
 
 Turn on **Backup reminders** to see a badge on the toolbar icon and a reminder in the dashboard and popup. Starting a backup that includes history resets the reminder.
 
@@ -135,7 +135,7 @@ Use the **Block-end chime** panel to choose and preview one of ten sounds. Play 
 
 ### Editing locks
 
-In **Editing locks**, choose whether an active blocker allows edits, locks only itself, or locks every blocker. A rule can override that default. Add an independent **Editing lock** globally or on a specific rule to lock changes for a duration, during scheduled local hours, or until emergency unlock. These locks cover editing, pausing, disabling, and deleting the affected blockers.
+In **Editing locks**, choose whether an active blocker allows edits, locks only itself, or locks every blocker. A rule can override that default. On a blocker card, open **Lock modifications of this blocker** to set a duration in seconds, minutes, hours, or days, scheduled local hours, or a lock that requires emergency unlock. You can also set a lock for all blockers in **Editing locks**. These locks cover editing, pausing, disabling, and deleting the affected blockers.
 
 **Emergency unlock** shows a random code of the length you set (4–50 letters and numbers). Type it to open editing. You can then pause, disable, or change individual blockers. The code expires after five minutes. **Re-lock everything** restores the configured editing locks, and restarting your browser also restores them. Your changes made during the unlock are saved.
 
@@ -149,7 +149,9 @@ Add a **Custom message**, a **Custom photo**, or both in the blocker editor. In 
 
 Blocking works on ordinary HTTP and HTTPS pages with site access. Some browser-protected pages prevent overlays. If a site refuses to load the themed frame, the overlay uses a simpler design.
 
-**Quick backup** and **Export settings** save blocker rules, custom photos, and Blocking preferences. Restore adds rules from the file and updates matching rules by ID. It keeps other rules in the profile and respects current editing locks. New rules and rules with changed targets or timing start fresh counters. On a different profile, open **Blocking** and choose **Grant site access** for any restored rules marked **Needs access**. Backups made before 3.4.2 restore the settings and history they contain and keep your current blockers.
+To move blockers to a new installation, use **Backups → Back up blockers** where your rules are listed. Check the count after downloading. **Restore blockers** can read a blocker, settings, or full backup. It imports the blocker rules, photos, and Blocking preferences from that file. Use **Grant site access** in the restore result if the new installation needs permission for those websites.
+
+**Quick backup** and **Export settings** also save blockers. Restore adds rules from the file and updates matching rules by ID. It respects current editing locks. New rules and rules with changed targets or timing start fresh counters. Blocker data is available in full and settings backups created from 3.4.2 onward. **Back up history** saves sessions and notes.
 
 ## Break reminders and timed pauses
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.4.5
+
+- Add dedicated blocker backup and restore with rule counts. Restore blockers from full, settings, or blocker backup files and grant site access from the restore result.
+- Configure individual modification locks from blocker cards. Use a duration in seconds, minutes, hours, or days, a schedule, or an emergency unlock.
+
 ## 3.4.4
 
 - Deliver the blocking overlay after warnings and countdowns by confirming the correct script received the block command.

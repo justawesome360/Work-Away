@@ -405,6 +405,22 @@ test("active, timed, scheduled and emergency locks compose and reapply after ove
   assert.equal(locksFor(state, blockingStatuses(state, now), now, false).global.mode, "schedule");
 });
 
+test("modification locks preserve second precision and survive unrelated edits", () => {
+  const lock = readLock({ mode: "timer", seconds: 18 }, undefined, start);
+  assert.deepEqual(lock, { mode: "timer", seconds: 18, until: start + 18_000 });
+  const blocker = rule({ editLock: { mode: "timer", seconds: 18 } });
+  const state = withRules(blocker);
+  const at = start + 4000;
+  const renamed = readRule({ ...blocker, name: "Renamed", targets: "example.com", editLock: undefined }, blocker, at);
+  assert.deepEqual(renamed.editLock, lock);
+  assert.equal(locksFor(state, blockingStatuses(state, at), at, false).individual[blocker.id].until, lock.until);
+  assert.equal(locksFor(state, blockingStatuses(state, lock.until), lock.until, false).individual[blocker.id], undefined);
+  const legacy = { mode: "timer", minutes: 5, until: start + 5 * MINUTE };
+  assert.deepEqual(readLock({ mode: "timer", seconds: 300 }, legacy, at), legacy);
+  assert.equal(readLock({ mode: "timer", seconds: 18, restart: true }, lock, at).until, at + 18_000);
+  assert.throws(() => readLock({ mode: "timer", seconds: 0 }, undefined, at), /duration in seconds/);
+});
+
 test("emergency challenge length is honored and answers must match the current unexpired challenge", () => {
   const code = createCode(32);
   assert.match(code, /^[A-HJ-NP-Z2-9]{32}$/);

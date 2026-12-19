@@ -1,7 +1,9 @@
 // Image-heavy presets and long histories can exceed the browser's limit for
 // one runtime message. Use a dedicated port per backup, in both directions.
 const name = "work-and-away-backup";
-const actions = new Set(["backup", "backup-all", "restore", "restore-backup", "export-settings", "import-settings"]);
+const actions = new Set([
+  "backup", "backup-all", "restore", "restore-backup", "export-settings", "import-settings", "export-blockers", "restore-blockers",
+]);
 const chunkSize = 1024 * 1024;
 
 export const isBackupAction = type => actions.has(type);

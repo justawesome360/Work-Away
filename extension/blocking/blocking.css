@@ -23,6 +23,7 @@
 .blocking-meter progress { width: 100%; }
 .blocking-rule .blocking-actions { justify-content: flex-start; gap: 6px; }
 .blocking-rule .blocking-actions .button { min-block-size: 32px; }
+.blocking-rule .blocking-actions .blocking-lock-button { max-inline-size: 100%; white-space: normal; }
 .blocking-rule-note { color: var(--muted); font-size: calc(12px * var(--text-scale, 1)); line-height: 1.5; }
 .blocking-rule-note:empty, .blocking-feedback:empty { display: none; }
 .blocking-form { display: grid; gap: 12px; }

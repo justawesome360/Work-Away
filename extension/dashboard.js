@@ -13,7 +13,8 @@ import { bindGraphs } from "./report-graphs.js";
 import { bindWorkflowSettings, feedback } from "./workflow-settings.js";
 import { bindCalendar } from "./calendar-view.js";
 import { bindTotals } from "./totals.js";
-import { bindBackupControls, blockingRestoreMessage } from "./backup-controls.js";
+import { bindBackupControls, blockerExportSummary, showBackupRestore } from "./backup-controls.js";
+import { backupParts, blockingFromBackup } from "./backup-files.js";
 import { activityCsv } from "./activity-export.js";
 import { bindWorkflows, bindExtraReports } from "./workflow-reports.js";
 import { bindFocusTimer } from "./focus-ui.js";
@@ -993,7 +994,7 @@ byId("backup").addEventListener("click", async () => {
   let started = false;
   try {
     const { backup } = await send("backup");
-    download(JSON.stringify(backup, null, 2), `work-and-away-backup-${localDay()}.json`, "application/json");
+    download(JSON.stringify(backup, null, 2), `work-and-away-history-${localDay()}.json`, "application/json");
     started = true;
     renderLiveStatus(await send("backup-started"));
     backupFeedback("History backup download started.");
@@ -1008,9 +1009,12 @@ byId("backup-file").addEventListener("change", async event => {
   const file = event.target.files[0];
   if (!file) return;
   try {
-    const { added, extended, entries = 0, skipped = 0 } = await send("restore", { backup: JSON.parse(await file.text()) });
+    const parts = backupParts(JSON.parse(await file.text()));
+    if (!parts.history) throw new Error("Choose a file containing history. Use Quick restore for settings or blockers.");
+    const { added, extended, entries = 0, skipped = 0 } = await send("restore", { backup: parts.history });
     const counts = `New sessions ${added} · Updated sessions ${extended} · Timeline changes ${entries}`;
-    backupFeedback(skipped ? counts + ` · Overlapping entries skipped ${skipped}` : counts);
+    const scope = blockingFromBackup(parts) ? " Use Restore blockers for the rules in this file." : "";
+    backupFeedback((skipped ? counts + ` · Overlapping entries skipped ${skipped}` : counts) + scope);
     await load();
   } catch (error) {
     backupFeedback(error instanceof SyntaxError ? "Choose a valid JSON backup file." : error.message, true);
@@ -1026,15 +1030,16 @@ async function transferSettings(file) {
   feedback.textContent = file ? "Importing settings…" : "Preparing settings…";
   try {
     if (file) {
-      const settings = JSON.parse(await file.text());
+      const { settings } = backupParts(JSON.parse(await file.text()));
+      if (!settings) throw new Error("Choose a file containing settings. Use Quick restore for history or blockers.");
       const { blockingRestore } = await withSavedSettings(() => send("import-settings", { settings, scheme: deviceTheme() }), true);
       await load();
-      feedback.textContent = ["Settings imported.", blockingRestoreMessage(blockingRestore)].filter(Boolean).join(" ");
-      feedback.classList.toggle("is-error", Boolean(blockingRestore?.error));
+      showBackupRestore(feedback, ["Settings imported."], blockingRestore);
     } else {
       const { settings } = await withSavedSettings(() => send("export-settings", { scheme: deviceTheme() }));
+      const summary = blockerExportSummary(settings.blocking);
       download(JSON.stringify(settings, null, 2), `work-and-away-settings-${localDay()}.json`, "application/json");
-      feedback.textContent = "Settings download started.";
+      feedback.textContent = "Settings download started. " + summary;
     }
   } catch (error) {
     feedback.textContent = error instanceof SyntaxError ? "Choose a valid JSON settings file." : error.message;

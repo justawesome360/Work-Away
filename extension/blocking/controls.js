@@ -1,5 +1,5 @@
 import { prepareImage } from "../image-assets.js";
-import { MAX_PHOTO_BYTES, MINUTE } from "./rules.js";
+import { MAX_LOCK_SECONDS, MAX_PHOTO_BYTES, MINUTE } from "./rules.js";
 import { calendarTime, duration } from "../view.js";
 
 const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -25,8 +25,8 @@ export function lockFields() {
     '<option value="emergency">Lock until emergency unlock</option></select></label>',
     '<fieldset data-lock="timer"><div class="blocking-fields">',
     '<label>Duration <input name="lockLength" type="number" min="1" step="1" required></label>',
-    '<label>Unit<select name="lockUnit"><option value="1">Minutes</option><option value="60">Hours</option>',
-    '<option value="1440">Days</option></select></label></div>',
+    '<label>Unit<select name="lockUnit"><option value="1">Seconds</option><option value="60">Minutes</option>',
+    '<option value="3600">Hours</option><option value="86400">Days</option></select></label></div>',
     '<p data-lock-expiry class="form-help"></p>',
     '<label class="check-label" data-lock-restart hidden><input name="restartLock" type="checkbox">Restart this lock when saved</label></fieldset>',
     '<fieldset data-lock="schedule">', scheduleFields("lock"), '</fieldset>',
@@ -60,13 +60,13 @@ export function reveal(form, selector, active) {
 export function showLock(form) {
   reveal(form, "[data-lock]", value(form, "lockMode").value);
   const limit = Number(value(form, "lockUnit").value);
-  value(form, "lockLength").max = String(Math.floor(525_600 / limit));
+  value(form, "lockLength").max = String(Math.floor(MAX_LOCK_SECONDS / limit));
 }
 
 export function paintLock(form, lock = { mode: "none" }) {
   value(form, "lockMode").value = lock.mode;
-  const length = lock.minutes ?? 60;
-  const unit = [1440, 60, 1].find(divisor => length % divisor === 0);
+  const length = lock.seconds ?? (lock.minutes ?? 60) * 60;
+  const unit = [86_400, 3600, 60, 1].find(divisor => length % divisor === 0);
   value(form, "lockLength").value = String(length / unit);
   value(form, "lockUnit").value = String(unit);
   value(form, "restartLock").checked = false;
@@ -81,7 +81,7 @@ export function paintLock(form, lock = { mode: "none" }) {
 export function readFormLock(form) {
   const mode = value(form, "lockMode").value;
   if (mode === "schedule") return { mode, schedule: readFormSchedule(form, "lock") };
-  if (mode === "timer") return { mode, minutes: value(form, "lockLength").valueAsNumber * Number(value(form, "lockUnit").value),
+  if (mode === "timer") return { mode, seconds: value(form, "lockLength").valueAsNumber * Number(value(form, "lockUnit").value),
     restart: value(form, "restartLock").checked };
   return { mode };
 }

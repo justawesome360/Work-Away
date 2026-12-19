@@ -6,6 +6,7 @@ export const MINUTE = 60_000;
 export const MAX_RULES = 50;
 export const MAX_TARGETS = 50;
 export const MAX_CODE_LENGTH = 50;
+export const MAX_LOCK_SECONDS = 525_600 * 60;
 export const MAX_PHOTO_BYTES = 1_500_000;
 export const DEFAULT_MESSAGE = "Take a break. You can come back when this block ends.";
 export const ACTIVE_POLICIES = ["allow", "self", "all"];
@@ -162,10 +163,13 @@ export function readLock(value, previous, at) {
   if (!lockModes.includes(value?.mode)) throw new Error("Choose when changes should be locked.");
   switch (value.mode) {
     case "timer": {
-      const minutes = whole(value.minutes, 1, 525_600, "the lock duration");
-      const until = previous?.mode === "timer" && previous.minutes === minutes && !value.restart
-        ? previous.until : at + minutes * MINUTE;
-      return { mode: "timer", minutes, until };
+      const seconds = value.seconds === undefined
+        ? whole(value.minutes, 1, MAX_LOCK_SECONDS / 60, "the lock duration in minutes") * 60
+        : whole(value.seconds, 1, MAX_LOCK_SECONDS, "the lock duration in seconds");
+      const previousSeconds = previous?.seconds ?? (previous?.minutes ?? 0) * 60;
+      const until = previous?.mode === "timer" && previousSeconds === seconds && !value.restart
+        ? previous.until : at + seconds * 1000;
+      return { mode: "timer", ...(seconds % 60 === 0 ? { minutes: seconds / 60 } : { seconds }), until };
     }
     case "schedule":
       return { mode: "schedule", schedule: readSchedule(value.schedule) };
@@ -248,7 +252,8 @@ export function readRule(value, previous, at) {
     targets: readTargets(value.targets), exceptions: readTargets(value.exceptions, { optional: true }), trigger,
     blockMinutes: kind === "schedule" ? 0 : whole(value.blockMinutes, 1, 10_080, "the block duration"),
     message: clean(value.message, 320), photoName: previous?.photoName ?? "",
-    onActive: value.onActive, editLock: readLock(value.editLock, previous?.editLock, at),
+    onActive: value.onActive, editLock: value.editLock === undefined ? previous?.editLock ?? { mode: "none" }
+      : readLock(value.editLock, previous?.editLock, at),
     allowIndividualUnlock: value.allowIndividualUnlock === true,
     chime: ["on", "off"].includes(value.chime) ? value.chime : "default",
   };

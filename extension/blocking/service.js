@@ -1,7 +1,7 @@
 import { makeBlockingBackup, planBlockingRestore } from "./backup.js";
 import {
   checkCode, createCode, cycleKey, matchesRule, MAX_RULES, MINUTE, permissionsFor,
-  readBlockingPhoto, readCodeLength, readOptions, readPause, readRule, restoreCodeOptions, webUrl,
+  readBlockingPhoto, readCodeLength, readLock, readOptions, readPause, readRule, restoreCodeOptions, webUrl,
 } from "./rules.js";
 import {
   advanceBlocking, blockingStatuses, blocksFor, launchSignal, locksFor, nextBlockingEvent, pausedCycle,
@@ -358,6 +358,8 @@ export function installBlocking() {
       if (!current || cycleKey(current) !== cycleKey(rule)) delete next.cycles[rule.id];
     } else if (!current) {
       throw new Error("This blocker is unavailable.");
+    } else if (action.type === "edit-lock") {
+      next.rules[index] = { ...current, editLock: readLock(action.editLock, current.editLock, at) };
     } else if (action.type === "enabled") {
       next.rules[index] = { ...current, enabled: action.enabled === true };
       await requireGrant(next.rules[index]);
@@ -396,7 +398,7 @@ export function installBlocking() {
     return enqueue(async () => makeBlockingBackup(state, await readPhotos(state.rules.map(rule => rule.id))));
   }
 
-  function restoreBackup(backup, saveSettings) {
+  function restoreBackup(backup, saveSettings = () => ({})) {
     return enqueue(async () => {
       const snapshot = await tick();
       const currentPhotos = await readPhotos(backup.rules.map(rule => rule.id));
@@ -431,8 +433,9 @@ export function installBlocking() {
           console.warn("Couldn’t refresh restored blockers", error);
         }
       }
-      const needsAccess = allowed && backup.rules.filter(rule => rule.enabled && !allowed.has(rule.id)).length;
-      return { ...result, blockingRestore: { count: backup.rules.length, needsAccess } };
+      const waiting = allowed && backup.rules.filter(rule => rule.enabled && !allowed.has(rule.id));
+      const siteAccess = waiting?.length ? permissionsFor(waiting.flatMap(rule => rule.targets)) : undefined;
+      return { ...result, blockingRestore: { count: backup.rules.length, needsAccess: waiting?.length, siteAccess } };
     });
   }
 

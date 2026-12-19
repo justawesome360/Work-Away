@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { backupParts, fullBackup, HISTORY_FORMAT, SETTINGS_FORMAT } from "../extension/backup-files.js";
+import { backupParts, BLOCKERS_FORMAT, blockingFromBackup, fullBackup, HISTORY_FORMAT, SETTINGS_FORMAT } from "../extension/backup-files.js";
 import { makeBackup, readBackup } from "../extension/backup.js";
 import { makeSettingsFile, readSettingsFile } from "../extension/settings-file.js";
 import { applyBackground } from "../extension/appearance.js";
@@ -71,6 +71,22 @@ test("full and settings backups carry blocker rules, photos, and preferences wit
   await assert.rejects(readSettingsFile({ ...settings, blocking: repeated }, backupAt, {}, "light"), /duplicate blocker ID/);
   const invalidPhoto = { ...blocking.rules[0], photo: { name: "Photo", data: "AAAA" } };
   assert.throws(() => readBlockingBackup({ ...blocking, rules: [invalidPhoto] }, backupAt), /valid photo/);
+});
+
+test("blocker-only transfers read rules from current backups and distinguish older files", () => {
+  const state = createState();
+  const rule = sampleBlocker("Quick lock", { editLock: { mode: "timer", seconds: 17 } });
+  state.rules.push(rule);
+  const backup = { format: BLOCKERS_FORMAT, ...makeBlockingBackup(state, new Map()) };
+  const settings = { format: SETTINGS_FORMAT, version: 3, blocking: backup };
+  const history = makeBackup([], [], []);
+  for (const file of [backup, settings, fullBackup(settings, history)]) {
+    const data = blockingFromBackup(backupParts(JSON.parse(JSON.stringify(file))));
+    assert.deepEqual(readBlockingBackup(data, backupAt + MINUTE).rules, [rule]);
+  }
+  assert.equal(blockingFromBackup(backupParts(history)), undefined);
+  const old = fullBackup({ format: SETTINGS_FORMAT, version: 3 }, history);
+  assert.equal(blockingFromBackup(backupParts(old)), undefined);
 });
 
 test("restoring blockers merges by stable ID and preserves unrelated or unchanged rule progress", () => {

@@ -1513,10 +1513,19 @@
         <p class="field-help backup-intro" id="quick-restore-help">Quick restore applies the contents of the file you choose. Settings replace your saved preferences, themes, and layouts. Blockers and history merge with your records.</p>
         <p class="save-feedback" id="quick-restore-status" role="status"></p>
         <div class="settings-row">
+          <div><h3>Blockers</h3><p>Transfer your blocker rules, photos, and Blocking preferences from the installation where they are listed.</p></div>
+          <div class="input-actions">
+            <button class="button secondary" type="button" id="backup-blockers"><span class="icon" aria-hidden="true">download</span>Back up blockers</button>
+            <button class="button secondary" type="button" id="restore-blockers"><span class="icon" aria-hidden="true">upload</span>Restore blockers</button>
+            <input type="file" id="blocker-backup-file" accept=".json,application/json" hidden>
+          </div>
+        </div>
+        <p class="save-feedback" id="blocker-backup-status" role="status"></p>
+        <div class="settings-row">
           <div><h3>History</h3><p>Save a copy of your sessions and notes, or merge an existing history backup.</p></div>
           <div class="input-actions">
-            <button class="button secondary" type="button" id="backup"><span class="icon" aria-hidden="true">download</span>Back up JSON</button>
-            <button class="button secondary" type="button" id="restore"><span class="icon" aria-hidden="true">upload</span>Restore JSON</button>
+            <button class="button secondary" type="button" id="backup"><span class="icon" aria-hidden="true">download</span>Back up history</button>
+            <button class="button secondary" type="button" id="restore"><span class="icon" aria-hidden="true">upload</span>Restore history</button>
             <input type="file" id="backup-file" accept=".json,application/json" hidden>
           </div>
         </div>
@@ -1632,6 +1641,7 @@
           <option value="both">Settings and history</option>
           <option value="settings">Settings only</option>
           <option value="history">History only</option>
+          <option value="blockers">Blockers only</option>
         </select>
         <button class="button primary" type="submit" id="backup-download">Download backup</button>
       </div>
@@ -1639,12 +1649,13 @@
     </form>
     <form id="backup-restore-form" class="settings-block">
       <h3>Restore from files</h3>
-      <p class="field-help" id="restore-help">Choose a combined backup or separate settings and history JSON files. History merges with your records. Settings replace your saved preferences, themes, and layouts.</p>
+      <p class="field-help" id="restore-help">Choose a full backup or a settings, history, or blocker JSON file. History and blockers merge with your records. Settings replace your saved preferences, themes, and layouts.</p>
       <label class="backup-file-label">Backup files<input id="restore-files" type="file" multiple accept=".json,application/json" aria-describedby="restore-help"></label>
       <div class="restore-preview" id="restore-preview" role="status" hidden>
         <h3>Backup contents</h3>
         <p id="restore-preview-history"></p>
         <p id="restore-preview-settings"></p>
+        <p id="restore-preview-blockers"></p>
       </div>
       <div class="input-actions">
         <label for="restore-scope">Restore</label>
