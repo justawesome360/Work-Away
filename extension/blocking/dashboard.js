@@ -1,7 +1,10 @@
 import { bundledThemeGroups } from "../bundled-themes.js";
 import { appearanceUpdates, readAppearance } from "../history.js";
 import { calendarTime, duration, element, send } from "../view.js";
-import { matchesTarget, MAX_CODE_LENGTH, MAX_CODE_WAIT_SECONDS, MINUTE, permissionsFor, readTargets, readTestUrl } from "./rules.js";
+import {
+  matchesTarget, MAX_CODE_LENGTH, MAX_CODE_WAIT_SECONDS, MAX_PRE_BLOCK_SECONDS,
+  MINUTE, permissionsFor, readTargets, readTestUrl,
+} from "./rules.js";
 import { codeWaitSeconds } from "./code-length.js";
 import { bindCodeLength } from "./code-length-ui.js";
 import { alertFields, bindChimePreview, paintAlertFields, paintSeconds, readAlertFields,
@@ -37,6 +40,11 @@ const layout = [
   '<fieldset id="blocking-option-fields" aria-label="Blocking settings" disabled>',
   '<details class="card settings-card blocking-options-panel" aria-labelledby="blocking-locks-heading">',
   '<summary><h2 id="blocking-locks-heading">Editing locks</h2></summary><div class="blocking-form">',
+  '<label>Before a blocker starts<select name="preBlockScope">',
+  '<option value="none">Allow edits before blocking</option>',
+  '<option value="self">Lock only the approaching blocker</option><option value="all">Lock all blockers</option></select></label>',
+  secondsFields("preBlockLead", "Lock edits this long before the block", MAX_PRE_BLOCK_SECONDS),
+  '<p class="form-help" id="blocking-pre-lock-help" hidden>Uses the remaining browsing time or the scheduled start. The active-block policy takes over when the block starts.</p>',
   '<label>When a blocker is active<select name="activePolicy">' + activeOptions + '</select></label>',
   lockFields(),
   '<fieldset class="settings-block" id="blocking-code-policy"><legend>Changing emergency code length</legend>',
@@ -65,11 +73,12 @@ const ruleEditor = [
   '<h2 id="blocking-rule-heading">New blocker</h2>',
   '<label>Name<input name="ruleName" maxlength="80" required placeholder="Social feeds"></label>',
   '<label>Websites or URLs<textarea name="targets" rows="3" required spellcheck="false" aria-describedby="blocking-target-help blocking-targets-error" placeholder="example.com&#10;example.net/feed"></textarea></label>',
-  '<p class="form-help" id="blocking-target-help">One per line. <code>example.com</code> covers the site and its subdomains. <code>example.net/feed</code> covers that page and its subpages. A full URL matches the exact address.</p>',
+  '<p class="form-help" id="blocking-target-help">One per line. <code>example.com</code> covers the site and its subdomains. <code>example.net/feed</code> covers that page and its subpages. For a specific query parameter, use <code>query:example.net/feed?view=popular</code>.</p>',
   '<p class="notice is-error" id="blocking-targets-error" role="alert" hidden></p>',
   '<details class="blocking-config" id="blocking-site-options"><summary>Matching options, exceptions and URL test</summary>',
   '<div class="blocking-form"><p class="form-help">Paths without a scheme cover both HTTP and HTTPS. Use <code>*.example.net/feed</code> to include subdomains. Put <code>path:</code> before a full URL to match the path and its subpages regardless of the query or fragment.</p>',
-  '<p class="form-help">Add a query or fragment to a path entry to match the exact page and the details you entered.</p>',
+  '<p class="form-help">A full URL matches the entire address. Add a query or fragment to a path entry to match the exact page and the details you entered.</p>',
+  '<p class="form-help">With <code>query:</code>, the path and each listed parameter must match. The order can vary and other parameters are allowed. List only the parameters you want to require.</p>',
   '<label>Exceptions (optional)<textarea name="exceptions" rows="2" spellcheck="false" aria-describedby="blocking-exceptions-help blocking-exceptions-error" placeholder="example.net/feed/favorites"></textarea></label>',
   '<p class="form-help" id="blocking-exceptions-help">Enter one exception per line using the same formats. Matching addresses are excluded from this blocker.</p>',
   '<p class="notice is-error" id="blocking-exceptions-error" role="alert" hidden></p>',
@@ -128,6 +137,7 @@ async function requestGrant(targets) {
 
 function optionsFrom(form) {
   return { activePolicy: value(form, "activePolicy").value, editLock: readFormLock(form),
+    preBlockLock: { scope: value(form, "preBlockScope").value, seconds: secondsValue(form, "preBlockLead") },
     codeLengthPolicy: { whenIdle: value(form, "changeWhenIdle").checked, whileActive: value(form, "changeWhileActive").checked,
       confirmation: value(form, "codeConfirmation").value, waitSeconds: secondsValue(form, "codeWait") || 300 },
     syncAppearance: value(form, "syncAppearance").checked,
@@ -179,6 +189,7 @@ function configureEditor(form, rule) {
 function lockLabel(lock) {
   if (!lock) return "";
   if (lock.mode === "timer") return "Locked for " + duration(Math.max(0, Math.ceil((lock.until - Date.now()) / 1000)) * 1000, true);
+  if (lock.mode === "upcoming") return "Editing locked before " + lock.name + " starts";
   return lock.mode === "emergency" ? "Locked until emergency unlock"
     : "Locked until " + calendarTime(lock.until) + (lock.mode === "active" ? " while " + lock.name + " is blocked" : "");
 }
@@ -304,6 +315,8 @@ export function bindBlocking(root, settingsSave) {
       paintedOptions = key;
       optionsSave.paint(() => {
         value(options, "activePolicy").value = settings.activePolicy;
+        value(options, "preBlockScope").value = settings.preBlockLock.scope;
+        paintSeconds(options, "preBlockLead", settings.preBlockLock.seconds);
         value(options, "changeWhenIdle").checked = settings.codeLengthPolicy.whenIdle;
         value(options, "changeWhileActive").checked = settings.codeLengthPolicy.whileActive;
         value(options, "codeConfirmation").value = settings.codeLengthPolicy.confirmation;
@@ -316,7 +329,7 @@ export function bindBlocking(root, settingsSave) {
     }
     get("option-fields").disabled = data.optionsLocked;
     get("code-policy").disabled = data.activeBlock && !data.unlocked;
-    showCodePolicy();
+    showEditingPolicy();
     showAlertFields(options);
     value(options, "preset").disabled = value(options, "syncAppearance").checked;
     if (data.optionsLocked) optionsNote.textContent = "Blocked by an editing lock. Use Emergency unlock to change these settings.";
@@ -324,7 +337,10 @@ export function bindBlocking(root, settingsSave) {
     optionsSave.update();
   }
 
-  function showCodePolicy() {
+  function showEditingPolicy() {
+    const beforeBlock = value(options, "preBlockScope").value !== "none";
+    showSeconds(options, "preBlockLead", beforeBlock, MAX_PRE_BLOCK_SECONDS);
+    get("pre-lock-help").hidden = !beforeBlock;
     const active = value(options, "changeWhileActive").checked;
     const confirmation = value(options, "codeConfirmation");
     get("code-confirmation").hidden = confirmation.disabled = !active;
@@ -778,7 +794,7 @@ export function bindBlocking(root, settingsSave) {
 
   options.addEventListener("change", () => {
     showLock(options);
-    showCodePolicy();
+    showEditingPolicy();
     showAlertFields(options);
     value(options, "preset").disabled = value(options, "syncAppearance").checked;
   });

@@ -8,6 +8,7 @@ export const MAX_TARGETS = 50;
 export const MAX_CODE_LENGTH = 50;
 export const MAX_CODE_WAIT_SECONDS = 1_440 * 60;
 export const MAX_LOCK_SECONDS = 525_600 * 60;
+export const MAX_PRE_BLOCK_SECONDS = 86_400;
 export const MAX_PHOTO_BYTES = 1_500_000;
 export const DEFAULT_MESSAGE = "Take a break. You can come back when this block ends.";
 export const ACTIVE_POLICIES = ["allow", "self", "all"];
@@ -59,19 +60,23 @@ function parseAddress(value) {
 }
 
 function parseTarget(value) {
-  const pathOnly = /^path:/i.test(value);
-  const address = parseAddress(pathOnly ? value.slice(5).trim() : value);
+  const modifier = /^(path|query):/i.exec(value);
+  const mode = modifier?.[1].toLowerCase();
+  const address = parseAddress(modifier ? value.slice(modifier[0].length).trim() : value);
   if (!address) return null;
   const { url, protocol, subdomains, port, suffix } = address;
-  if (protocol && !subdomains && !pathOnly) return { type: "url", value: url.href };
-  if (!protocol && !pathOnly && !port && !suffix && (!subdomains || domainSubdomains(url.hostname))) {
+  if (protocol && !subdomains && !mode) return { type: "url", value: url.href };
+  if (!protocol && !mode && !port && !suffix && (!subdomains || domainSubdomains(url.hostname))) {
     return { type: "domain", value: url.hostname };
   }
-  const { search, hash } = pathOnly ? { search: "", hash: "" } : addressDetails(url);
+  const queryParams = mode === "query" ? [...url.searchParams] : undefined;
+  if (queryParams && (!queryParams.length || queryParams.some(([name]) => !name))) return null;
+  const { search, hash } = mode === "path" ? { search: "", hash: "" } : addressDetails(url);
   const host = (subdomains ? "*." : "") + url.hostname + (port ? ":" + port : "");
-  const prefix = (pathOnly ? "path:" : "") + (protocol ? protocol + "//" : "");
+  const prefix = (mode ? mode + ":" : "") + (protocol ? protocol + "//" : "");
   return { type: "path", value: prefix + host + url.pathname + search + hash,
-    host: url.hostname, protocol, subdomains, port, pathname: url.pathname, search, hash };
+    host: url.hostname, protocol, subdomains, port, pathname: url.pathname, search, hash,
+    ...(queryParams && { queryParams }) };
 }
 
 export function readTargets(lines, { optional = false } = {}) {
@@ -84,7 +89,9 @@ export function readTargets(lines, { optional = false } = {}) {
     if (++count > MAX_TARGETS) throw new Error("Enter up to " + MAX_TARGETS + " entries, one per line.");
     const target = parseTarget(value);
     if (!target || target.value.length > MAX_ADDRESS_LENGTH) {
-      throw new Error("Check line " + (index + 1) + ". Enter a domain, an address with a path, or a full HTTP or HTTPS URL.");
+      const help = /^query:/i.test(value) ? "Use query:example.com/page?name=value with a named query parameter."
+        : "Enter a domain, an address with a path, or a full HTTP or HTTPS URL.";
+      throw new Error("Check line " + (index + 1) + ". " + help);
     }
     targets.set(target.value, target);
   }
@@ -110,7 +117,10 @@ export function matchesTarget(target, url) {
   if (target.search || target.hash) {
     if (url.pathname !== target.pathname) return false;
     const { search, hash } = addressDetails(url);
-    return (!target.search || search === target.search) && (!target.hash || hash === target.hash);
+    const matchesQuery = target.queryParams
+      ? target.queryParams.every(([name, value]) => url.searchParams.has(name, value))
+      : !target.search || search === target.search;
+    return matchesQuery && (!target.hash || hash === target.hash);
   }
   const prefix = target.pathname.endsWith("/") ? target.pathname : target.pathname + "/";
   return url.pathname === target.pathname || url.pathname.startsWith(prefix);
@@ -182,6 +192,7 @@ export function readLock(value, previous, at) {
 export function defaultOptions() {
   return {
     activePolicy: "allow", editLock: { mode: "none" }, codeLength: 12,
+    preBlockLock: { scope: "none", seconds: 60 },
     codeLengthPolicy: { whenIdle: true, whileActive: false, confirmation: "immediate", waitMinutes: 5 },
     syncAppearance: true, preset: "", notice: defaultNotice(), chime: defaultChime(),
   };
@@ -195,6 +206,7 @@ export function restoreCodeOptions(saved) {
     chime: { ...defaults.chime, ...saved.chime },
     codeLength: Number.isInteger(saved.codeLength) && saved.codeLength >= 4
       ? Math.min(saved.codeLength, MAX_CODE_LENGTH) : defaults.codeLength,
+    preBlockLock: saved.preBlockLock ?? defaults.preBlockLock,
     codeLengthPolicy: saved.codeLengthPolicy ?? defaults.codeLengthPolicy,
   };
 }
@@ -214,6 +226,14 @@ export function readCodeLength(length) {
   return whole(length, 4, MAX_CODE_LENGTH, "the unlock code length");
 }
 
+function readPreBlockLock(value, previous, restore) {
+  if (value === undefined) return previous;
+  if (!["none", "self", "all"].includes(value?.scope)) throw new Error("Choose which blockers to lock before a block.");
+  const seconds = value.scope === "none" && !restore ? previous.seconds
+    : whole(value.seconds, 1, MAX_PRE_BLOCK_SECONDS, "the time before a block");
+  return { scope: value.scope, seconds };
+}
+
 export function readOptions(value, previous, at, { restore = false } = {}) {
   if (!ACTIVE_POLICIES.includes(value?.activePolicy)) throw new Error("Choose what happens to editing during a block.");
   const preset = clean(value.preset, 100);
@@ -222,6 +242,7 @@ export function readOptions(value, previous, at, { restore = false } = {}) {
     activePolicy: value.activePolicy,
     editLock: readLock(value.editLock, previous.editLock, at),
     codeLength: previous.codeLength,
+    preBlockLock: readPreBlockLock(value.preBlockLock, previous.preBlockLock ?? defaultOptions().preBlockLock, restore),
     codeLengthPolicy: value.codeLengthPolicy ? readCodeLengthPolicy(value.codeLengthPolicy) : previous.codeLengthPolicy,
     syncAppearance: value.syncAppearance !== false,
     preset,

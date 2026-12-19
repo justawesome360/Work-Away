@@ -32,19 +32,39 @@ export function blockingStatuses(state, at) {
   return state.rules.map(rule => ({ rule, ...ruleStatus(rule, state.cycles[rule.id], at) }));
 }
 
-export function locksFor(state, statuses, at, unlocked) {
+function blockApproaching(state, { rule, mode, used, next }, at, lead) {
+  if (mode === "waiting") return next > at && next - at <= lead;
+  if (mode !== "ready" || rule.trigger.kind !== "time") return false;
+  // Leaving the page freezes the countdown. Editing the rule still requires
+  // an unlock until the browsing counter resets or the block begins.
+  const cycle = state.cycles[rule.id];
+  const reset = awayDeadline(rule, cycle);
+  const started = used > 0 || (cycle?.started !== undefined && (reset === undefined || reset > at));
+  return started && rule.trigger.minutes * MINUTE - used <= lead;
+}
+
+export function locksFor(state, statuses, at, unlocked, allowed) {
   if (unlocked) return { global: null, individual: {} };
   let global = lockStatus(state.options.editLock, at);
+  let approachingGlobal = null;
   const individual = {};
-  for (const { rule, mode, until } of statuses) {
+  const { scope, seconds } = state.options.preBlockLock ?? {};
+  for (const status of statuses) {
+    const { rule, mode, until } = status;
     const local = lockStatus(rule.editLock, at);
     if (local) individual[rule.id] = local;
-    if (mode !== "blocked") continue;
-    const action = rule.onActive === "default" ? state.options.activePolicy : rule.onActive;
-    if (action === "all") global ??= { mode: "active", until, name: rule.name };
-    if (action === "self") individual[rule.id] ??= { mode: "active", until, name: rule.name };
+    if (mode === "blocked") {
+      const action = rule.onActive === "default" ? state.options.activePolicy : rule.onActive;
+      if (action === "all") global ??= { mode: "active", until, name: rule.name };
+      if (action === "self") individual[rule.id] ??= { mode: "active", until, name: rule.name };
+    } else if ((scope === "self" || scope === "all") && allowed?.has(rule.id)
+      && blockApproaching(state, status, at, seconds * 1000)) {
+      const lock = { mode: "upcoming", name: rule.name };
+      if (scope === "all") approachingGlobal ??= lock;
+      else individual[rule.id] ??= lock;
+    }
   }
-  return { global, individual };
+  return { global: global ?? approachingGlobal, individual };
 }
 
 export function blocksFor(url, statuses, allowed) {

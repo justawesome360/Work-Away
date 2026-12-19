@@ -210,7 +210,7 @@ export function installBlocking() {
   function dashboard(snapshot) {
     const { at, statuses, allowed } = snapshot;
     const unlocked = emergencyUnlocked(session, at);
-    const locks = locksFor(state, statuses, at, unlocked);
+    const locks = locksFor(state, statuses, at, unlocked, allowed);
     return {
       at, revision: state.revision, options: state.options, unlocked, unlockUntil: unlocked ? session.unlockUntil : 0,
       activeBlock: hasActiveBlock(snapshot), codeLengthGate: lengthGate(snapshot),
@@ -227,8 +227,8 @@ export function installBlocking() {
 
   function requireEditable(action, snapshot) {
     if (action.revision !== state.revision) throw new Error("Blocking changed in another window. Refresh and try again.");
-    const { at, statuses } = snapshot;
-    const locks = locksFor(state, statuses, at, emergencyUnlocked(session, at));
+    const { at, statuses, allowed } = snapshot;
+    const locks = locksFor(state, statuses, at, emergencyUnlocked(session, at), allowed);
     const rule = state.rules.find(item => item.id === action.id);
     const locked = action.type === "options" ? locks.global || Object.keys(locks.individual).length
       : (locks.global || locks.individual[action.id]) && !individualUnlock(session, rule, at);

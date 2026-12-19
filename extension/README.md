@@ -114,6 +114,7 @@ Open **Blocking → New blocker** and enter one address per line under **Website
 - `example.com/feed` covers `/feed` and pages under it, such as `/feed/news`. It works on HTTP and HTTPS and includes all queries and fragments. Use `*.example.com/feed` to cover the same path on subdomains too.
 - `example.com/feed?view=popular` requires that exact path and query on either HTTP or HTTPS. A fragment such as `#top` can narrow the match further.
 - `https://example.com/feed?view=popular#top` matches the exact address. Put `path:` before a full URL to keep its scheme, host, and path while matching its subpages and any query or fragment.
+- `query:https://example.com/feed?view=popular` requires the exact path and the parameter `view=popular` in any position. Add more required parameters with `&`. The page can include extra parameters, and an optional `#fragment` narrows the match. Use `query:https://www.google.com/search?udm=50` for Google AI Mode.
 
 Open **Matching options, exceptions and URL test** in the editor to exempt pages from the current blocker. Exceptions use the same formats. Use **Test URL** to see whether an address matches the current entries or an exception before you save. The tester assumes HTTPS when the test address omits the scheme.
 
@@ -136,6 +137,8 @@ Use the **Block-end chime** panel to choose and preview one of ten sounds. Set *
 ### Editing locks
 
 In **Editing locks**, choose whether an active blocker allows edits, locks only itself, or locks every blocker. A rule can override that default. On a blocker card, open **Lock modifications of this blocker** to set a duration in seconds, minutes, hours, or days, scheduled local hours, or a lock that requires emergency unlock. You can also set a lock for all blockers in **Editing locks**. These locks cover editing, pausing, disabling, and deleting the affected blockers.
+
+Use **Before a blocker starts** to lock edits within a lead time you set in seconds or minutes. Choose **Lock only the approaching blocker** or **Lock all blockers**. For browsing limits, the lock follows time remaining and stays in effect while a tab switch pauses the countdown. A visit reset clears it. Scheduled blocks use the window's start time. The active-block policy takes over when the block begins. Emergency unlock can temporarily open editing.
 
 **Emergency unlock** shows a random code of the length you set (4–50 letters and numbers). Type it to open editing. You can then pause, disable, or change individual blockers. The code expires after five minutes. **Re-lock everything** restores the configured editing locks, and restarting your browser also restores them. Your changes made during the unlock are saved.
 

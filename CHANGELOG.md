@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.5.0
+
+- Match selected URL query parameters with `query:` entries in blocker targets and exceptions. Use `query:https://www.google.com/search?udm=50` to target Google AI Mode.
+- Lock edits before a browsing limit or scheduled block starts. Choose a lead time in seconds or minutes and lock the approaching blocker or all blockers.
+
 ## 3.4.7
 
 - Raise the maximum block-end chime volume to 500% of the standard level for both preview and playback.

@@ -237,6 +237,67 @@ test("path targets apply generically and cover query and fragment variants withi
   assert.throws(() => readTestUrl("*.example.net/feed"), /address to test/);
 });
 
+test("a copied full URL matches in the tester and keeps its exact query and fragment", () => {
+  const exact = "https://www.google.com/search?q=test&udm=50#top";
+  const blocker = rule({ targets: exact });
+  assert.ok(matchesRule(blocker, readTestUrl(exact)));
+  assert.ok(matchesRule(blocker, webUrl(exact)));
+  assert.equal(matchesRule(blocker, readTestUrl("https://www.google.com/search?udm=50&q=test#top")), false);
+  assert.equal(matchesRule(blocker, webUrl("https://www.google.com/search?q=test&udm=50")), false);
+  assert.equal(matchesRule(blocker, readTestUrl(exact.replace("#top", "&start=10#top"))), false);
+});
+
+test("query rules match the specified parameter on its host and path regardless of query order", () => {
+  const blocker = rule({ targets: "query:https://www.google.com/search?udm=50" });
+  for (const url of [
+    "https://www.google.com/search?q=test&udm=50",
+    "https://www.google.com/search?udm=50&q=test",
+    "https://www.google.com/search?q=test&udm=50&start=10#top",
+    "https://www.google.com/search?udm=14&udm=50",
+    "https://www.google.com/search?%75dm=%35%30",
+  ]) {
+    assert.ok(matchesRule(blocker, webUrl(url)), url);
+    assert.ok(matchesRule(blocker, readTestUrl(url)), url);
+  }
+  for (const url of [
+    "https://www.google.com/search?q=test",
+    "https://www.google.com/search?q=udm%3D50",
+    "https://www.google.com/search?udm=500",
+    "https://www.google.com/search?notudm=50",
+    "https://www.google.com/search?UDM=50",
+    "https://www.google.com/search#udm=50",
+    "https://www.google.com/search/advanced?udm=50",
+    "https://mail.google.com/search?udm=50",
+    "https://www.google.com.example.net/search?udm=50",
+    "http://www.google.com/search?udm=50",
+  ]) {
+    assert.equal(matchesRule(blocker, webUrl(url)), false, url);
+  }
+  assert.deepEqual(permissionsFor(blocker.targets), {
+    permissions: ["scripting"], origins: ["https://www.google.com/*"],
+  });
+});
+
+test("query rules require every listed pair and preserve exceptions, fragments and backups", () => {
+  const blocker = rule({
+    targets: "query:*.example.net/feed?view=deep%20work&tag=a&tag=b#top",
+    exceptions: "query:https://lab.example.net/feed?mode=study",
+  });
+  const active = "https://lab.example.net/feed?tag=b&view=deep+work&tag=a";
+  assert.ok(matchesRule(blocker, webUrl(active + "#top")));
+  assert.ok(matchesRule(blocker, webUrl("http://example.net/feed?tag=b&tag=a&view=deep%20work#top")));
+  assert.equal(matchesRule(blocker, webUrl(active + "&mode=study&extra=1#top")), false);
+  assert.equal(matchesRule(blocker, webUrl(active + "#end")), false);
+  assert.equal(matchesRule(blocker, webUrl(active.replace("&tag=a", "") + "#top")), false);
+  assert.throws(() => readTargets("example.net/feed\nquery:example.net/feed"), /line 2.*named query parameter/);
+  assert.throws(() => readTargets("query:example.net/feed?=bad"), /named query parameter/);
+
+  const backup = JSON.parse(JSON.stringify(makeBlockingBackup(withRules(blocker), new Map())));
+  const [restored] = readBlockingBackup(backup, start).rules;
+  assert.deepEqual(restored.targets, blocker.targets);
+  assert.deepEqual(restored.exceptions, blocker.exceptions);
+});
+
 test("exceptions leave pages available without widening grants or affecting a separate blocker", () => {
   const group = rule({ targets: "example.com\nanother.test/library", exceptions: "example.com/study\nhttps://another.test/library?q=one\nelsewhere.test" });
   const other = rule({ targets: "example.com/study" });
@@ -389,6 +450,25 @@ test("same-document navigation counts entry into a path but skips changes within
   assert.equal(navigate("https://example.com/search/images", 5000, true).mode, "blocked");
 });
 
+test("same-document entry into a query rule counts a launch and keeps other queries available", () => {
+  const blocker = rule({ targets: "query:https://www.google.com/search?udm=50",
+    trigger: { kind: "launches", count: 2, minutes: 10 } });
+  const search = "https://www.google.com/search?q=test";
+  const mode = search + "&udm=50";
+  const reordered = "https://www.google.com/search?udm=50&q=other";
+  let state = withRules(blocker);
+  state = observe(state, start, { foreground: search, launch: search });
+  assert.equal(status(state, start).launches, 0);
+  state = observe(state, start + 1000, { foreground: mode, launch: mode, sameDocumentFrom: search });
+  assert.equal(status(state, start + 1000).launches, 1);
+  state = observe(state, start + 2000, { foreground: reordered, launch: reordered, sameDocumentFrom: mode });
+  assert.equal(status(state, start + 2000).launches, 1);
+  state = observe(state, start + 3000, { foreground: mode, launch: mode });
+  const statuses = blockingStatuses(state, start + 3000);
+  assert.equal(blocksFor(webUrl(reordered), statuses, allowed(state)).length, 1);
+  assert.equal(blocksFor(webUrl(search), statuses, allowed(state)).length, 0);
+});
+
 test("overnight schedules belong to the day the window starts, and a pause skips only that occurrence", () => {
   const nights = { days: [5], start: "22:00", end: "02:00" };
   const trigger = { kind: "schedule", schedule: nights };
@@ -426,6 +506,69 @@ test("active, timed, scheduled and emergency locks compose and reapply after ove
   assert.equal(readLock({ mode: "timer", minutes: 60 }, state.options.editLock, now).until, start + 60 * MINUTE);
   state.options.editLock = readLock({ mode: "schedule", schedule: { days: [5], start: "09:00", end: "11:00" } }, null, start);
   assert.equal(locksFor(state, blockingStatuses(state, now), now, false).global.mode, "schedule");
+});
+
+test("a pre-block editing lock starts at the scheduled lead time and hands off to the active policy", () => {
+  const scheduled = rule({ name: "Scheduled", trigger: { kind: "schedule",
+    schedule: { days: [new Date(start).getDay()], start: "10:01", end: "10:02" } }, onActive: "self" });
+  const other = rule();
+  const state = withRules(scheduled, other);
+  state.options.preBlockLock = { scope: "all", seconds: 15 };
+  const locks = (at, unlocked = false, grants = allowed(state)) =>
+    locksFor(state, blockingStatuses(state, at), at, unlocked, grants);
+  assert.equal(locks(start + 44_999).global, null);
+  const before = start + 45_000;
+  assert.deepEqual(locks(before).global, { mode: "upcoming", name: "Scheduled" });
+  assert.equal(locks(before, false, new Set([other.id])).global, null);
+  assert.equal(locks(before, true).global, null);
+  assert.equal(locks(start + MINUTE).global, null);
+  assert.equal(locks(start + MINUTE).individual[scheduled.id].mode, "active");
+  state.cycles[scheduled.id] = pausedCycle(scheduled, start + 2 * MINUTE);
+  assert.equal(locks(before).global, null);
+});
+
+test("pre-block editing locks use remaining browsing time and stay in effect when the countdown stops", () => {
+  const timer = rule({ name: "Timer", trigger: { kind: "time", minutes: 1 } });
+  const other = rule({ targets: "other.test" });
+  let state = withRules(timer, other);
+  state.options.preBlockLock = { scope: "self", seconds: 15 };
+  const locks = at => locksFor(state, blockingStatuses(state, at), at, false, allowed(state));
+  assert.deepEqual(locks(start).individual, {});
+  state = observe(state, start);
+  state = observe(state, start + 44_999);
+  assert.deepEqual(locks(start + 44_999).individual, {});
+  state = observe(state, start + 45_000, { foreground: "https://elsewhere.test" });
+  assert.equal(state.last, null);
+  assert.deepEqual(locks(start + 45_000).individual, { [timer.id]: { mode: "upcoming", name: "Timer" } });
+  assert.equal(locks(start + 80_000).individual[timer.id].mode, "upcoming");
+  state = observe(state, start + 80_000);
+  state = observe(state, start + 95_000);
+  assert.equal(status(state, start + 95_000).mode, "blocked");
+  assert.deepEqual(locks(start + 95_000).individual, {});
+
+  const continuous = rule({ trigger: { kind: "time", minutes: 1, countMode: "continuous", resetMinutes: 0 } });
+  state = { ...withRules(continuous), options: state.options };
+  state = observe(state, start);
+  state = observe(state, start + 45_000);
+  assert.equal(locks(start + 45_000).individual[continuous.id].mode, "upcoming");
+  state = observe(state, start + 46_000, { foreground: "https://elsewhere.test" });
+  assert.deepEqual(locks(start + 46_000).individual, {});
+});
+
+test("the pre-block editing policy validates lead seconds and survives backup restore", () => {
+  const state = withRules(rule());
+  const { preBlockLock, ...older } = state.options;
+  assert.deepEqual(preBlockLock, { scope: "none", seconds: 60 });
+  assert.deepEqual(restoreCodeOptions(older).preBlockLock, preBlockLock);
+  assert.throws(() => readOptions({ ...state.options, preBlockLock: { scope: "all", seconds: 0 } }, state.options, start),
+    /time before a block/);
+  assert.throws(() => readOptions({ ...state.options, preBlockLock: { scope: "invalid", seconds: 60 } }, state.options, start),
+    /which blockers/);
+  const options = readOptions({ ...older, preBlockLock: { scope: "self", seconds: 15 } }, state.options, start);
+  const backup = makeBlockingBackup({ ...state, options }, new Map());
+  assert.deepEqual(readBlockingBackup(backup, start).options.preBlockLock, { scope: "self", seconds: 15 });
+  const disabled = readOptions({ ...options, preBlockLock: { scope: "none" } }, options, start);
+  assert.deepEqual(disabled.preBlockLock, { scope: "none", seconds: 15 });
 });
 
 test("modification locks preserve second precision and survive unrelated edits", () => {
