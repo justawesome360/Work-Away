@@ -25,8 +25,6 @@
 .blocking-rule .blocking-actions .button { min-block-size: 32px; }
 .blocking-rule-note { color: var(--muted); font-size: calc(12px * var(--text-scale, 1)); line-height: 1.5; }
 .blocking-rule-note:empty, .blocking-feedback:empty { display: none; }
-.blocking-settings > summary { font-weight: 650; cursor: pointer; }
-.blocking-settings[open] > summary { margin-bottom: 12px; }
 .blocking-form { display: grid; gap: 12px; }
 .blocking-form label { display: grid; gap: 5px; }
 .blocking-form .check-label { display: flex; align-items: center; gap: 8px; }
@@ -34,6 +32,9 @@
 .blocking-fields input, .blocking-fields select { width: 100%; min-width: 0; }
 .blocking-fields fieldset { min-inline-size: 0; }
 .blocking-form fieldset { display: grid; gap: 10px; border: 0; padding: 0; min-inline-size: 0; }
+#blocking-option-fields { gap: 15px; }
+#blocking-option-fields > section > h2 { font-size: calc(17px * var(--text-scale, 1)); font-weight: 670; }
+#blocking-option-fields > .button, #blocking-option-fields > section > .button { justify-self: start; }
 .blocking-days { display: flex; flex-wrap: wrap; gap: 7px 11px; padding-block: 4px; }
 .blocking-days label { display: inline-flex; align-items: center; gap: 4px; }
 .blocking-form textarea { resize: vertical; padding: 8px 10px; width: 100%; min-height: 62px; }

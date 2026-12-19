@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.4.3
+
+- Give Editing locks, Overlay appearance, Advance notices, and Block-end chime their own always-open panels in Blocking.
+
 ## 3.4.2
 
 - Include blocker rules, photos, and Blocking preferences in full and settings backups. Restore matches existing rules by ID and merges them with your other blockers.
