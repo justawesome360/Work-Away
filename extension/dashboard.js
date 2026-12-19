@@ -32,6 +32,7 @@ import { bindPlacedWidgets } from "./widget-tiles.js";
 import { bindCalls } from "./calls.js";
 import { bindBlocking } from "./blocking/dashboard.js";
 import { bindPanelDisclosures } from "./panel-disclosures.js";
+import { bindSettingsSaveBar } from "./settings-save-bar.js";
 
 const PAGE_SIZE = 30;
 const headings = { overview: "Overview", timeline: "Timeline", ...insightViews, ...accountingViews,
@@ -56,6 +57,9 @@ const sectionPages = new Map(Object.entries(pagePanels).flatMap(([name, panel]) 
 const insightsTabs = byId("insights-tabs");
 const accountingTabs = byId("accounting-tabs");
 const panelDisclosures = bindPanelDisclosures(pagePanels);
+const settingsSave = bindSettingsSaveBar(byId("settings-save-bar"), panelDisclosures.expand);
+const idleSave = settingsSave.track(byId("cutoff-form"), byId("idle-limits-feedback"));
+const offlineSave = settingsSave.track(byId("offline-clock-settings-form"), byId("offline-settings-feedback"));
 const contentsNav = byId("page-contents");
 const contentsList = byId("page-contents-list");
 const presets = { today: 1, week: 7, month: 30 };
@@ -108,12 +112,14 @@ let statusLoading = false;
 let contentsKey;
 let currentRoute;
 let sectionToFocus;
-const renderReportingSettings = bindReportingSettings(applyPreferences);
-const renderWorkflowSettings = bindWorkflowSettings(applyPreferences, load);
+let paintedIdleLimits;
+let paintedOfflineAutoStop;
+const renderReportingSettings = bindReportingSettings(applyPreferences, settingsSave);
+const renderWorkflowSettings = bindWorkflowSettings(applyPreferences, load, settingsSave);
 const renderExtraReports = bindExtraReports(showTimeline);
 const renderFocus = bindFocusTimer(refreshStatus);
 const renderOfflineClock = bindOfflineClock(load);
-const renderPay = bindPay({ root: byId("pay-root"), reload: load });
+const renderPay = bindPay({ root: byId("pay-root"), reload: load, settingsSave });
 const renderCalls = bindCalls({ root: byId("calls-root"), reload: load, compact: false });
 const widgetLibrary = bindWidgets({
   root: byId("widgets-root"),
@@ -121,7 +127,7 @@ const widgetLibrary = bindWidgets({
   setMotion: motion => pagePanels.overview.classList.toggle("wa-still", !motion),
 });
 const refreshPatterns = bindPatterns({ root: byId("patterns-root") });
-const blocking = bindBlocking(byId("blocking-panel"));
+const blocking = bindBlocking(byId("blocking-panel"), settingsSave);
 const renderGraphs = bindGraphs(showTimeline);
 const overviewChart = bindChartGrouping("overview-activity", renderChart, showTimeline);
 const openEntry = bindEntryEditor(async (entry, type, previousEntry) => {
@@ -212,12 +218,14 @@ function showPage() {
   renderLiveSummary(liveStatus?.live, overview);
   if (page === "patterns") refreshPatterns();
   if (page === "blocking") blocking.show();
+  else if (previousPage === "blocking") blocking.hide();
   if (page === "meetings" && liveStatus?.live) renderCalls(liveStatus);
   if (page === "pay" && liveStatus?.live) renderPay(liveStatus);
   byId("period-label").textContent = pageDescriptions[page] ?? (page === "calendar" ? "" : rangeLabel(from, to));
   calendar.show(page === "calendar");
   totals.show(page === "totals");
   panelDisclosures.show(page);
+  settingsSave.show(pagePanels[page]);
   showPresetEditor(page);
   layoutSettings.show(page);
   renderRangeControls();
@@ -249,12 +257,23 @@ function renderCurrentPage() {
 function renderPreferences() {
   totals.setWeeks(preferences.totalsWeeks);
   calendar.setWeeks(preferences.totalsWeeks);
-  byId("idle-grace").value = String(preferences.idleGraceMinutes);
-  byId("cutoff").value = String(preferences.idleMinutes);
-  byId("idle-max").value = String(preferences.idleMaxMinutes);
-  byId("break-warning").value = String(preferences.breakWarningMinutes);
-  byId("idle-order-warning").hidden = !preferences.idleMinutes || preferences.idleGraceMinutes <= preferences.idleMinutes;
-  byId("offline-auto-stop").checked = preferences.offlineAutoStop;
+  const idleLimits = [
+    preferences.idleGraceMinutes, preferences.idleMinutes, preferences.idleMaxMinutes, preferences.breakWarningMinutes,
+  ].join(",");
+  if (paintedIdleLimits !== idleLimits) {
+    paintedIdleLimits = idleLimits;
+    idleSave.paint(() => {
+      byId("idle-grace").value = String(preferences.idleGraceMinutes);
+      byId("cutoff").value = String(preferences.idleMinutes);
+      byId("idle-max").value = String(preferences.idleMaxMinutes);
+      byId("break-warning").value = String(preferences.breakWarningMinutes);
+      byId("idle-order-warning").hidden = !preferences.idleMinutes || preferences.idleGraceMinutes <= preferences.idleMinutes;
+    });
+  }
+  if (paintedOfflineAutoStop !== preferences.offlineAutoStop) {
+    paintedOfflineAutoStop = preferences.offlineAutoStop;
+    offlineSave.paint(() => { byId("offline-auto-stop").checked = preferences.offlineAutoStop; });
+  }
   showTabTitles.checked = preferences.showTabTitles;
   domainSearch.placeholder = preferences.showTabTitles ? "Search sites, titles, notes…" : "Search sites, labels, notes…";
   if (chartFilter?.needsTabTitles && !preferences.showTabTitles) chartFilter = null;
@@ -955,33 +974,23 @@ bindPause(toggle, () => preferences, async patch => {
   await applyPreferences(patch);
   toggle.disabled = false;
 });
-byId("cutoff-form").addEventListener("submit", event => {
-  event.preventDefault();
+idleSave.onSubmit(() => {
   const warning = byId("break-warning").valueAsNumber;
   const cutoff = byId("cutoff").valueAsNumber;
   if (warning && (warning >= cutoff || cutoff <= byId("idle-grace").valueAsNumber)) {
     feedback("idle-limits-feedback", "Choose a warning shorter than the Short idle maximum and enable a Short idle interval.", true);
-    return;
+    return false;
   }
-  applyPreferences({
+  return applyPreferences({
     breakWarningMinutes: warning,
     idleGraceMinutes: byId("idle-grace").valueAsNumber,
     idleMinutes: byId("cutoff").valueAsNumber,
     idleMaxMinutes: byId("idle-max").valueAsNumber,
   }, "Idle limits saved for the next gap.", (message, error) => feedback("idle-limits-feedback", message, error));
 });
-byId("offline-clock-settings-form").addEventListener("submit", async event => {
-  event.preventDefault();
-  const save = byId("save-offline-settings");
-  const autoStop = byId("offline-auto-stop").checked;
-  save.disabled = true;
-  try {
-    await applyPreferences({ offlineAutoStop: autoStop }, "Offline clock settings saved.",
-      (note, error) => feedback("offline-settings-feedback", note, error));
-  } finally {
-    save.disabled = false;
-  }
-});
+offlineSave.onSubmit(() =>
+  applyPreferences({ offlineAutoStop: byId("offline-auto-stop").checked }, "Offline clock settings saved.",
+    (note, error) => feedback("offline-settings-feedback", note, error)));
 byId("exclude-form").addEventListener("submit", async event => {
   event.preventDefault();
   if (await applyPreferences({ addHost: byId("excluded-host").value }, "Excluded website saved.")) {

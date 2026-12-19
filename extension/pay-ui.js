@@ -160,10 +160,11 @@ function bindRateEditor(form) {
   };
 }
 
-function bindForm(root, reload) {
+function bindForm(root, reload, settingsSave) {
   const form = root.querySelector("#pay-form");
   const fields = form.elements;
   const feedback = root.querySelector("#pay-feedback");
+  const paySave = settingsSave.track(form, feedback);
   const datedRates = bindRateEditor(form);
   let saved;
   for (const currency of Intl.supportedValuesOf("currency")) fields.currency.add(new Option(currency, currency));
@@ -175,9 +176,7 @@ function bindForm(root, reload) {
     fields.multiplier.disabled = fields.multiplier.parentElement.hidden = !fields.overtime.checked;
   }
   form.addEventListener("change", reveal);
-  form.addEventListener("submit", async event => {
-    event.preventDefault();
-    fields.save.disabled = true;
+  paySave.onSubmit(async () => {
     try {
       const pay = readPay({
         enabled: fields.enabled.checked, currency: fields.currency.value, rate: fields.rate.valueAsNumber,
@@ -189,27 +188,30 @@ function bindForm(root, reload) {
       await send("preferences", { patch: { pay, expected: { key: "pay", value: saved } } });
       await reload();
       feedback.textContent = pay.enabled ? "Pay settings saved." : "Earnings estimates are off.";
+      return true;
     } catch (error) {
       feedback.textContent = error.message;
-    } finally {
-      fields.save.disabled = false;
+      return false;
     }
   });
   return pay => {
     if (saved && JSON.stringify(pay) === JSON.stringify(saved)) return;
+    if (!saved) fields.save.disabled = false;
     saved = pay;
-    for (const key of ["enabled", "shortIdle", "overtime"]) fields[key].checked = pay[key];
-    for (const key of ["currency", "threshold", "multiplier", "period"]) fields[key].value = pay[key];
-    fields.rate.value = pay.rate || "";
-    fields.lengthDays.value = pay.length;
-    fields.anchor.value = pay.rate ? pay.anchor : localDay();
-    datedRates.paint(pay.rateChanges);
-    reveal();
-    form.closest("details").open = !pay.enabled;
+    paySave.paint(() => {
+      for (const key of ["enabled", "shortIdle", "overtime"]) fields[key].checked = pay[key];
+      for (const key of ["currency", "threshold", "multiplier", "period"]) fields[key].value = pay[key];
+      fields.rate.value = pay.rate || "";
+      fields.lengthDays.value = pay.length;
+      fields.anchor.value = pay.rate ? pay.anchor : localDay();
+      datedRates.paint(pay.rateChanges);
+      reveal();
+      form.closest("details").open = !pay.enabled;
+    });
   };
 }
 
-export function bindPay({ root, reload }) {
+export function bindPay({ root, reload, settingsSave }) {
   // This template contains only packaged markup. All report data uses textContent.
   root.innerHTML = `
     <section id="pay-metrics" hidden>
@@ -251,7 +253,7 @@ export function bindPay({ root, reload }) {
           </div>
           <p>Weekly pay and overtime follow <a class="text-link" href="#totals">Totals → Week starts</a>. Long idle and personal time are excluded.</p>
         </fieldset>
-        <div class="input-actions"><button class="button primary" name="save" disabled>Save pay settings</button></div>
+        <div class="input-actions"><button class="button primary" type="submit" name="save" disabled>Save pay settings</button></div>
       </form>
     </details>
     <p id="pay-feedback" role="status"></p>
@@ -288,7 +290,7 @@ export function bindPay({ root, reload }) {
     </section>`;
   const get = id => root.querySelector("#pay-" + id);
   const status = get("status");
-  const paintForm = bindForm(root, reload);
+  const paintForm = bindForm(root, reload, settingsSave);
   const openPayment = bindPayments(root, (sheet, payment) => updateHistory(records => {
     const current = records.find(record => record.id === sheet.id);
     if (!current || JSON.stringify(current.payment) !== JSON.stringify(sheet.payment)) {
@@ -391,7 +393,6 @@ export function bindPay({ root, reload }) {
       weeks = readTotalsWeeks(data.preferences.totalsWeeks);
       format = money(pay);
       paintForm(pay);
-      get("form").elements.save.disabled = false;
     }
     metrics.hidden = sheet.hidden = !latest.enabled;
     if (!latest.enabled) return;

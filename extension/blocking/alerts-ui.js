@@ -1,4 +1,4 @@
-import { chimeNames, MAX_ALERT_SECONDS } from "./alert-options.js";
+import { chimeNames, DEFAULT_CHIME_VOLUME, MAX_ALERT_SECONDS } from "./alert-options.js";
 import { playChimeSound } from "./chime-sounds.js";
 import { value } from "./controls.js";
 
@@ -26,43 +26,59 @@ export function paintSeconds(form, name, seconds) {
 }
 
 export const alertFields = `
-  <section class="card settings-card blocking-form" aria-labelledby="blocking-notice-heading">
-    <h2 id="blocking-notice-heading">Advance notices</h2>
-    <p class="form-help">Show notices over matching websites. Launch limits can warn when the next launch would start a block.</p>
-    <label class="check-label"><input type="checkbox" name="noticeWarning"> Warn before blocking</label>
-    ${secondsFields("warningLead", "Warning lead time")}
-    <label class="check-label"><input type="checkbox" name="noticeCountdown"> Show a countdown before blocking</label>
-    ${secondsFields("countdownLead", "Countdown starts with")}
-    <div class="blocking-fields">
-      <label>Display<select name="noticePresentation"><option value="corner">Floating in a corner</option>
-        <option value="modal">Cover the page until dismissed</option></select></label>
-      <label id="blocking-notice-corner">Corner<select name="noticeCorner">
-        <option value="top-left">Top left</option><option value="top-right">Top right</option>
-        <option value="bottom-left">Bottom left</option><option value="bottom-right">Bottom right</option>
-      </select></label>
+  <details class="card settings-card blocking-options-panel" aria-labelledby="blocking-notice-heading">
+    <summary><h2 id="blocking-notice-heading">Advance notices</h2></summary>
+    <div class="blocking-form">
+      <p class="form-help">Show notices over matching websites. Launch limits can warn when the next launch would start a block.</p>
+      <label class="check-label"><input type="checkbox" name="noticeWarning"> Warn before blocking</label>
+      ${secondsFields("warningLead", "Warning lead time")}
+      <label class="check-label"><input type="checkbox" name="noticeCountdown"> Show a countdown before blocking</label>
+      ${secondsFields("countdownLead", "Countdown starts with")}
+      <div class="blocking-fields">
+        <label>Display<select name="noticePresentation"><option value="corner">Floating in a corner</option>
+          <option value="modal">Cover the page until dismissed</option></select></label>
+        <label id="blocking-notice-corner">Corner<select name="noticeCorner">
+          <option value="top-left">Top left</option><option value="top-right">Top right</option>
+          <option value="bottom-left">Bottom left</option><option value="bottom-right">Bottom right</option>
+        </select></label>
+      </div>
+      <label>Dismiss notice<select name="noticeDismissal"><option value="button">Click OK</option>
+        <option value="automatic">Fade away automatically</option></select></label>
+      ${secondsFields("noticeDelay", "Fade away after")}
+      <label class="check-label"><input type="checkbox" name="noticeAppearance"> Follow main appearance for notices</label>
     </div>
-    <label>Dismiss notice<select name="noticeDismissal"><option value="button">Click OK</option>
-      <option value="automatic">Fade away automatically</option></select></label>
-    ${secondsFields("noticeDelay", "Fade away after")}
-    <label class="check-label"><input type="checkbox" name="noticeAppearance"> Follow main appearance for notices</label>
-  </section>
-  <section class="card settings-card blocking-form" aria-labelledby="blocking-chime-heading">
-    <h2 id="blocking-chime-heading">Block-end chime</h2>
-    <label class="check-label"><input type="checkbox" name="chimeEnabled"> Play a chime when a block ends</label>
-    <p class="form-help">Individual blockers can override this switch and use the sound and repeat settings below.</p>
-    <div class="blocking-fields">
-      <label>Sound<select name="chimeSound">${Object.entries(chimeNames).map(([id, name]) => `<option value="${id}">${name}</option>`).join("")}</select></label>
-      <label>Repeat<select name="chimeRepeat"><option value="count">Set number of plays</option>
-        <option value="duration">Set duration</option><option value="until-dismissed">Until dismissed</option></select></label>
+  </details>
+  <details class="card settings-card blocking-options-panel" aria-labelledby="blocking-chime-heading">
+    <summary><h2 id="blocking-chime-heading">Block-end chime</h2></summary>
+    <div class="blocking-form">
+      <label class="check-label"><input type="checkbox" name="chimeEnabled"> Play a chime when a block ends</label>
+      <p class="form-help">Individual blockers can override this switch and use the sound and repeat settings below.</p>
+      <div class="blocking-fields">
+        <label>Sound<select name="chimeSound">${Object.entries(chimeNames).map(([id, name]) => `<option value="${id}">${name}</option>`).join("")}</select></label>
+        <label>Repeat<select name="chimeRepeat"><option value="count">Set number of plays</option>
+          <option value="duration">Set duration</option><option value="until-dismissed">Until dismissed</option></select></label>
+      </div>
+      <div class="range-control">
+        <label for="blocking-chime-volume">Chime volume</label>
+        <output id="blocking-chime-volume-value" for="blocking-chime-volume" aria-hidden="true"></output>
+        <input type="range" name="chimeVolume" id="blocking-chime-volume" min="0" max="100" step="1" value="${DEFAULT_CHIME_VOLUME}">
+      </div>
+      <label id="blocking-chime-count">Number of plays<input name="chimeCount" type="number" min="1" max="100" step="1" required></label>
+      ${secondsFields("chimeTime", "Repeat for")}
+      <label class="check-label"><input type="checkbox" name="chimeNotice"> Show a pop-up when the chime plays</label>
+      <label id="blocking-chime-dismissal">Dismiss pop-up<select name="chimeDismissal"><option value="button">Click OK</option>
+        <option value="automatic">Fade away automatically</option></select></label>
+      ${secondsFields("chimeDelay", "Fade away after")}
+      <button class="button secondary small" id="blocking-chime-preview" type="button">Preview chime</button>
     </div>
-    <label id="blocking-chime-count">Number of plays<input name="chimeCount" type="number" min="1" max="100" step="1" required></label>
-    ${secondsFields("chimeTime", "Repeat for")}
-    <label class="check-label"><input type="checkbox" name="chimeNotice"> Show a pop-up when the chime plays</label>
-    <label id="blocking-chime-dismissal">Dismiss pop-up<select name="chimeDismissal"><option value="button">Click OK</option>
-      <option value="automatic">Fade away automatically</option></select></label>
-    ${secondsFields("chimeDelay", "Fade away after")}
-    <button class="button secondary small" id="blocking-chime-preview" type="button">Preview chime</button>
-  </section>`;
+  </details>`;
+
+function showChimeVolume(form) {
+  const slider = value(form, "chimeVolume");
+  const percent = slider.value + "%";
+  form.querySelector("#blocking-chime-volume-value").value = percent;
+  slider.setAttribute("aria-valuetext", percent);
+}
 
 export function readAlertFields(form) {
   return {
@@ -74,6 +90,7 @@ export function readAlertFields(form) {
       syncAppearance: value(form, "noticeAppearance").checked,
     },
     chime: { enabled: value(form, "chimeEnabled").checked, sound: value(form, "chimeSound").value,
+      volume: value(form, "chimeVolume").valueAsNumber,
       repeat: value(form, "chimeRepeat").value, count: value(form, "chimeCount").valueAsNumber, seconds: secondsValue(form, "chimeTime"),
       showNotice: value(form, "chimeNotice").checked, dismissal: value(form, "chimeDismissal").value,
       dismissSeconds: secondsValue(form, "chimeDelay") },
@@ -92,6 +109,8 @@ export function paintAlertFields(form, { notice, chime }) {
   paintSeconds(form, "noticeDelay", notice.dismissSeconds);
   value(form, "chimeEnabled").checked = chime.enabled;
   value(form, "chimeSound").value = chime.sound;
+  value(form, "chimeVolume").value = chime.volume ?? DEFAULT_CHIME_VOLUME;
+  showChimeVolume(form);
   value(form, "chimeRepeat").value = chime.repeat;
   value(form, "chimeCount").value = chime.count;
   paintSeconds(form, "chimeTime", chime.seconds);
@@ -115,12 +134,14 @@ export function showAlertFields(form) {
 
 export function bindChimePreview(form, feedback) {
   let stop;
+  const volume = value(form, "chimeVolume");
+  volume.addEventListener("input", () => showChimeVolume(form));
   form.querySelector("#blocking-chime-preview").addEventListener("click", async event => {
     const control = event.currentTarget;
     control.disabled = true;
     try {
       stop?.();
-      stop = await playChimeSound(value(form, "chimeSound").value);
+      stop = await playChimeSound(value(form, "chimeSound").value, volume.valueAsNumber);
     } catch (error) {
       feedback(error.message, true);
     } finally {

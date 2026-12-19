@@ -163,7 +163,8 @@ export function installBlocking() {
     if (job !== (session.chime ?? null) || JSON.stringify(blockEnds) !== JSON.stringify(session.blockEnds ?? {})) {
       await saveSession({ ...session, blockEnds, chime: job });
     }
-    await syncChime(job?.until && job.until <= at ? null : job);
+    const silent = job?.volume === 0 || (job?.until && job.until <= at);
+    await syncChime(silent ? null : job);
   }
 
   async function syncAlarm(at, statuses, noticeWake = Infinity) {

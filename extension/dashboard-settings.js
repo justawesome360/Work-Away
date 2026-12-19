@@ -40,7 +40,12 @@ function savingFeedback(name) {
   };
 }
 
-export function bindReportingSettings(apply) {
+export function bindReportingSettings(apply, settingsSave) {
+  const track = name => settingsSave.track(byId(name + "-form"), byId(name + "-feedback"));
+  const scheduleSave = track("schedule");
+  const reminderSave = track("reminder");
+  const goalsSave = track("goals");
+  const categorySave = track("category");
   for (const name of ["schedule", "reminder"]) {
     byId(name + "-enabled").addEventListener("change", () => revealFields(name));
   }
@@ -50,59 +55,63 @@ export function bindReportingSettings(apply) {
     scheduleWindows.append(row);
     row.querySelector("select").focus();
   });
-  byId("schedule-form").addEventListener("submit", event => {
-    event.preventDefault();
+  scheduleSave.onSubmit(() => {
     const windows = [...scheduleWindows.children].map(row => {
       const [start, end] = row.querySelectorAll("input");
       return { day: Number(row.querySelector("select").value), start: start.value, end: end.value };
     });
     const schedule = { windows };
-    apply({ schedule: byId("schedule-enabled").checked ? schedule : null }, "Schedule saved.", savingFeedback("schedule"));
+    return apply({ schedule: byId("schedule-enabled").checked ? schedule : null }, "Schedule saved.", savingFeedback("schedule"));
   });
-  byId("reminder-form").addEventListener("submit", event => {
-    event.preventDefault();
+  reminderSave.onSubmit(() => {
     const reminder = { days: byId("reminder-days").valueAsNumber, time: byId("reminder-time").value };
-    apply({ backupReminder: byId("reminder-enabled").checked ? reminder : null }, "Reminder saved.", savingFeedback("reminder"));
+    return apply({ backupReminder: byId("reminder-enabled").checked ? reminder : null }, "Reminder saved.", savingFeedback("reminder"));
   });
-  byId("goals-form").addEventListener("submit", event => {
-    event.preventDefault();
+  goalsSave.onSubmit(() =>
     apply({
       dailyGoal: byId("daily-goal").valueAsNumber,
       weeklyGoal: byId("weekly-goal").valueAsNumber,
       goalShortIdle: byId("goal-short-idle").checked,
-    }, "Work goals saved.", savingFeedback("goals"));
-  });
+    }, "Work goals saved.", savingFeedback("goals")));
   byId("combined-toggle").addEventListener("change", () => {
     apply({ combinedTotal: byId("combined-toggle").checked }, "Display preference saved.");
   });
-  byId("category-form").addEventListener("submit", async event => {
-    event.preventDefault();
+  categorySave.onSubmit(async () => {
     const site = byId("category-site");
     const name = byId("category-name");
-    if (await apply({ setCategory: { site: site.value, name: name.value } }, "Category saved.", savingFeedback("category"))) {
-      site.value = name.value = "";
-    }
+    if (!await apply({ setCategory: { site: site.value, name: name.value } }, "Category saved.", savingFeedback("category"))) return false;
+    site.value = name.value = "";
+    return true;
   });
 
   let lastSettings;
   return settings => {
     const { categories, combinedTotal, schedule, dailyGoal, weeklyGoal, backupReminder } = settings;
     if (!lastSettings || JSON.stringify(lastSettings.schedule) !== JSON.stringify(schedule)) {
-      byId("schedule-enabled").checked = Boolean(schedule);
-      const slots = schedule ? scheduleSlots(schedule) : defaultDays.map(day => ({ day, start: "09:00", end: "17:00" }));
-      scheduleWindows.replaceChildren(...slots.map(slotRow));
-      revealFields("schedule");
+      scheduleSave.paint(() => {
+        byId("schedule-enabled").checked = Boolean(schedule);
+        const slots = schedule ? scheduleSlots(schedule) : defaultDays.map(day => ({ day, start: "09:00", end: "17:00" }));
+        scheduleWindows.replaceChildren(...slots.map(slotRow));
+        revealFields("schedule");
+      });
     }
     if (!lastSettings || lastSettings.backupReminder?.days !== backupReminder?.days
       || lastSettings.backupReminder?.time !== backupReminder?.time) {
-      byId("reminder-enabled").checked = Boolean(backupReminder);
-      byId("reminder-days").value = backupReminder?.days ?? 7;
-      byId("reminder-time").value = backupReminder?.time ?? "09:00";
-      revealFields("reminder");
+      reminderSave.paint(() => {
+        byId("reminder-enabled").checked = Boolean(backupReminder);
+        byId("reminder-days").value = backupReminder?.days ?? 7;
+        byId("reminder-time").value = backupReminder?.time ?? "09:00";
+        revealFields("reminder");
+      });
     }
-    if (lastSettings?.dailyGoal !== dailyGoal) byId("daily-goal").value = dailyGoal;
-    if (lastSettings?.weeklyGoal !== weeklyGoal) byId("weekly-goal").value = weeklyGoal;
-    if (lastSettings?.goalShortIdle !== settings.goalShortIdle) byId("goal-short-idle").checked = settings.goalShortIdle;
+    if (lastSettings?.dailyGoal !== dailyGoal || lastSettings?.weeklyGoal !== weeklyGoal
+        || lastSettings?.goalShortIdle !== settings.goalShortIdle) {
+      goalsSave.paint(() => {
+        byId("daily-goal").value = dailyGoal;
+        byId("weekly-goal").value = weeklyGoal;
+        byId("goal-short-idle").checked = settings.goalShortIdle;
+      });
+    }
     byId("combined-toggle").checked = combinedTotal;
 
     if (JSON.stringify(lastSettings?.categories) !== JSON.stringify(categories)) {
@@ -115,8 +124,10 @@ export function bindReportingSettings(apply) {
         edit.title = site;
         edit.setAttribute("aria-label", "Edit category for " + site);
         edit.addEventListener("click", () => {
-          byId("category-site").value = site;
-          byId("category-name").value = name;
+          categorySave.paint(() => {
+            byId("category-site").value = site;
+            byId("category-name").value = name;
+          });
           byId("category-name").focus();
         });
         const remove = element("button", "icon-button subtle");

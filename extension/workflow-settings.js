@@ -25,13 +25,18 @@ function item(label, controls) {
   return row;
 }
 
-export function bindWorkflowSettings(apply, reload) {
+export function bindWorkflowSettings(apply, reload, settingsSave) {
   let settings;
   let editingRule = -1;
   let settingSync;
   const ruleFields = ["host", "path", "title", "purpose", "category", "project", "tags"];
   const listData = {};
   const value = id => byId(id).value.trim();
+  const track = name => settingsSave.track(byId(name + "-form"), byId(name + "-feedback"));
+  const ruleSave = track("rules");
+  const breakTierSave = track("break-tier");
+  const scopedGoalSave = track("scoped-goal");
+  const syncSave = track("sync");
 
   function change(key, next, target, message) {
     return apply({ [key]: next, expected: { key, value: settings[key] } }, message,
@@ -40,14 +45,15 @@ export function bindWorkflowSettings(apply, reload) {
 
   function resetRule() {
     editingRule = -1;
-    for (const field of ruleFields) byId("rule-" + field).value = "";
-    byId("rule-save").textContent = "Add rule";
-    byId("rule-cancel").hidden = true;
+    ruleSave.paint(() => {
+      for (const field of ruleFields) byId("rule-" + field).value = "";
+      byId("rule-save").textContent = "Add rule";
+      byId("rule-cancel").hidden = true;
+    });
   }
 
   byId("rule-cancel").addEventListener("click", resetRule);
-  byId("rules-form").addEventListener("submit", async event => {
-    event.preventDefault();
+  ruleSave.onSubmit(async () => {
     const entered = value("rule-host");
     const rule = {
       site: hostFromInput(entered), path: value("rule-path"), title: value("rule-title"),
@@ -62,16 +68,17 @@ export function bindWorkflowSettings(apply, reload) {
     const next = [...settings.rules];
     if (editingRule < 0) next.push(rule);
     else next[editingRule] = rule;
-    if (await change("rules", next, "rules-feedback", "Rule saved.")) resetRule();
+    if (!await change("rules", next, "rules-feedback", "Rule saved.")) return false;
+    resetRule();
+    return true;
   });
 
-  byId("break-tier-form").addEventListener("submit", async event => {
-    event.preventDefault();
+  breakTierSave.onSubmit(async () => {
     const tier = { name: value("break-tier-name"), minutes: byId("break-tier-minutes").valueAsNumber };
     if (!tier.name) return feedback("break-tier-feedback", "Enter a break name.", true);
-    if (await change("breakTiers", [...settings.breakTiers, tier], "break-tier-feedback", "Break type saved.")) {
-      byId("break-tier-form").reset();
-    }
+    if (!await change("breakTiers", [...settings.breakTiers, tier], "break-tier-feedback", "Break type saved.")) return false;
+    byId("break-tier-form").reset();
+    return true;
   });
 
   byId("title-privacy-form").addEventListener("submit", async event => {
@@ -93,8 +100,7 @@ export function bindWorkflowSettings(apply, reload) {
     if (website) name.removeAttribute("list");
     else name.setAttribute("list", "category-names");
   });
-  byId("scoped-goal-form").addEventListener("submit", async event => {
-    event.preventDefault();
+  scopedGoalSave.onSubmit(async () => {
     const scope = value("goal-scope");
     const goal = {
       scope, name: scope === "site" ? hostFromInput(value("goal-name")) : value("goal-name").slice(0, 64),
@@ -109,7 +115,7 @@ export function bindWorkflowSettings(apply, reload) {
       }
       const next = [...settings.scopedGoals.filter(item => !same(item)), goal];
       if (next.length > 50) return feedback("scoped-goal-feedback", "Keep up to 50 goals.", true);
-      await change("scopedGoals", next, "scoped-goal-feedback", "Goal saved.");
+      return await change("scopedGoals", next, "scoped-goal-feedback", "Goal saved.");
     } catch (error) {
       feedback("scoped-goal-feedback", error.message, true);
     }
@@ -134,11 +140,13 @@ export function bindWorkflowSettings(apply, reload) {
 
   function showSync(sync, updateFields = false) {
     if (updateFields) {
-      byId("sync-url").value = sync.endpoint ?? "";
-      byId("sync-token").value = "";
-      byId("sync-token").placeholder = sync.endpoint ? "Saved token" : "";
-      byId("sync-auto").checked = Boolean(sync.auto);
-      byId("sync-titles").checked = Boolean(sync.titles);
+      syncSave.paint(() => {
+        byId("sync-url").value = sync.endpoint ?? "";
+        byId("sync-token").value = "";
+        byId("sync-token").placeholder = sync.endpoint ? "Saved token" : "";
+        byId("sync-auto").checked = Boolean(sync.auto);
+        byId("sync-titles").checked = Boolean(sync.titles);
+      });
     }
     byId("sync-now").disabled = byId("sync-disable").disabled = settingSync || !sync.endpoint;
     if (sync.error) feedback("sync-feedback", sync.error, true);
@@ -146,9 +154,8 @@ export function bindWorkflowSettings(apply, reload) {
     else feedback("sync-feedback", sync.endpoint ? "Server saved." : "");
   }
 
-  byId("sync-form").addEventListener("submit", async event => {
-    event.preventDefault();
-    if (settingSync) return;
+  syncSave.onSubmit(async () => {
+    if (settingSync) return false;
     settingSync = true;
     try {
       const endpoint = syncEndpoint(value("sync-url"));
@@ -159,6 +166,7 @@ export function bindWorkflowSettings(apply, reload) {
       } });
       settingSync = false;
       showSync(sync, true);
+      return true;
     } catch (error) {
       feedback("sync-feedback", error.message, true);
     } finally {
@@ -225,12 +233,14 @@ export function bindWorkflowSettings(apply, reload) {
       return item(`${conditions.join(" · ")} → ${outputs.join(", ")}`, [
         action("Edit", () => {
           editingRule = index;
-          for (const key of ruleFields) {
-            const value = rule[key === "host" ? "site" : key];
-            byId("rule-" + key).value = Array.isArray(value) ? value.join(", ") : value;
-          }
-          byId("rule-save").textContent = "Update rule";
-          byId("rule-cancel").hidden = false;
+          ruleSave.paint(() => {
+            for (const key of ruleFields) {
+              const value = rule[key === "host" ? "site" : key];
+              byId("rule-" + key).value = Array.isArray(value) ? value.join(", ") : value;
+            }
+            byId("rule-save").textContent = "Update rule";
+            byId("rule-cancel").hidden = false;
+          });
           byId("rule-host").focus();
         }),
         action("Earlier", () => move(-1), index === 0),

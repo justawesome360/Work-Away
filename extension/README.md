@@ -131,7 +131,7 @@ In the **Advance notices** panel in Blocking, enable a warning, a countdown, or 
 
 In a timed blocker's editor, **Pause the browsing timer while idle** stops accruing time when Chrome reports that you've been inactive. It picks up at the same point when you become active on the matching page. If you leave the site or group, an all-at-once timer still follows its reset setting.
 
-Use the **Block-end chime** panel to choose and preview one of ten sounds. Play it a set number of times, repeat it for a duration, or repeat until you dismiss it. A blocker can follow the global switch, always play when that block ends, or stay silent. **Show a pop-up when the chime plays** displays a notice on the affected website. Choose **Click OK** to keep the notice until you dismiss it, or **Fade away automatically** and set how long it stays. Dismissing the pop-up stops the chime. Use **Dismiss chime** from the toolbar popup, the Blocking dashboard, or a blocking overlay that's still on the page.
+Use the **Block-end chime** panel to choose and preview one of ten sounds. Set **Chime volume** from 0% to 100%. The preview uses the slider value as you adjust it. At 0%, you can still show the pop-up with the sound muted. Play a chime a set number of times, repeat it for a duration, or repeat until you dismiss it. A blocker can follow the global switch, always play when that block ends, or stay silent. **Show a pop-up when the chime plays** displays a notice on the affected website. Choose **Click OK** to keep the notice until you dismiss it, or **Fade away automatically** and set how long it stays. Dismissing the pop-up stops the chime. Use **Dismiss chime** from the toolbar popup, the Blocking dashboard, or a blocking overlay that's still on the page.
 
 ### Editing locks
 
@@ -139,13 +139,13 @@ In **Editing locks**, choose whether an active blocker allows edits, locks only 
 
 **Emergency unlock** shows a random code of the length you set (4–50 letters and numbers). Type it to open editing. You can then pause, disable, or change individual blockers. The code expires after five minutes. **Re-lock everything** restores the configured editing locks, and restarting your browser also restores them. Your changes made during the unlock are saved.
 
-Enable **Allow unlocking just this blocker** in a rule's editor to give its card an **Unlock blocker** button when locked. Entering its code opens editing only for that rule. In either unlock dialog, select **Keep unlocked for a set time** and choose seconds or minutes to re-lock automatically. Leave it unchecked to keep editing unlocked until you re-lock or restart the browser.
+Enable **Allow unlocking just this blocker** in a rule's editor to give its card an **Unlock blocker** button when locked. Entering its code opens editing only for that rule. Both unlock dialogs re-lock after one minute by default. Change **Unlock duration** in seconds or minutes, or uncheck **Keep unlocked for a set time** to keep editing unlocked until you re-lock or restart the browser.
 
-Use **Change code length** in the Emergency unlock card. Under **Editing locks**, choose whether length changes are allowed when no blocker is active and while a block is active. During a block, you can allow immediate confirmation, require a wait, require typing a random code at the current length, or allow either the wait or the code. The wait starts when you choose a new length and continue. The same request can be reopened while the browser is running. To change the policy itself during an active block, first use Emergency unlock.
+Use **Change code length** in the Emergency unlock card. Under **Editing locks**, choose whether length changes are allowed when no blocker is active and while a block is active. During a block, you can allow immediate confirmation, require a wait in seconds or minutes, require typing a random code at the current length, or allow either the wait or the code. The wait starts when you choose a new length and continue. The same request can be reopened while the browser is running. To change the policy itself during an active block, first use Emergency unlock.
 
 ### Overlay appearance
 
-Add a **Custom message**, a **Custom photo**, or both in the blocker editor. In **Overlay appearance**, leave **Sync with main appearance settings** on to use the active main appearance preset. Turn it off to select an independent preset or one of the bundled looks, including Aero & Y2K. For your own colors, backgrounds, and glass effects, customize a saved preset in **Appearance** and select it here. **Preview overlay** shows the result without starting a block. Use **Save blocking settings** below the panels to apply your changes.
+Add a **Custom message**, a **Custom photo**, or both in the blocker editor. In **Overlay appearance**, leave **Sync with main appearance settings** on to use the active main appearance preset. Turn it off to select an independent preset or one of the bundled looks, including Aero & Y2K. For your own colors, backgrounds, and glass effects, customize a saved preset in **Appearance** and select it here. **Preview overlay** shows the result without starting a block. Use **Save blocking settings** to apply your changes. It stays in view while you scroll if you have unsaved changes.
 
 Blocking works on ordinary HTTP and HTTPS pages with site access. Some browser-protected pages prevent overlays. If a site refuses to load the themed frame, the overlay uses a simpler design.
 
@@ -192,6 +192,8 @@ Use **Time machine** to preview how other idle limits would change the totals fo
 ## Appearance
 
 The cards on **Settings**, **Appearance**, and **Layout** start collapsed and collapse again when you leave the section. Click a card title to open or collapse it. Use **Expand all panels** or **Collapse all panels** at the top, or open a specific card from **On this page**.
+
+The four options panels in **Blocking** also start collapsed and close when you leave the section. In **Blocking**, **Settings**, **Backups**, and **Accounting → Pay**, the save bar stays in view while your settings have unsaved changes.
 
 Open **Appearance → Presets** to manage complete looks. Your current appearance starts as **Default**. **New preset** copies the selected preset’s saved appearance, including its images. Click a thumbnail to select it, then use **Rename** or edit its appearance controls below. Use the arrows to move the selected preset earlier or later in the saved order.
 

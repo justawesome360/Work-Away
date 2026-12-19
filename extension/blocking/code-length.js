@@ -1,4 +1,4 @@
-import { checkCode, MINUTE } from "./rules.js";
+import { checkCode } from "./rules.js";
 
 export function codeChangeGate(policy, active, unlocked) {
   if (unlocked) return "immediate";
@@ -8,9 +8,10 @@ export function codeChangeGate(policy, active, unlocked) {
 
 export const needsWait = gate => gate === "wait" || gate === "either";
 export const needsCode = gate => gate === "code" || gate === "either";
+export const codeWaitSeconds = policy => policy.waitSeconds ?? policy.waitMinutes * 60;
 
 export function waitUntil(change, policy) {
-  return change.since + policy.waitMinutes * MINUTE;
+  return change.since + codeWaitSeconds(policy) * 1000;
 }
 
 export function mayConfirmCodeLength(gate, change, policy, code, at) {

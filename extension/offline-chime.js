@@ -12,13 +12,13 @@ function stopBlocking() {
 
 async function playBlocking(instance) {
   if (blocking !== instance) return;
-  const { until, sound, started } = instance.job;
+  const { until, sound, volume, started } = instance.job;
   const at = Date.now();
   if (until && until <= at) return stopBlocking();
   const slot = Math.floor((at - started) / CHIME_INTERVAL);
   if (instance.slot !== slot) {
     instance.slot = slot;
-    instance.stop = await playChimeSound(sound);
+    instance.stop = await playChimeSound(sound, volume);
     if (blocking !== instance) {
       instance.stop();
       return;

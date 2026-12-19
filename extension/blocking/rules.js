@@ -6,6 +6,7 @@ export const MINUTE = 60_000;
 export const MAX_RULES = 50;
 export const MAX_TARGETS = 50;
 export const MAX_CODE_LENGTH = 50;
+export const MAX_CODE_WAIT_SECONDS = 1_440 * 60;
 export const MAX_LOCK_SECONDS = 525_600 * 60;
 export const MAX_PHOTO_BYTES = 1_500_000;
 export const DEFAULT_MESSAGE = "Take a break. You can come back when this block ends.";
@@ -200,9 +201,12 @@ export function restoreCodeOptions(saved) {
 
 function readCodeLengthPolicy(value) {
   if (!confirmations.includes(value.confirmation)) throw new Error("Choose how to confirm a code length change.");
+  const seconds = value.waitSeconds === undefined
+    ? whole(value.waitMinutes, 1, MAX_CODE_WAIT_SECONDS / 60, "the confirmation wait in minutes") * 60
+    : whole(value.waitSeconds, 1, MAX_CODE_WAIT_SECONDS, "the confirmation wait in seconds");
   return {
     whenIdle: value.whenIdle === true, whileActive: value.whileActive === true, confirmation: value.confirmation,
-    waitMinutes: whole(value.waitMinutes, 1, 1_440, "the confirmation wait"),
+    ...(seconds % 60 === 0 ? { waitMinutes: seconds / 60 } : { waitSeconds: seconds }),
   };
 }
 

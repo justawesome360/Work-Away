@@ -1,7 +1,8 @@
 import { bundledThemeGroups } from "../bundled-themes.js";
 import { appearanceUpdates, readAppearance } from "../history.js";
 import { calendarTime, duration, element, send } from "../view.js";
-import { matchesTarget, MAX_CODE_LENGTH, MINUTE, permissionsFor, readTargets, readTestUrl } from "./rules.js";
+import { matchesTarget, MAX_CODE_LENGTH, MAX_CODE_WAIT_SECONDS, MINUTE, permissionsFor, readTargets, readTestUrl } from "./rules.js";
+import { codeWaitSeconds } from "./code-length.js";
 import { bindCodeLength } from "./code-length-ui.js";
 import { alertFields, bindChimePreview, paintAlertFields, paintSeconds, readAlertFields,
   secondsFields, secondsValue, showAlertFields, showSeconds } from "./alerts-ui.js";
@@ -34,8 +35,8 @@ const layout = [
   '<button class="button secondary small" type="button" id="blocking-code-length" disabled>Change code length</button></div></section>',
   '<form class="blocking-form" id="blocking-options">',
   '<fieldset id="blocking-option-fields" aria-label="Blocking settings" disabled>',
-  '<section class="card settings-card blocking-form" aria-labelledby="blocking-locks-heading">',
-  '<h2 id="blocking-locks-heading">Editing locks</h2>',
+  '<details class="card settings-card blocking-options-panel" aria-labelledby="blocking-locks-heading">',
+  '<summary><h2 id="blocking-locks-heading">Editing locks</h2></summary><div class="blocking-form">',
   '<label>When a blocker is active<select name="activePolicy">' + activeOptions + '</select></label>',
   lockFields(),
   '<fieldset class="settings-block" id="blocking-code-policy"><legend>Changing emergency code length</legend>',
@@ -44,15 +45,15 @@ const layout = [
   '<label id="blocking-code-confirmation">Confirmation during a block<select name="codeConfirmation">',
   '<option value="immediate">Allow immediately</option><option value="wait">Wait before confirming</option>',
   '<option value="code">Enter the current code</option><option value="either">Wait or enter the current code</option></select></label>',
-  '<label id="blocking-code-wait">Minutes before confirmation<input name="codeWait" type="number" min="1" max="1440" step="1" required></label>',
+  secondsFields("codeWait", "Wait before confirmation", MAX_CODE_WAIT_SECONDS),
   '<p class="form-help">This policy can be edited when no block is active or after emergency unlock.</p></fieldset>',
-  '</section>',
-  '<section class="card settings-card blocking-form" aria-labelledby="blocking-overlay-heading">',
-  '<h2 id="blocking-overlay-heading">Overlay appearance</h2>',
+  '</div></details>',
+  '<details class="card settings-card blocking-options-panel" aria-labelledby="blocking-overlay-heading">',
+  '<summary><h2 id="blocking-overlay-heading">Overlay appearance</h2></summary><div class="blocking-form">',
   '<label class="check-label"><input type="checkbox" name="syncAppearance" checked>Sync with main appearance settings</label>',
   '<label>Independent appearance<select name="preset"><option value="">Default preset</option></select></label>',
   '<p class="form-help">Use a bundled theme or choose a preset you customize in <a class="text-link" href="#appearance">Appearance</a>.</p>',
-  '<button class="button secondary" type="button" id="blocking-preview-options">Preview overlay</button></section>',
+  '<button class="button secondary" type="button" id="blocking-preview-options">Preview overlay</button></div></details>',
   alertFields,
   '<button class="button primary" type="submit">Save blocking settings</button></fieldset>',
   '<p class="save-feedback" id="blocking-options-note" role="status"></p></form>',
@@ -128,7 +129,7 @@ async function requestGrant(targets) {
 function optionsFrom(form) {
   return { activePolicy: value(form, "activePolicy").value, editLock: readFormLock(form),
     codeLengthPolicy: { whenIdle: value(form, "changeWhenIdle").checked, whileActive: value(form, "changeWhileActive").checked,
-      confirmation: value(form, "codeConfirmation").value, waitMinutes: value(form, "codeWait").valueAsNumber || 5 },
+      confirmation: value(form, "codeConfirmation").value, waitSeconds: secondsValue(form, "codeWait") || 300 },
     syncAppearance: value(form, "syncAppearance").checked,
     preset: value(form, "preset").value, ...readAlertFields(form) };
 }
@@ -187,10 +188,12 @@ function statusLabel(rule) {
   return ({ blocked: "Blocked", paused: "Paused", skipped: "Waiting", waiting: "Scheduled", ready: "Ready", off: "Off" })[rule.mode];
 }
 
-export function bindBlocking(root) {
+export function bindBlocking(root, settingsSave) {
   root.innerHTML = layout;
   const get = id => root.querySelector("#blocking-" + id);
   const options = get("options");
+  const optionsNote = get("options-note");
+  const optionsSave = settingsSave.track(options, optionsNote);
   const editor = modal("blocking-rule-heading", ruleEditor);
   const form = editor.querySelector("form");
   const siteOptions = editor.querySelector("#blocking-site-options");
@@ -296,26 +299,29 @@ export function bindBlocking(root) {
 
   function paintOptions() {
     const settings = data.options;
-    const key = JSON.stringify(settings);
+    const key = JSON.stringify(settings, (name, entry) => name === "codeLength" ? undefined : entry);
     if (key !== paintedOptions) {
       paintedOptions = key;
-      value(options, "activePolicy").value = settings.activePolicy;
-      value(options, "changeWhenIdle").checked = settings.codeLengthPolicy.whenIdle;
-      value(options, "changeWhileActive").checked = settings.codeLengthPolicy.whileActive;
-      value(options, "codeConfirmation").value = settings.codeLengthPolicy.confirmation;
-      value(options, "codeWait").value = settings.codeLengthPolicy.waitMinutes;
-      value(options, "syncAppearance").checked = settings.syncAppearance;
-      paintLock(options, settings.editLock);
-      paintAlertFields(options, settings);
-      presets(settings.preset);
+      optionsSave.paint(() => {
+        value(options, "activePolicy").value = settings.activePolicy;
+        value(options, "changeWhenIdle").checked = settings.codeLengthPolicy.whenIdle;
+        value(options, "changeWhileActive").checked = settings.codeLengthPolicy.whileActive;
+        value(options, "codeConfirmation").value = settings.codeLengthPolicy.confirmation;
+        paintSeconds(options, "codeWait", codeWaitSeconds(settings.codeLengthPolicy));
+        value(options, "syncAppearance").checked = settings.syncAppearance;
+        paintLock(options, settings.editLock);
+        paintAlertFields(options, settings);
+        presets(settings.preset);
+      });
     }
     get("option-fields").disabled = data.optionsLocked;
     get("code-policy").disabled = data.activeBlock && !data.unlocked;
     showCodePolicy();
     showAlertFields(options);
     value(options, "preset").disabled = value(options, "syncAppearance").checked;
-    if (data.optionsLocked) get("options-note").textContent = "Blocked by an editing lock. Use Emergency unlock to change these settings.";
-    else if (get("options-note").textContent.startsWith("Blocked by an editing lock")) get("options-note").textContent = "";
+    if (data.optionsLocked) optionsNote.textContent = "Blocked by an editing lock. Use Emergency unlock to change these settings.";
+    else if (optionsNote.textContent.startsWith("Blocked by an editing lock")) optionsNote.textContent = "";
+    optionsSave.update();
   }
 
   function showCodePolicy() {
@@ -323,7 +329,7 @@ export function bindBlocking(root) {
     const confirmation = value(options, "codeConfirmation");
     get("code-confirmation").hidden = confirmation.disabled = !active;
     const wait = active && ["wait", "either"].includes(confirmation.value);
-    get("code-wait").hidden = value(options, "codeWait").disabled = !wait;
+    showSeconds(options, "codeWait", wait, MAX_CODE_WAIT_SECONDS);
   }
 
   async function act(action) {
@@ -730,8 +736,8 @@ export function bindBlocking(root) {
   function openUnlock(rule) {
     unlocking = rule;
     unlockDialog.querySelector("h2").textContent = rule ? "Unlock " + rule.name : "Emergency unlock";
-    value(unlockForm, "timedUnlock").checked = false;
-    paintSeconds(unlockForm, "unlockTime", 300);
+    value(unlockForm, "timedUnlock").checked = true;
+    paintSeconds(unlockForm, "unlockTime", 60);
     showUnlockTime();
     newCode();
   }
@@ -776,23 +782,24 @@ export function bindBlocking(root) {
     showAlertFields(options);
     value(options, "preset").disabled = value(options, "syncAppearance").checked;
   });
-  options.addEventListener("submit", async event => {
-    event.preventDefault();
-    const submit = event.submitter;
-    if (submit.disabled) return;
-    submit.disabled = true;
+  optionsSave.onSubmit(async () => {
     try {
       await act({ type: "options", options: optionsFrom(options), revision: data.revision });
-      get("options-note").textContent = "Blocking settings saved.";
+      optionsNote.textContent = "Blocking settings saved.";
+      return true;
     } catch (error) {
-      get("options-note").textContent = error.message;
-    } finally {
-      submit.disabled = false;
+      optionsNote.textContent = error.message;
+      return false;
     }
   });
   get("preview-options").addEventListener("click", () => showPreview({ name: "Social feeds", options: optionsFrom(options) }));
   appearanceUpdates().addEventListener("message", getPresets);
   getPresets();
   setInterval(refresh, 2000);
-  return { show: refresh };
+  return {
+    show: refresh,
+    hide() {
+      for (const panel of options.querySelectorAll(".blocking-options-panel[open]")) panel.open = false;
+    },
+  };
 }

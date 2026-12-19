@@ -1,3 +1,5 @@
+import { DEFAULT_CHIME_VOLUME } from "./alert-options.js";
+
 const sounds = {
   glass: ["sine", [784, 1047, 1319], .13, .31],
   droplets: ["sine", [587, 880, 698], .15, .18],
@@ -12,13 +14,15 @@ const sounds = {
 };
 let audio;
 
-export async function playChimeSound(id) {
+export async function playChimeSound(id, percent = DEFAULT_CHIME_VOLUME) {
+  const level = Math.max(0, Math.min(100, percent)) / 100;
+  if (!level) return () => {};
   const [type, notes, spacing, length] = sounds[id] ?? sounds.glass;
   audio ??= new AudioContext();
   await audio.resume();
   const start = audio.currentTime + .015;
   const volume = audio.createGain();
-  volume.gain.value = type === "square" ? .045 : .11;
+  volume.gain.value = (type === "square" ? .045 : .11) * level;
   volume.connect(audio.destination);
   const oscillators = notes.map((frequency, i) => {
     const at = start + i * spacing;

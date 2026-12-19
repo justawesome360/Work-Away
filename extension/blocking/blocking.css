@@ -34,8 +34,10 @@
 .blocking-fields fieldset { min-inline-size: 0; }
 .blocking-form fieldset { display: grid; gap: 10px; border: 0; padding: 0; min-inline-size: 0; }
 #blocking-option-fields { gap: 15px; }
-#blocking-option-fields > section > h2 { font-size: calc(17px * var(--text-scale, 1)); font-weight: 670; }
-#blocking-option-fields > .button, #blocking-option-fields > section > .button { justify-self: start; }
+.blocking-options-panel > summary { cursor: pointer; }
+.blocking-options-panel > summary h2 { display: inline; font-size: calc(17px * var(--text-scale, 1)); font-weight: 670; }
+.blocking-options-panel[open] > .blocking-form { margin-top: 12px; }
+#blocking-option-fields > .button, .blocking-options-panel > .blocking-form > .button { justify-self: start; }
 .blocking-days { display: flex; flex-wrap: wrap; gap: 7px 11px; padding-block: 4px; }
 .blocking-days label { display: inline-flex; align-items: center; gap: 4px; }
 .blocking-form textarea { resize: vertical; padding: 8px 10px; width: 100%; min-height: 62px; }

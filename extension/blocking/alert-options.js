@@ -1,6 +1,7 @@
 export const MAX_ALERT_SECONDS = 86_400;
 export const NOTICE_LOOKAHEAD = 60_000;
 export const CHIME_INTERVAL = 2400;
+export const DEFAULT_CHIME_VOLUME = 100;
 
 export const chimeNames = {
   glass: "Glass bell", droplets: "Water droplets", digital: "Digital ping", wood: "Wood taps",
@@ -16,7 +17,7 @@ export const defaultNotice = () => ({
 });
 
 export const defaultChime = () => ({
-  enabled: false, sound: "glass", repeat: "count", count: 1, seconds: 10,
+  enabled: false, sound: "glass", volume: DEFAULT_CHIME_VOLUME, repeat: "count", count: 1, seconds: 10,
   showNotice: true, dismissal: "button", dismissSeconds: 10,
 });
 
@@ -45,10 +46,12 @@ export function readChime(value, previous, restore = false) {
   if (!value) return previous;
   if (!Object.hasOwn(chimeNames, value.sound)) throw new Error("Choose a chime sound.");
   if (!["count", "duration", "until-dismissed"].includes(value.repeat)) throw new Error("Choose how the chime repeats.");
+  const volume = value.volume ?? previous.volume ?? DEFAULT_CHIME_VOLUME;
+  if (!Number.isInteger(volume) || volume < 0 || volume > 100) throw new Error("Set the chime volume from 0 to 100 percent.");
   const showNotice = value.showNotice ?? previous.showNotice;
   const automatic = (value.dismissal ?? previous.dismissal) === "automatic";
   return {
-    enabled: value.enabled === true, sound: value.sound, repeat: value.repeat,
+    enabled: value.enabled === true, sound: value.sound, volume, repeat: value.repeat,
     count: value.repeat === "count" || restore ? positive(value.count, 100, "the number of chimes") : previous.count,
     seconds: value.repeat === "duration" || restore ? positive(value.seconds, MAX_ALERT_SECONDS, "the chime duration in seconds") : previous.seconds,
     showNotice: showNotice === true, dismissal: automatic ? "automatic" : "button",
@@ -58,13 +61,13 @@ export function readChime(value, previous, restore = false) {
 }
 
 export function completionChime(rules, options, at) {
-  if (!rules.length) return null;
-  const { sound, count, repeat, seconds } = options;
+  const { sound, volume = DEFAULT_CHIME_VOLUME, count, repeat, seconds } = options;
+  if (!rules.length || (volume === 0 && !options.showNotice)) return null;
   const audioEnd = repeat === "until-dismissed" ? 0 : at + (repeat === "duration" ? seconds * 1000 : count * CHIME_INTERVAL);
   const dismissAt = options.showNotice && options.dismissal === "automatic" ? at + options.dismissSeconds * 1000 : 0;
-  const until = dismissAt ? Math.min(audioEnd || Infinity, dismissAt) : audioEnd;
+  const until = volume === 0 ? 0 : dismissAt ? Math.min(audioEnd || Infinity, dismissAt) : audioEnd;
   const name = rules[0].name + (rules.length > 1 ? " + " + (rules.length - 1) + " more" : "");
-  return { id: crypto.randomUUID(), name, sound, started: at, until,
+  return { id: crypto.randomUUID(), name, sound, volume, started: at, until,
     ...(options.showNotice ? { notice: { ruleIds: rules.map(rule => rule.id), dismissAt } } : {}) };
 }
 

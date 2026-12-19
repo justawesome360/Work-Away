@@ -6,6 +6,7 @@ import {
 } from "../extension/blocking/rules.js";
 import { codeChangeGate, mayConfirmCodeLength, waitUntil } from "../extension/blocking/code-length.js";
 import { CHIME_INTERVAL, chimeNames, completionChime, currentChime, defaultChime, readChime } from "../extension/blocking/alert-options.js";
+import { makeBlockingBackup, readBlockingBackup } from "../extension/blocking/backup.js";
 import { chimeNotice, planNotice } from "../extension/blocking/notices.js";
 import { sendPage } from "../extension/blocking/service.js";
 import { emergencyUnlocked, individualUnlock, nextUnlockEvent, unlockDeadline } from "../extension/blocking/unlock.js";
@@ -137,6 +138,26 @@ test("chime settings validate ten sounds and set finite or dismiss-only playback
   const dismissed = readChime({ ...fixed, repeat: "until-dismissed" }, defaults);
   assert.equal(completionChime(rules, dismissed, start).until, 0);
   assert.throws(() => readChime({ ...defaults, sound: "unknown" }, defaults), /chime sound/);
+});
+
+test("block-end volume defaults for older settings and supports silent notices", () => {
+  const state = withRules(rule());
+  const defaults = defaultChime();
+  const legacy = { ...defaults };
+  delete legacy.volume;
+  assert.equal(readChime(legacy, defaults, true).volume, 100);
+  assert.equal(restoreCodeOptions({ ...state.options, chime: legacy }).chime.volume, 100);
+  assert.throws(() => readChime({ ...defaults, volume: 101 }, defaults), /chime volume/);
+  assert.throws(() => readChime({ ...defaults, volume: 0.5 }, defaults), /chime volume/);
+  const audible = readChime({ ...defaults, volume: 35 }, defaults);
+  assert.equal(completionChime(state.rules, audible, start).volume, 35);
+  const silent = readChime({ ...defaults, volume: 0, dismissal: "automatic" }, defaults);
+  const job = completionChime(state.rules, silent, start);
+  assert.equal(job.volume, 0);
+  assert.equal(job.until, 0);
+  assert.equal(currentChime(job, start + 9999), job);
+  assert.equal(currentChime(job, start + 10_000), null);
+  assert.equal(completionChime(state.rules, { ...silent, showNotice: false }, start), null);
 });
 
 test("end-of-block pop-ups stay until OK or expire and stop the chime at the selected time", () => {
@@ -455,4 +476,28 @@ test("active code length changes can require waiting, a current code, or either"
   assert.equal(mayConfirmCodeLength("either", change, policy, change.challenge.code, start + 1), true);
   assert.equal(mayConfirmCodeLength("either", change, policy, "", after), true);
   assert.equal(mayConfirmCodeLength("closed", change, policy, change.challenge.code, after), false);
+});
+
+test("second-based confirmation delays enforce the exact deadline and survive backup restore", () => {
+  const state = withRules(rule());
+  const legacy = { ...state.options.codeLengthPolicy, whileActive: true, confirmation: "wait", waitMinutes: 2 };
+  const minutes = readOptions({ ...state.options, codeLengthPolicy: { ...legacy, waitSeconds: 120 } }, state.options, start);
+  assert.deepEqual(minutes.codeLengthPolicy, legacy);
+  assert.equal(waitUntil({ since: start }, legacy), start + 2 * MINUTE);
+  assert.throws(() => readOptions({ ...state.options, codeLengthPolicy: { ...legacy, waitSeconds: 0 } }, state.options, start),
+    /wait in seconds/);
+  const options = readOptions({ ...state.options, codeLengthPolicy: { ...legacy, waitSeconds: 17 },
+    chime: { ...defaultChime(), volume: 34 } }, state.options, start);
+  const backup = JSON.parse(JSON.stringify(makeBlockingBackup({ ...state, options }, new Map())));
+  const restored = readBlockingBackup(backup, start);
+  assert.deepEqual(restored.options.codeLengthPolicy, {
+    whenIdle: true, whileActive: true, confirmation: "wait", waitSeconds: 17,
+  });
+  assert.equal(restored.options.chime.volume, 34);
+  assert.equal(restored.rules[0].id, state.rules[0].id);
+  const policy = restored.options.codeLengthPolicy;
+  const change = { since: start };
+  assert.equal(waitUntil(change, policy), start + 17_000);
+  assert.equal(mayConfirmCodeLength("wait", change, policy, "", start + 16_999), false);
+  assert.equal(mayConfirmCodeLength("wait", change, policy, "", start + 17_000), true);
 });

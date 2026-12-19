@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.4.6
+
+- Re-lock emergency unlocks after one minute by default. Choose your own duration for global and individual unlocks.
+- Set the waiting period for emergency code length changes in seconds or minutes.
+- Collapse the four Blocking settings panels by default and whenever you leave the section.
+- Adjust block-end chime volume from 0% to 100%. The preview uses the current slider value.
+- Keep save buttons in view while Blocking, Settings, Backups, or Pay settings have unsaved changes.
+
 ## 3.4.5
 
 - Add dedicated blocker backup and restore with rule counts. Restore blockers from full, settings, or blocker backup files and grant site access from the restore result.
