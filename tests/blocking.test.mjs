@@ -555,6 +555,24 @@ test("pre-block editing locks use remaining browsing time and stay in effect whe
   assert.deepEqual(locks(start + 46_000).individual, {});
 });
 
+test("each blocker can inherit the pre-block policy or override the scope and lead time", () => {
+  const scheduled = (name, from, preBlockLock) => rule({ name, preBlockLock, trigger: { kind: "schedule",
+    schedule: { days: [new Date(start).getDay()], start: from, end: "10:05" } } });
+  const scoped = scheduled("Scope just this rule", "10:02", { scope: "self", seconds: 60 });
+  const editable = scheduled("Keep editable", "10:02", { scope: "none" });
+  const inherited = scheduled("Default policy", "10:03");
+  const global = scheduled("Scope every rule", "10:04", { scope: "all", seconds: 30 });
+  const state = withRules(scoped, editable, inherited, global);
+  state.options.preBlockLock = { scope: "all", seconds: 15 };
+  const locks = offset => locksFor(state, blockingStatuses(state, start + offset), start + offset, false, allowed(state));
+  assert.deepEqual(locks(59_999), { global: null, individual: {} });
+  assert.equal(locks(60_000).individual[scoped.id].mode, "upcoming");
+  assert.deepEqual(locks(105_000), { global: null, individual: { [scoped.id]: { mode: "upcoming", name: scoped.name } } });
+  assert.equal(locks(165_000).global.name, inherited.name);
+  state.options.preBlockLock = { scope: "none", seconds: 15 };
+  assert.equal(locks(210_000).global.name, global.name);
+});
+
 test("the pre-block editing policy validates lead seconds and survives backup restore", () => {
   const state = withRules(rule());
   const { preBlockLock, ...older } = state.options;
@@ -569,6 +587,14 @@ test("the pre-block editing policy validates lead seconds and survives backup re
   assert.deepEqual(readBlockingBackup(backup, start).options.preBlockLock, { scope: "self", seconds: 15 });
   const disabled = readOptions({ ...options, preBlockLock: { scope: "none" } }, options, start);
   assert.deepEqual(disabled.preBlockLock, { scope: "none", seconds: 15 });
+});
+
+test("editing a rule can keep or clear its saved pre-block override", () => {
+  const blocker = rule({ preBlockLock: { scope: "self", seconds: 17 } });
+  const edit = { ...blocker, targets: "example.com", preBlockLock: undefined };
+  assert.deepEqual(readRule(edit, blocker, start).preBlockLock, blocker.preBlockLock);
+  assert.equal(readRule({ ...edit, preBlockLock: null }, blocker, start).preBlockLock, undefined);
+  assert.throws(() => readRule({ ...edit, preBlockLock: { scope: "self", seconds: 0 } }, blocker, start), /time before a block/);
 });
 
 test("modification locks preserve second precision and survive unrelated edits", () => {

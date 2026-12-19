@@ -140,6 +140,8 @@ In **Editing locks**, choose whether an active blocker allows edits, locks only 
 
 Use **Before a blocker starts** to lock edits within a lead time you set in seconds or minutes. Choose **Lock only the approaching blocker** or **Lock all blockers**. For browsing limits, the lock follows time remaining and stays in effect while a tab switch pauses the countdown. A visit reset clears it. Scheduled blocks use the window's start time. The active-block policy takes over when the block begins. Emergency unlock can temporarily open editing.
 
+In a blocker's editor, **Before this blocker starts** lets you use the default policy, set a custom lead time and scope, or allow edits before that blocker starts. Each rule applies its policy as its browsing limit or scheduled window approaches.
+
 **Emergency unlock** shows a random code of the length you set (4–50 letters and numbers). Type it to open editing. You can then pause, disable, or change individual blockers. The code expires after five minutes. **Re-lock everything** restores the configured editing locks, and restarting your browser also restores them. Your changes made during the unlock are saved.
 
 Enable **Allow unlocking just this blocker** in a rule's editor to give its card an **Unlock blocker** button when locked. Entering its code opens editing only for that rule. Both unlock dialogs re-lock after one minute by default. Change **Unlock duration** in seconds or minutes, or uncheck **Keep unlocked for a set time** to keep editing unlocked until you re-lock or restart the browser.

@@ -16,6 +16,7 @@ const lockModes = ["none", "timer", "schedule", "emergency"];
 const confirmations = ["immediate", "wait", "code", "either"];
 const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const MAX_ADDRESS_LENGTH = 8192;
+const DEFAULT_PRE_BLOCK_SECONDS = 60;
 
 const clean = (value, length) => typeof value === "string" ? value.trim().slice(0, length) : "";
 
@@ -192,7 +193,7 @@ export function readLock(value, previous, at) {
 export function defaultOptions() {
   return {
     activePolicy: "allow", editLock: { mode: "none" }, codeLength: 12,
-    preBlockLock: { scope: "none", seconds: 60 },
+    preBlockLock: { scope: "none", seconds: DEFAULT_PRE_BLOCK_SECONDS },
     codeLengthPolicy: { whenIdle: true, whileActive: false, confirmation: "immediate", waitMinutes: 5 },
     syncAppearance: true, preset: "", notice: defaultNotice(), chime: defaultChime(),
   };
@@ -229,7 +230,7 @@ export function readCodeLength(length) {
 function readPreBlockLock(value, previous, restore) {
   if (value === undefined) return previous;
   if (!["none", "self", "all"].includes(value?.scope)) throw new Error("Choose which blockers to lock before a block.");
-  const seconds = value.scope === "none" && !restore ? previous.seconds
+  const seconds = value.scope === "none" && !restore ? previous?.seconds ?? DEFAULT_PRE_BLOCK_SECONDS
     : whole(value.seconds, 1, MAX_PRE_BLOCK_SECONDS, "the time before a block");
   return { scope: value.scope, seconds };
 }
@@ -251,7 +252,7 @@ export function readOptions(value, previous, at, { restore = false } = {}) {
   };
 }
 
-export function readRule(value, previous, at) {
+export function readRule(value, previous, at, { restore = false } = {}) {
   const name = clean(value?.name, 80);
   if (!name) throw new Error("Name this blocker.");
   if (!["default", ...ACTIVE_POLICIES].includes(value.onActive)) throw new Error("Choose how this blocker handles edits.");
@@ -272,6 +273,8 @@ export function readRule(value, previous, at) {
   } else {
     throw new Error("Choose what starts this block.");
   }
+  const preBlockLock = value.preBlockLock === null ? undefined
+    : readPreBlockLock(value.preBlockLock, previous?.preBlockLock, restore);
   return {
     id: previous?.id ?? crypto.randomUUID(), name, enabled: value.enabled === true,
     targets: readTargets(value.targets), exceptions: readTargets(value.exceptions, { optional: true }), trigger,
@@ -279,6 +282,7 @@ export function readRule(value, previous, at) {
     message: clean(value.message, 320), photoName: previous?.photoName ?? "",
     onActive: value.onActive, editLock: value.editLock === undefined ? previous?.editLock ?? { mode: "none" }
       : readLock(value.editLock, previous?.editLock, at),
+    ...(preBlockLock && { preBlockLock }),
     allowIndividualUnlock: value.allowIndividualUnlock === true,
     chime: ["on", "off"].includes(value.chime) ? value.chime : "default",
   };

@@ -48,9 +48,9 @@ export function locksFor(state, statuses, at, unlocked, allowed) {
   let global = lockStatus(state.options.editLock, at);
   let approachingGlobal = null;
   const individual = {};
-  const { scope, seconds } = state.options.preBlockLock ?? {};
   for (const status of statuses) {
     const { rule, mode, until } = status;
+    const { scope, seconds } = rule.preBlockLock ?? state.options.preBlockLock ?? {};
     const local = lockStatus(rule.editLock, at);
     if (local) individual[rule.id] = local;
     if (mode === "blocked") {

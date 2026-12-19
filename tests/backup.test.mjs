@@ -46,7 +46,7 @@ function sampleBlocker(name, overrides = {}) {
 
 test("full and settings backups carry blocker rules, photos, and preferences without their live state", async () => {
   const state = createState();
-  const rule = sampleBlocker("Videos", { editLock: { mode: "timer", minutes: 5 } });
+  const rule = sampleBlocker("Videos", { editLock: { mode: "timer", minutes: 5 }, preBlockLock: { scope: "self", seconds: 15 } });
   rule.photoName = "Break photo";
   const photo = { name: rule.photoName, data: btoa("RIFF\u0000\u0000\u0000\u0000WEBP") };
   state.rules.push(rule);
@@ -105,8 +105,13 @@ test("restoring blockers merges by stable ID and preserves unrelated or unchange
   assert.deepEqual(first.next.rules, [local, imported, added]);
   assert.deepEqual(first.next.cycles, state.cycles);
   assert.equal(planBlockingRestore(first.next, backup, previousPhotos).next, first.next);
-  const retargeted = { ...imported, trigger: { ...imported.trigger, minutes: 10 } };
-  const changed = planBlockingRestore(first.next, normalized([retargeted]), previousPhotos);
+  const locked = { ...imported, preBlockLock: { scope: "all", seconds: 60 } };
+  const lockRestore = planBlockingRestore(first.next, normalized([locked]), previousPhotos);
+  assert.deepEqual(lockRestore.changed, [shared.id]);
+  assert.deepEqual(lockRestore.next.rules, [local, locked, added]);
+  assert.deepEqual(lockRestore.next.cycles, state.cycles);
+  const retargeted = { ...locked, trigger: { ...locked.trigger, minutes: 10 } };
+  const changed = planBlockingRestore(lockRestore.next, normalized([retargeted]), previousPhotos);
   assert.deepEqual(changed.next.cycles, { [local.id]: { used: 2500 } });
   assert.deepEqual(changed.next.last.running, [local.id]);
 });

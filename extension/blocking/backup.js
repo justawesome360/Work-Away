@@ -8,6 +8,7 @@ function ruleSettings(rule) {
     id: rule.id, name: rule.name, enabled: rule.enabled, trigger: rule.trigger, blockMinutes: rule.blockMinutes,
     targets: lines(rule.targets), exceptions: lines(rule.exceptions ?? []), message: rule.message, onActive: rule.onActive,
     editLock: rule.editLock, allowIndividualUnlock: rule.allowIndividualUnlock === true, chime: rule.chime ?? "default",
+    ...(rule.preBlockLock && { preBlockLock: rule.preBlockLock }),
   };
 }
 
@@ -46,7 +47,7 @@ export function readBlockingBackup(file, at) {
       const photo = readBlockingPhoto(value.photo);
       photos.set(value.id, photo);
       const editLock = savedLock(value.editLock, at);
-      return readRule({ ...value, editLock }, { id: value.id, photoName: photo?.name ?? "", editLock }, at);
+      return readRule({ ...value, editLock }, { id: value.id, photoName: photo?.name ?? "", editLock }, at, { restore: true });
     });
     return { options, rules, photos };
   } catch (error) {

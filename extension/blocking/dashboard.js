@@ -18,6 +18,18 @@ import {
 const activeOptions = '<option value="allow">Allow edits while blocked</option>'
   + '<option value="self">Lock only the active blocker</option><option value="all">Lock all blockers</option>';
 
+function preBlockFields(perRule = false) {
+  const label = perRule ? "Before this blocker starts" : "Before a blocker starts";
+  const single = perRule ? "Lock only this blocker" : "Lock only the approaching blocker";
+  return [
+    '<label>' + label + '<select name="preBlockScope">',
+    perRule ? '<option value="default">Use the default policy</option>' : '',
+    '<option value="none">Allow edits before blocking</option>',
+    '<option value="self">' + single + '</option><option value="all">Lock all blockers</option></select></label>',
+    secondsFields("preBlockLead", "Lock edits this long before the block", MAX_PRE_BLOCK_SECONDS),
+  ].join("");
+}
+
 const layout = [
   '<div class="blocking-layout">',
   '<section class="card blocking-top">',
@@ -40,10 +52,7 @@ const layout = [
   '<fieldset id="blocking-option-fields" aria-label="Blocking settings" disabled>',
   '<details class="card settings-card blocking-options-panel" aria-labelledby="blocking-locks-heading">',
   '<summary><h2 id="blocking-locks-heading">Editing locks</h2></summary><div class="blocking-form">',
-  '<label>Before a blocker starts<select name="preBlockScope">',
-  '<option value="none">Allow edits before blocking</option>',
-  '<option value="self">Lock only the approaching blocker</option><option value="all">Lock all blockers</option></select></label>',
-  secondsFields("preBlockLead", "Lock edits this long before the block", MAX_PRE_BLOCK_SECONDS),
+  preBlockFields(),
   '<p class="form-help" id="blocking-pre-lock-help" hidden>Uses the remaining browsing time or the scheduled start. The active-block policy takes over when the block starts.</p>',
   '<label>When a blocker is active<select name="activePolicy">' + activeOptions + '</select></label>',
   lockFields(),
@@ -97,6 +106,7 @@ const ruleEditor = [
   '<label>Within this many minutes<input name="launchWindow" type="number" min="1" max="10080" required></label></div></fieldset>',
   '<fieldset data-trigger="schedule">', scheduleFields("trigger"), '</fieldset>',
   '<label id="blocking-duration">Block for this many minutes<input name="blockMinutes" type="number" min="1" max="10080" required></label>',
+  '<fieldset id="blocking-rule-pre-lock">', preBlockFields(true), '</fieldset>',
   '<label>While this blocker is active<select name="onActive"><option value="default">Use the default policy</option>' + activeOptions + '</select></label>',
   '<label class="check-label"><input type="checkbox" name="allowIndividualUnlock"> Allow unlocking just this blocker</label>',
   '<label>Completion chime<select name="ruleChime"><option value="default">Follow blocking settings</option>',
@@ -135,9 +145,20 @@ async function requestGrant(targets) {
   }
 }
 
+function readFormPreBlockLock(form) {
+  const scope = value(form, "preBlockScope").value;
+  return scope === "default" ? null : { scope, seconds: secondsValue(form, "preBlockLead") };
+}
+
+function showPreBlockLead(form) {
+  const shown = ["self", "all"].includes(value(form, "preBlockScope").value);
+  showSeconds(form, "preBlockLead", shown, MAX_PRE_BLOCK_SECONDS);
+  return shown;
+}
+
 function optionsFrom(form) {
   return { activePolicy: value(form, "activePolicy").value, editLock: readFormLock(form),
-    preBlockLock: { scope: value(form, "preBlockScope").value, seconds: secondsValue(form, "preBlockLead") },
+    preBlockLock: readFormPreBlockLock(form),
     codeLengthPolicy: { whenIdle: value(form, "changeWhenIdle").checked, whileActive: value(form, "changeWhileActive").checked,
       confirmation: value(form, "codeConfirmation").value, waitSeconds: secondsValue(form, "codeWait") || 300 },
     syncAppearance: value(form, "syncAppearance").checked,
@@ -160,11 +181,12 @@ function ruleFrom(form) {
     name: value(form, "ruleName").value, targets: value(form, "targets").value, exceptions: value(form, "exceptions").value,
     trigger, blockMinutes: value(form, "blockMinutes").valueAsNumber, onActive: value(form, "onActive").value,
     enabled: value(form, "enabled").checked, message: value(form, "ruleMessage").value,
+    preBlockLock: kind === "launches" ? undefined : readFormPreBlockLock(form),
     allowIndividualUnlock: value(form, "allowIndividualUnlock").checked, chime: value(form, "ruleChime").value,
   };
 }
 
-function configureEditor(form, rule) {
+function configureEditor(form, rule, preBlockDefault) {
   const kind = rule?.trigger.kind ?? "time";
   value(form, "ruleName").value = rule?.name ?? "";
   value(form, "targets").value = rule?.targets.map(target => target.value).join("\n") ?? "";
@@ -176,6 +198,8 @@ function configureEditor(form, rule) {
   value(form, "resetMinutes").value = rule?.trigger.resetMinutes ?? 0;
   value(form, "launches").value = kind === "launches" ? rule.trigger.count : 3;
   value(form, "launchWindow").value = kind === "launches" ? rule.trigger.minutes : 60;
+  value(form, "preBlockScope").value = rule?.preBlockLock?.scope ?? "default";
+  paintSeconds(form, "preBlockLead", rule?.preBlockLock?.seconds ?? preBlockDefault.seconds);
   value(form, "onActive").value = rule?.onActive ?? "default";
   value(form, "allowIndividualUnlock").checked = rule?.allowIndividualUnlock === true;
   value(form, "ruleChime").value = rule?.chime ?? "default";
@@ -338,9 +362,7 @@ export function bindBlocking(root, settingsSave) {
   }
 
   function showEditingPolicy() {
-    const beforeBlock = value(options, "preBlockScope").value !== "none";
-    showSeconds(options, "preBlockLead", beforeBlock, MAX_PRE_BLOCK_SECONDS);
-    get("pre-lock-help").hidden = !beforeBlock;
+    get("pre-lock-help").hidden = !showPreBlockLead(options);
     const active = value(options, "changeWhileActive").checked;
     const confirmation = value(options, "codeConfirmation");
     get("code-confirmation").hidden = confirmation.disabled = !active;
@@ -528,6 +550,9 @@ export function bindBlocking(root, settingsSave) {
     reveal(form, "[data-trigger]", kind);
     const scheduled = kind === "schedule";
     editor.querySelector("#blocking-duration").hidden = value(form, "blockMinutes").disabled = scheduled;
+    const preBlock = editor.querySelector("#blocking-rule-pre-lock");
+    preBlock.hidden = preBlock.disabled = kind === "launches";
+    showPreBlockLead(form);
     const continuous = value(form, "countMode").value === "continuous";
     editor.querySelector("#blocking-reset-minutes").hidden = value(form, "resetMinutes").disabled = !continuous;
     editor.querySelector("#blocking-count-help").textContent = continuous
@@ -607,7 +632,7 @@ export function bindBlocking(root, settingsSave) {
     photo = undefined;
     editor.querySelector("h2").textContent = rule ? "Edit blocker" : "New blocker";
     showError(form);
-    configureEditor(form, rule);
+    configureEditor(form, rule, data.options.preBlockLock);
     siteOptions.open = Boolean(rule?.exceptions?.length);
     siteError("targets");
     siteError("exceptions");

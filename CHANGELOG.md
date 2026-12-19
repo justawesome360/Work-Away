@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.5.1
+
+- Set a pre-block editing lock per blocker. Follow the global default, allow edits, or choose a custom lead time and scope.
+
 ## 3.5.0
 
 - Match selected URL query parameters with `query:` entries in blocker targets and exceptions. Use `query:https://www.google.com/search?udm=50` to target Google AI Mode.
