@@ -1,5 +1,5 @@
 import { hourlySlices, PHASE_LABELS, summarize } from "./analytics.js";
-import { daysInRange, offsetDay, phaseOf } from "./tracking.js";
+import { daysInRange, isDay, offsetDay, phaseOf } from "./tracking.js";
 import { sessionCategory } from "./preferences.js";
 import { byId, dateLabel, duration, element, hourLabel, rangeLabel, send, timeLabel } from "./view.js";
 
@@ -7,9 +7,14 @@ import { byId, dateLabel, duration, element, hourLabel, rangeLabel, send, timeLa
 export function bindWorkflows({ reload, current }) {
   const review = byId("idle-review-dialog");
   const note = byId("day-note-dialog");
+  const noteDate = byId("day-note-date");
+  const noteText = byId("day-note-text");
+  const noteSave = byId("day-note-save");
+  const noteClose = byId("day-note-close");
   const print = byId("print-dialog");
   let noteDay;
   let noteRevision;
+  let savedNoteText = "";
   let printData;
   let noteRequest = 0;
 
@@ -80,41 +85,70 @@ export function bindWorkflows({ reload, current }) {
     };
   });
 
-  async function openNote(day) {
-    if (note.open) return;
+  async function loadNote(day, focus = false) {
     const request = ++noteRequest;
     noteDay = day;
     noteRevision = 0;
-    byId("day-note-date").textContent = dateLabel(day, true);
-    byId("day-note-text").value = "";
-    byId("day-note-text").disabled = byId("day-note-save").disabled = true;
-    status("day-note-feedback", "Loading note…");
-    note.showModal();
+    noteDate.value = day;
+    savedNoteText = noteText.value = "";
+    noteText.disabled = noteSave.disabled = true;
+    status("day-note-feedback", "Loading daily log…");
     try {
       const { notes } = await send("day", { day });
-      if (request !== noteRequest) return;
+      if (request !== noteRequest || !note.open) return;
       noteRevision = notes[0]?.updatedAt ?? 0;
-      byId("day-note-text").value = notes[0]?.text ?? "";
-      byId("day-note-text").disabled = byId("day-note-save").disabled = false;
-      if (note.open) byId("day-note-text").focus();
+      savedNoteText = noteText.value = notes[0]?.text ?? "";
+      noteText.disabled = noteSave.disabled = false;
+      if (focus) noteText.focus();
       status("day-note-feedback", "");
     } catch (error) {
-      if (request === noteRequest) status("day-note-feedback", error.message);
+      if (request === noteRequest && note.open) status("day-note-feedback", error.message);
     }
   }
+
+  function openNote(day) {
+    if (note.open) return;
+    note.showModal();
+    loadNote(day, true);
+  }
+
+  function canLeaveNote() {
+    return !noteDate.disabled && (noteText.value.trim() === savedNoteText
+      || window.confirm("Discard the unsaved changes to this daily log?"));
+  }
+
+  noteDate.addEventListener("change", () => {
+    const day = noteDate.value;
+    if (!isDay(day)) {
+      noteDate.value = noteDay;
+      status("day-note-feedback", "Choose a valid date.");
+    } else if (day !== noteDay) {
+      if (canLeaveNote()) loadNote(day);
+      else noteDate.value = noteDay;
+    }
+  });
+  noteClose.addEventListener("click", () => {
+    if (canLeaveNote()) note.close();
+  });
+  note.addEventListener("cancel", event => {
+    if (!canLeaveNote()) event.preventDefault();
+  });
   byId("open-day-note").addEventListener("click", () => openNote(current().to));
   byId("day-note-form").addEventListener("submit", async event => {
     event.preventDefault();
-    byId("day-note-save").disabled = true;
+    if (noteSave.disabled || noteDate.value !== noteDay) return;
+    noteDate.disabled = noteText.disabled = noteSave.disabled = noteClose.disabled = true;
+    status("day-note-feedback", "Saving daily log…");
     try {
-      await send("day-note", { day: noteDay, revision: noteRevision, text: byId("day-note-text").value });
-      note.close();
-      await reload();
+      await send("day-note", { day: noteDay, revision: noteRevision, text: noteText.value });
     } catch (error) {
       status("day-note-feedback", error.message);
+      return;
     } finally {
-      byId("day-note-save").disabled = false;
+      noteDate.disabled = noteText.disabled = noteSave.disabled = noteClose.disabled = false;
     }
+    note.close();
+    await reload();
   });
 
   byId("open-timesheet").addEventListener("click", () => {

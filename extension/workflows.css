@@ -183,7 +183,13 @@
 }
 .review-period small { color: var(--muted); }
 .review-select { margin-bottom: 5px; }
-:is(#idle-review-form, #day-note-form, #print-form) > :last-child { margin-top: 10px; }
+:is(#idle-review-form, #print-form) > :last-child { margin-top: 10px; }
+#day-note-dialog { width: min(550px, calc(100vw - 28px)); }
+#day-note-form { display: grid; gap: 11px; }
+#day-note-form .card-header { margin-bottom: 0; }
+#day-note-form .form-fields { max-width: 200px; }
+#day-note-feedback:empty { display: none; }
+#day-note-save { justify-self: end; }
 .calendar-header { flex-wrap: wrap; }
 .calendar-modes { flex-wrap: wrap; }
 .calendar-week {

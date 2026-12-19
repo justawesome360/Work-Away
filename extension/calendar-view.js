@@ -66,9 +66,9 @@ function weekGrid(from, to, sessions, notes, openDay, openEntry, openNote) {
     const dayLink = dayButton(day, weekday + " " + dateLabel(day), openDay);
     if (day === localDay()) dayLink.setAttribute("aria-current", "date");
     const note = notes.find(item => item.day === day && item.text);
-    const noteButton = element("button", "button subtle small", note ? "View note" : "Add note");
+    const noteButton = element("button", "button subtle small", note ? "View log" : "Add log");
     noteButton.type = "button";
-    noteButton.title = note?.text || "Add a day note";
+    noteButton.title = note?.text || "Add a daily log";
     noteButton.setAttribute("aria-label", noteButton.textContent + " for " + dateLabel(day, true));
     noteButton.addEventListener("click", () => openNote(day));
     heading.append(dayLink, noteButton);
@@ -111,7 +111,7 @@ function monthGrid(from, to, sessions, notes, openDay, firstWeekday) {
     if (day === today) button.setAttribute("aria-current", "date");
     button.toggleAttribute("data-note", noted.has(day));
     const summary = recorded ? activitySummary(recorded, true) : "No recorded activity";
-    button.title = `${monthDayName.format(new Date(day))} · ${summary}${noted.has(day) ? " · Day note" : ""}`;
+    button.title = `${monthDayName.format(new Date(day))} · ${summary}${noted.has(day) ? " · Daily log" : ""}`;
     button.setAttribute("aria-label", button.disabled ? button.title : `${button.title}. Open Timeline`);
 
     const caption = element("time", "", String(number));
@@ -147,7 +147,7 @@ function yearGrid(from, to, sessions, notes, openDay, firstWeekday) {
     const minutes = (totals.get(day)?.work ?? 0) / 60_000;
     const density = minutes === 0 ? 0 : 1 + colors.slice(1).filter(hours => minutes >= hours * 60).length;
     const button = dayButton(day, "", openDay);
-    button.title = dateLabel(day, true) + " · " + duration(minutes * 60_000) + " active" + (noted.has(day) ? " · day note" : "");
+    button.title = dateLabel(day, true) + " · " + duration(minutes * 60_000) + " active" + (noted.has(day) ? " · Daily log" : "");
     button.setAttribute("aria-label", button.title);
     button.dataset.level = density;
     button.toggleAttribute("data-note", noted.has(day));

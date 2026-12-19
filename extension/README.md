@@ -92,6 +92,8 @@ With a weekly goal and tracking hours set, Overview and the popup estimate when 
 
 In **Settings → Tracking**, choose days and local tracking hours. An overnight window continues into the next day, and matching start and end times run until the same time the next day. The tracker closes any open session or break when scheduled tracking ends. Select **Track for 1 hour** in the dashboard or popup to temporarily track outside those hours. During a live gap, the timer shows the elapsed time and how it counts.
 
+Select **Daily log** at the top of **Overview** to write what you worked on and save it for the selected date. Pick another date in the editor to read or edit a past log. Saved logs appear on the matching day in Overview and Timeline and are included in history backups.
+
 Open **Backups** in the sidebar. **Quick backup** downloads settings, blockers, and history in one JSON file. **Quick restore** applies the contents of the selected file. History merges with your existing records. Settings replace your saved preferences, appearance presets, and layouts.
 
 If an earlier version reports that its database connection is closing, install the update in the existing extension folder and reload the existing card. Check the dashboard for your saved data before using **Quick restore**.
@@ -256,7 +258,7 @@ The mini timer opens from Overview or Widgets. It floats above other windows whe
 
 ## Calendar, focus, and reports
 
-Open **Insights → Calendar** to switch between a week of activity blocks, a month of daily totals, and a year of active-time squares. In Month view, each recorded day shows its active time and a color bar for active, short idle, and long idle. Hover over the day for exact durations. Click a block in Week view to edit it or select a day in any view to open its Timeline. Use **Day note** to add context to a date. When printing a timesheet from **Backups**, you can include individual entries and notes.
+Open **Insights → Calendar** to switch between a week of activity blocks, a month of daily totals, and a year of active-time squares. In Month view, each recorded day shows its active time and a color bar for active, short idle, and long idle. Hover over the day for exact durations. Click a block in Week view to edit it or select a day in any view to open its Timeline. Use **Add log** or **View log** in Week view to write or read a day's summary. When printing a timesheet from **Backups**, you can include individual entries and notes.
 
 Use **Review idle** in Timeline to label one or more idle periods together. Select Active work to count time you spent on calls or in other apps. Timeline entries can have a project and multiple tags. **Graphs** shows totals by project or tag and compares the selected range with the preceding range of the same length.
 

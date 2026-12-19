@@ -120,7 +120,7 @@
         <button class="button secondary" type="button" id="toggle" disabled>
           <span class="icon" aria-hidden="true">pause</span><span id="toggle-label">Pause tracking</span>
         </button>
-        <button class="button secondary" type="button" id="open-day-note">Day note</button>
+        <button class="button secondary" type="button" id="open-day-note" aria-haspopup="dialog">Daily log</button>
         <button class="button secondary" type="button" id="open-offline-clock" aria-haspopup="dialog" disabled>
           <span class="icon" aria-hidden="true">schedule</span><span id="overview-offline-clock-label">Offline clock</span>
         </button>
@@ -1715,10 +1715,13 @@
   </dialog>
   <dialog id="day-note-dialog" aria-labelledby="day-note-heading">
     <form id="day-note-form">
-      <header class="card-header"><div><h2 id="day-note-heading">Day note</h2><p id="day-note-date"></p></div><button type="button" class="button subtle small" data-close-dialog="day-note-dialog">Close</button></header>
-      <label class="entry-notes">Note<textarea id="day-note-text" maxlength="2000" rows="5"></textarea></label>
+      <header class="card-header"><h2 id="day-note-heading">Daily log</h2><button type="button" class="button subtle small" id="day-note-close">Close</button></header>
+      <div class="form-fields">
+        <label>Date<input type="date" id="day-note-date" required></label>
+      </div>
+      <label class="entry-notes">What did you work on?<textarea id="day-note-text" maxlength="2000" rows="7"></textarea></label>
       <p id="day-note-feedback" class="save-feedback" role="status"></p>
-      <button type="submit" id="day-note-save" class="button primary">Save note</button>
+      <button type="submit" id="day-note-save" class="button primary">Save log</button>
     </form>
   </dialog>
   <dialog id="print-dialog" aria-labelledby="print-heading">
@@ -1726,7 +1729,7 @@
       <header class="card-header"><div><h2 id="print-heading">Print timesheet</h2><p id="print-range"></p></div><button type="button" class="button subtle small" data-close-dialog="print-dialog">Close</button></header>
       <div class="editable-rows">
         <label class="check-label"><input id="print-entries" type="checkbox" checked>Include individual sessions</label>
-        <label class="check-label"><input id="print-notes" type="checkbox">Include day notes and entry notes</label>
+        <label class="check-label"><input id="print-notes" type="checkbox">Include daily logs and entry notes</label>
       </div>
       <button type="submit" class="button primary">Print or save as PDF</button>
     </form>

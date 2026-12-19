@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.5.2
+
+- Open **Daily log** from the Overview header to write a work summary and browse entries by date. Existing day notes appear in the log.
+
 ## 3.5.1
 
 - Set a pre-block editing lock per blocker. Follow the global default, allow edits, or choose a custom lead time and scope.
