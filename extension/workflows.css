@@ -170,6 +170,22 @@
 }
 .daily-note, .printed-note { white-space: pre-wrap; overflow-wrap: anywhere; }
 .daily-note { margin-bottom: 12px; }
+#privacy-panel { max-width: 880px; }
+#privacy-panel .settings-block { margin-top: 12px; }
+#privacy-panel fieldset { border: 0; padding: 0; min-width: 0; }
+#privacy-site-rules li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+#privacy-review-dialog { width: min(520px, calc(100vw - 28px)); }
+#privacy-review-summary { white-space: pre-line; }
+#privacy-backup-warning, #privacy-review-feedback { margin-top: 10px; }
+#privacy-backup-warning .button { margin-top: 7px; }
+#privacy-code-display { display: block; font-size: 17px; letter-spacing: .16em; overflow-wrap: anywhere; }
+#privacy-code-form label { display: grid; gap: 5px; }
+#privacy-hold-progress { width: 100%; }
+#privacy-review-feedback:empty, #privacy-hold-instruction:empty { display: none; }
+.timeline-row-actions { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
+.timeline-privacy-menu summary { cursor: pointer; }
+.timeline-privacy-menu[open] { display: grid; gap: 4px; }
+.timeline-privacy-menu .button { min-height: 28px; white-space: nowrap; }
 .session-tag { padding-inline: 4px; border-radius: 3px; color: var(--muted); background: var(--soft); }
 #idle-review-dialog { width: min(610px, calc(100vw - 28px)); }
 .review-list { display: grid; gap: 3px; max-height: 45vh; overflow: auto; margin-bottom: 14px; }

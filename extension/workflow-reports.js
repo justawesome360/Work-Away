@@ -1,5 +1,5 @@
 import { hourlySlices, PHASE_LABELS, summarize } from "./analytics.js";
-import { daysInRange, isDay, offsetDay, phaseOf } from "./tracking.js";
+import { daysInRange, elapsedOf, hasTimes, isDay, offsetDay, phaseOf } from "./tracking.js";
 import { sessionCategory } from "./preferences.js";
 import { byId, dateLabel, duration, element, hourLabel, rangeLabel, send, timeLabel } from "./view.js";
 
@@ -29,7 +29,7 @@ export function bindWorkflows({ reload, current }) {
   byId("review-idle").addEventListener("click", () => {
     const seen = new Set();
     const rows = current().rows.filter(row => {
-      if (phaseOf(row) === "work") return false;
+      if (!hasTimes(row) || phaseOf(row) === "work") return false;
       const key = row.entryStart === undefined ? [row.id, row.day, row.start].join("/") : row.id;
       if (seen.has(key)) return false;
       seen.add(key);
@@ -193,24 +193,26 @@ function buildTimesheet(paper, { rows, notes, from, to, preferences }, entries, 
     [[totals.work, totals.pause, totals.idle, totals.work + totals.pause].map(time => duration(time, true))]));
   const days = new Map();
   for (const row of rows) {
-    const list = days.get(row.day) ?? [];
+    const key = row.through ? row.day + "/" + row.through : row.day;
+    const list = days.get(key) ?? [];
     list.push(row);
-    days.set(row.day, list);
+    days.set(key, list);
   }
   const notesByDay = new Map(includeNotes ? notes.filter(note => note.text).map(note => [note.day, note.text]) : []);
-  for (const day of [...new Set([...days.keys(), ...notesByDay.keys()])].sort()) {
-    const rows = (days.get(day) ?? []).sort((a, b) => a.start - b.start);
+  for (const key of [...new Set([...days.keys(), ...notesByDay.keys()])].sort()) {
+    const [day, through] = key.split("/");
+    const rows = (days.get(key) ?? []).sort((a, b) => (a.start ?? Infinity) - (b.start ?? Infinity));
     const totals = summarize(rows).totals;
-    paper.append(element("h2", "", dateLabel(day, true)));
+    paper.append(element("h2", "", through ? rangeLabel(day, through) : dateLabel(day, true)));
     paper.append(element("p", "", `${duration(totals.work, true)} active · ${duration(totals.pause, true)} short idle · ${duration(totals.idle, true)} long idle`));
-    if (notesByDay.has(day)) paper.append(element("p", "printed-note", notesByDay.get(day)));
+    if (notesByDay.has(key)) paper.append(element("p", "printed-note", notesByDay.get(key)));
     if (!entries || !rows.length) continue;
     paper.append(table(["Time", "Activity", "Category / Project", "Duration", ...(includeNotes ? ["Notes"] : [])],
       rows.map(row => [
-        `${timeLabel(row.start)} – ${timeLabel(row.end)}`,
+        hasTimes(row) ? `${timeLabel(row.start)} – ${timeLabel(row.end)}` : "No time log present",
         row.label || row.breakType || row.site || row.app || PHASE_LABELS[phaseOf(row)],
         [sessionCategory(row, preferences.categories), row.project].filter(Boolean).join(" / "),
-        duration(row.end - row.start, true),
+        duration(elapsedOf(row), true),
         ...(includeNotes ? [row.note ?? ""] : []),
       ])));
   }
@@ -268,7 +270,7 @@ export function bindExtraReports(showTimeline) {
       for (const name of memberships(row)) {
         const key = name.toLowerCase();
         const value = groups.get(key) ?? { name, time: 0 };
-        value.time += row.end - row.start;
+        value.time += elapsedOf(row);
         groups.set(key, value);
       }
     }

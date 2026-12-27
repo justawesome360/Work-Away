@@ -1,6 +1,6 @@
-import { allEdits, allSessions, mergeHistory, readPersonalization, readTracker, readNotes, saveEdits, saveNotes, saveTracking, sessionsForRange } from "./history.js";
-import { advance, canContinue, INPUT_IDLE_SECONDS, isDay, localDay, offsetDay, phaseOf, readTabTitle } from "./tracking.js";
-import { changePreferences, isExcluded, readCategoryRules, readPreferences } from "./preferences.js";
+import { allEdits, allSessions, mergeHistory, readPersonalization, readTracker, readNotes, saveEdits, saveNotes, savePrivacyHistory, saveTracking, sessionsForRange } from "./history.js";
+import { advance, canContinue, hasTimes, INPUT_IDLE_SECONDS, isDay, localDay, offsetDay, phaseOf, readTabTitle } from "./tracking.js";
+import { changePreferences, isExcluded, readCategoryRules, readPreferences, sessionCategory, sitePrivacyFor } from "./preferences.js";
 import { makeBackup, readBackup } from "./backup.js";
 import { BLOCKERS_FORMAT, fullBackup } from "./backup-files.js";
 import { bindBackupTransfers } from "./backup-transfer.js";
@@ -8,7 +8,7 @@ import { backupDueAt, trackingWindow, weekStart } from "./schedule.js";
 import { editConflict, mergeEdits, readEdit, readOrigin, visibleSessions } from "./sessions.js";
 import { makeSettingsFile, readSettingsFile } from "./settings-file.js";
 
-import { breakTypeAt, labelsFor, matchesHost } from "./organize.js";
+import { breakTypeAt, labelsFor } from "./organize.js";
 import { readDayNotes } from "./day-notes.js";
 import { scopedGoalProgress } from "./scoped-goals.js";
 import { workProgress, weeklyForecast } from "./work-goals.js";
@@ -23,6 +23,9 @@ import { desktopState, updateDesktop } from "./desktop-connection.js";
 import { SYNC_ALARM, configureSync, exchangeHistory, recordSync, syncSetup, syncStatus } from "./sync.js";
 import { readBlockingBackup } from "./blocking/backup.js";
 import { installBlocking } from "./blocking/service.js";
+import { planPrivacy } from "./privacy-history.js";
+import { privacyConfirmations } from "./privacy-confirmation.js";
+import { readPrivacyConfirmation } from "./privacy-options.js";
 
 const HEARTBEAT = "save-session";
 const SCHEDULE_BOUNDARY = "tracking-hours";
@@ -32,6 +35,7 @@ let previous;
 let preferences = readPreferences();
 let badgeDue;
 let boundaryAt;
+const confirmation = privacyConfirmations();
 
 function enqueue(task) {
   const result = pending.then(task);
@@ -97,12 +101,12 @@ async function lastInputTime(observation, checkedAt) {
   return Math.min(at, measuredAt - low * 1000);
 }
 
-function trackingStatus(front, idle, settings, open) {
+function trackingStatus(front, idle, settings, open, privacy) {
   if (settings.paused) return "manual";
   if (!open) return "scheduled";
   if (front.status === "unfocused") return "unfocused";
   if (idle !== "active") return idle;
-  if (front.site && isExcluded(front.site, settings.excluded)) return "excluded";
+  if (privacy?.mode === "skip" || front.site && isExcluded(front.site, settings.excluded)) return "excluded";
   return front.status;
 }
 
@@ -110,16 +114,22 @@ async function transition(observation, prior, settings, offlineClock) {
   const { at, idle, idleEvent, desktopApp } = observation;
   const front = settings.desktopEnabled && desktopApp && observation.front.status === "unfocused"
     ? { status: "tracking", site: "", app: desktopApp } : observation.front;
+  const privacy = sitePrivacyFor(front.site, settings.sitePrivacy);
   const { open } = trackingWindow(at, settings.schedule, settings.overrideUntil);
-  const status = offlineClock ? "offline-work" : trackingStatus(front, idleEvent ?? idle, settings, open);
+  const status = offlineClock ? "offline-work" : trackingStatus(front, idleEvent ?? idle, settings, open, privacy);
   const current = {
-    at, site: front.site, status, pauseMinutes: settings.idleMinutes,
+    at, site: ["category", "skip"].includes(privacy?.mode) ? "" : front.site, status, pauseMinutes: settings.idleMinutes,
     idleGraceMinutes: settings.idleGraceMinutes, idleMaxMinutes: settings.idleMaxMinutes, breakTiers: settings.breakTiers,
   };
-  const titlesAllowed = settings.showTabTitles && !settings.titlePrivacy.some(site => matchesHost(front.site, site));
+  const titlesAllowed = settings.showTabTitles && !privacy;
   if (status === "tracking") {
     if (titlesAllowed) current.tabTitle = readTabTitle(front.tabTitle);
-    const labels = labelsFor({ ...front, tabTitle: current.tabTitle }, settings.rules);
+    let labels = labelsFor({ ...front, tabTitle: current.tabTitle }, settings.rules);
+    if (privacy?.mode === "domain") labels = { hideCategory: true, ...(labels.personal ? { personal: true } : {}) };
+    if (privacy?.mode === "category") labels = {
+      category: privacy.category || sessionCategory({ site: front.site, category: labels.category }, settings.categories) || "Uncategorized",
+      ...(labels.personal ? { personal: true } : {}),
+    };
     if (Object.keys(labels).length) current.labels = labels;
   }
   let earlier = [];
@@ -254,12 +264,13 @@ function currentStatus(observation) {
   const { at } = observation;
   const window = trackingWindow(at, preferences.schedule, preferences.overrideUntil);
   const quiet = previous.quiet;
+  const mode = sitePrivacyFor(observation.front.site, preferences.sitePrivacy)?.mode;
   let breakStart = quiet?.start;
   if (quiet && !quiet.wholeGap && quiet.workUntil !== undefined) breakStart = at < quiet.until ? quiet.workUntil : quiet.until;
   return {
     status: previous.status,
     personal: Boolean(quiet?.personal || previous.visit?.personal),
-    site: quiet?.site ?? previous.visit?.site ?? observation.front.site,
+    site: quiet?.site ?? previous.visit?.site ?? (["category", "skip"].includes(mode) ? "" : observation.front.site),
     app: previous.visit?.app ?? quiet?.workVisits?.at(-1)?.app ?? quiet?.graceVisit?.app,
     focus: focusStatus(),
     offlineClock: previous.offlineClock ?? null,
@@ -288,19 +299,21 @@ async function liveReport(status, edits, currentRows) {
   const payFrom = payRange(at, preferences.pay, preferences.totalsWeeks).from;
   const from = [start, payFrom, yesterday].sort()[0];
   if (pastWork?.from !== from || pastWork.to !== yesterday) {
-    const raw = await sessionsForRange(from, yesterday);
+    const raw = await sessionsForRange(from, today);
     const rows = visibleSessions(raw, edits, from, yesterday).filter(row => !row.personal);
-    pastWork = { from, to: yesterday, rows };
+    const spansToToday = raw.filter(row => !row.personal && row.through === today);
+    pastWork = { from, to: yesterday, rows, spansToToday };
   }
   const todayRows = currentRows ?? visibleSessions(await sessionsForRange(today, today), edits, today, today)
     .filter(row => !row.personal);
-  const goalRows = pastWork.rows.filter(row => row.day >= start).concat(todayRows);
+  const goalRows = pastWork.rows.concat(pastWork.spansToToday, todayRows).filter(row => row.day >= start);
   const goals = { ...workProgress(at, goalRows, preferences), scoped: scopedGoalProgress(at, goalRows, preferences) };
   const pay = calculatePay(at, preferences.pay.enabled ? pastWork.rows.concat(todayRows) : [], preferences);
   const recentBreaks = [];
   for (const rows of [todayRows, pastWork.rows]) {
     for (let i = rows.length - 1; i >= 0 && recentBreaks.length < 20; i--) {
       const row = rows[i];
+      if (!hasTimes(row)) continue;
       if (row.day < yesterday) break;
       if (row.entryStart === undefined && phaseOf(row) !== "work" && row.end <= at) recentBreaks.push(row);
     }
@@ -366,6 +379,7 @@ async function buildEdit(message, edits, at, idleOnly = false) {
     deleted: false, tabTitle: source?.tabTitle,
   });
   if (entry.site !== source?.site) delete entry.tabTitle;
+  if (entry.category) delete entry.hideCategory;
   if (entry.end > at) throw new Error("Choose an end time in the past.");
   if (editConflict(entry, edits)) throw new Error("This time overlaps another manual entry. Edit that entry or choose a different time.");
   return entry;
@@ -387,6 +401,27 @@ function changeSessions(items, idleOnly = false) {
     pastWork = undefined;
     return { count: changes.length };
   });
+}
+
+async function privacyPlan(input) {
+  const [raw, edits] = await Promise.all([allSessions(), allEdits()]);
+  return planPrivacy(raw, edits, preferences, input, Date.now());
+}
+
+async function commitPrivacy(plan) {
+  const ids = new Set(plan.removed.map(row => row.id));
+  let state = previous;
+  if (state && ids.size) {
+    const touched = row => ids.has(row?.id);
+    const quiet = state.quiet;
+    state = { ...state, recentVisits: state.recentVisits?.filter(row => !touched(row)) };
+    if (touched(state.visit)) state.visit = null;
+    if (touched(quiet) || touched(quiet?.graceVisit) || quiet?.workVisits?.some(touched)) state.quiet = null;
+  }
+  await savePrivacyHistory(plan, state);
+  previous = state;
+  pastWork = undefined;
+  return plan.preview;
 }
 
 async function mergeBackup(backup, { syncDevice, restored, checkpoint } = {}) {
@@ -487,6 +522,50 @@ async function checkGoalReminders(at) {
 
 function handleMessage(message) {
   switch (message.type) {
+    case "privacy-preview":
+      return withObservation(undefined, async observation => {
+        await checkpoint(observation);
+        const plan = await privacyPlan(message.input);
+        return { ...plan.preview, ...confirmation.begin(preferences.privacyConfirmation, "cleanup", {
+          input: message.input, stamp: plan.stamp,
+        }) };
+      });
+    case "privacy-confirm":
+      return enqueue(async () => {
+        await initialize();
+        return confirmation.respond(message, preferences.privacyConfirmation);
+      });
+    case "privacy-apply":
+      return enqueue(async () => {
+        await initialize();
+        const { input, stamp } = confirmation.consume(message.id, preferences.privacyConfirmation, "cleanup");
+        const plan = await privacyPlan(input);
+        if (plan.stamp !== stamp) throw new Error("This history changed. Preview it again before applying changes.");
+        return commitPrivacy(plan);
+      });
+    case "privacy-edit-summary":
+      return enqueue(async () => {
+        await initialize();
+        const plan = await privacyPlan({ ...message.input, operation: "edit-summary" });
+        return commitPrivacy(plan);
+      });
+    case "privacy-settings-challenge":
+      return enqueue(async () => {
+        await initialize();
+        return confirmation.begin(preferences.privacyConfirmation, "settings", null);
+      });
+    case "privacy-settings":
+      return enqueue(async () => {
+        await initialize();
+        const config = readPrivacyConfirmation(message.config, true);
+        if (config.length !== preferences.privacyConfirmation.length) {
+          confirmation.consume(message.id, preferences.privacyConfirmation, "settings");
+        }
+        const updated = { ...preferences, privacyConfirmation: config };
+        await saveTracking({ state: previous, changes: [] }, updated);
+        preferences = updated;
+        return { preferences };
+      });
     case "day": {
       const day = isDay(message.day) ? message.day : localDay();
       return report(day, day, true);

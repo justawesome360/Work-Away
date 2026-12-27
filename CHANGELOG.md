@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.6.0
+
+- Add a **Privacy** section with per-site tracking rules for tab titles, website-only and category-only recording, and skipped tracking.
+- Clean up selected history or whole date ranges. Remove specific details, keep untimed totals by website or category, and merge entries into one named summary.
+- Select, edit, reclassify, or delete entries from Timeline. Permanent changes use configurable letter and timed-hold confirmations.
+
 ## 3.5.2
 
 - Open **Daily log** from the Overview header to write a work summary and browse entries by date. Existing day notes appear in the log.

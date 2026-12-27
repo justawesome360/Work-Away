@@ -30,7 +30,7 @@ export const insightViews = { graphs: "Graphs", calendar: "Calendar", totals: "T
 export const accountingViews = { pay: "Pay", patterns: "Patterns", meetings: "Meetings" };
 
 export const sidebarSections = {
-  overview: "Overview", timeline: "Timeline", blocking: "Blocking", insights: "Insights",
+  overview: "Overview", timeline: "Timeline", privacy: "Privacy", blocking: "Blocking", insights: "Insights",
   accounting: "Accounting", widgets: "Widgets", appearance: "Appearance", layout: "Layout",
   backups: "Backups", about: "About", settings: "Settings",
 };

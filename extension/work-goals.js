@@ -1,7 +1,7 @@
 import { minutes } from "./organize.js";
 import { atLocalTime, trackingWindow, upcomingWindows, weekStart } from "./schedule.js";
 import { readTotalsWeeks, totalsWeek } from "./totals-weeks.js";
-import { daysInRange, localDay, offsetDay, phaseOf } from "./tracking.js";
+import { daysInRange, localDay, offsetDay, phaseOf, elapsedOf, throughDay } from "./tracking.js";
 
 // General work goals can include short breaks. Site and category goals always
 // measure active work, even when the two kinds of goals share a report.
@@ -11,10 +11,10 @@ export function workProgress(at, rows, settings) {
   let daily = 0;
   let weekly = 0;
   for (const row of rows) {
-    if (row.personal || row.day < firstDay || row.day > today) continue;
+    if (row.personal || row.day < firstDay || throughDay(row) > today) continue;
     const phase = phaseOf(row);
     if (phase !== "work" && !(settings.goalShortIdle && phase === "pause")) continue;
-    const elapsed = row.end - row.start;
+    const elapsed = elapsedOf(row);
     weekly += elapsed;
     if (row.day === today) daily += elapsed;
   }

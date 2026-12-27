@@ -1,6 +1,6 @@
 import { activityBuckets, categoryKey, matchesBucket, PHASE_LABELS, summarize, workByCategory } from "./analytics.js";
 import { activityScale, bucketName, renderActivityChart } from "./activity-chart.js";
-import { isDay, localDay, offsetDay, phaseOf } from "./tracking.js";
+import { elapsedOf, hasTimes, isDay, localDay, offsetDay, phaseOf, throughDay } from "./tracking.js";
 import { readPreferences, sessionCategory } from "./preferences.js";
 import { backupIsDue, byId, calendarTime, copyHoursField, dateLabel, decimalHours, deviceTheme, download, duration, element, idleCountsAsWork, overrideAction, rangeLabel, send, siteMark, symbol, timeLabel, timerStatus } from "./view.js";
 import { bindReportingSettings } from "./dashboard-settings.js";
@@ -33,10 +33,12 @@ import { bindCalls } from "./calls.js";
 import { bindBlocking } from "./blocking/dashboard.js";
 import { bindPanelDisclosures } from "./panel-disclosures.js";
 import { bindSettingsSaveBar } from "./settings-save-bar.js";
+import { bindPrivacy } from "./privacy-ui.js";
+import { sessionReference } from "./privacy-history.js";
 
 const PAGE_SIZE = 30;
 const headings = { overview: "Overview", timeline: "Timeline", ...insightViews, ...accountingViews,
-  widgets: "Widgets", blocking: "Blocking",
+  widgets: "Widgets", blocking: "Blocking", privacy: "Privacy",
   appearance: "Appearance", layout: "Layout", backups: "Backups", settings: "Settings", about: "About" };
 const pageDescriptions = {
   pay: "Estimated gross earnings and submitted timesheets",
@@ -44,6 +46,7 @@ const pageDescriptions = {
   meetings: "Review time away and match calls to your calendar",
   widgets: "Add widgets to the dashboard or toolbar popup",
   blocking: "Website limits, schedules, and editing locks",
+  privacy: "Site tracking rules and stored history",
   totals: "Grouped hours for your spreadsheet",
   appearance: "Themes, colors, and glass finishes",
   layout: "Arrange the sidebar and dashboard, style panels, and manage saved layouts",
@@ -102,6 +105,7 @@ let sessions = [];
 let timelineSessions = [];
 let notes = [];
 let filtered = [];
+const timelineSelection = new Set();
 let chartFilter = null;
 let selectedSite = "";
 let pageIndex = 0;
@@ -116,6 +120,11 @@ let paintedIdleLimits;
 let paintedOfflineAutoStop;
 const renderReportingSettings = bindReportingSettings(applyPreferences, settingsSave);
 const renderWorkflowSettings = bindWorkflowSettings(applyPreferences, load, settingsSave);
+const privacy = bindPrivacy({ applyPreferences, reload: load, settingsSave, onCleanup() {
+  timelineSelection.clear();
+  if (page === "timeline") renderTimeline();
+  notice("History updated.");
+} });
 const renderExtraReports = bindExtraReports(showTimeline);
 const renderFocus = bindFocusTimer(refreshStatus);
 const renderOfflineClock = bindOfflineClock(load);
@@ -299,6 +308,7 @@ function renderPreferences() {
   byId("excluded-domains").replaceChildren(...chips);
   renderReportingSettings(preferences);
   renderWorkflowSettings(preferences);
+  privacy.render(preferences);
 }
 
 function renderLiveStatus(data) {
@@ -411,6 +421,7 @@ function renderRangeControls() {
 }
 
 function setRange(first, last, mode) {
+  if (from !== first || to !== last) timelineSelection.clear();
   from = first;
   to = last;
   preset = mode;
@@ -526,12 +537,13 @@ function renderChart(rows, select) {
 
 function sessionRow(row, editable = false) {
   const phase = phaseOf(row);
+  const timed = hasTimes(row);
   const tr = document.createElement("tr");
   const identity = element("td", "session-identity");
   const content = element("div", "session-content");
   let name = row.label || row.breakType || PHASE_LABELS[phase];
   if (phase === "work") {
-    name = row.label || row.site || row.app || (row.personal ? "Personal time" : "Offline work");
+    name = row.label || row.site || row.app || row.category || (row.personal ? "Personal time" : "Active work");
     if (row.site) content.append(siteMark(row.site));
     else {
       const badge = element("span", "phase-icon work");
@@ -562,7 +574,8 @@ function sessionRow(row, editable = false) {
     site.title = row.site;
     meta.append(site);
   }
-  if (category) meta.append(element("span", "category-tag", category));
+  if (category && category !== name) meta.append(element("span", "category-tag", category));
+  if (!timed) meta.append(element("span", "category-tag", "No time log present"));
   if (row.project) meta.append(element("span", "category-tag", row.project));
   for (const tag of row.tags ?? []) meta.append(element("span", "session-tag", tag));
   if (meta.childNodes.length) details.append(meta);
@@ -575,19 +588,49 @@ function sessionRow(row, editable = false) {
   identity.append(content);
   tr.append(
     identity,
-    element("td", "session-date", dateLabel(row.day)),
-    element("td", "session-time", `${timeLabel(row.start)} – ${timeLabel(row.end)}`),
-    element("td", "right duration", duration(row.end - row.start, true)),
+    element("td", "session-date", row.through ? rangeLabel(row.day, row.through) : dateLabel(row.day)),
+    element("td", "session-time", timed ? `${timeLabel(row.start)} – ${timeLabel(row.end)}` : ""),
+    element("td", "right duration", duration(elapsedOf(row), true)),
   );
   if (editable) {
     const cell = element("td", "session-edit");
     const button = element("button", "icon-button subtle");
     button.type = "button";
     button.title = "Edit entry";
-    button.setAttribute("aria-label", "Edit " + name + " at " + timeLabel(row.start));
+    button.setAttribute("aria-label", "Edit " + name + (timed ? " at " + timeLabel(row.start) : ""));
     button.append(symbol("edit"));
     button.addEventListener("click", () => openEntry(row, row.day));
-    cell.append(button);
+    const actions = element("div", "timeline-row-actions");
+    const ref = sessionReference(row);
+    const select = element("input");
+    select.type = "checkbox";
+    select.checked = timelineSelection.has(ref);
+    select.setAttribute("aria-label", `Select ${name} on ${dateLabel(row.day)}`);
+    select.addEventListener("change", () => {
+      if (select.checked) timelineSelection.add(ref);
+      else timelineSelection.delete(ref);
+      showTimelineSelection();
+    });
+    const menu = element("details", "timeline-privacy-menu");
+    const trigger = element("summary", "button subtle small", "Actions");
+    trigger.setAttribute("aria-label", "Privacy actions for " + name);
+    menu.append(trigger);
+    for (const [kind, label] of [["pause", "Short idle"], ["idle", "Long idle"], ["delete", "Delete"]]) {
+      const item = element("button", "button subtle small", label);
+      item.type = "button";
+      item.addEventListener("click", async () => {
+        menu.open = false;
+        try {
+          await privacy.review({ refs: [ref], from: row.day, to: throughDay(row),
+            operation: kind === "delete" ? "delete" : "idle", kind });
+        } catch (error) {
+          notice(error.message, true);
+        }
+      });
+      menu.append(item);
+    }
+    actions.append(select, button, menu);
+    cell.append(actions);
     tr.append(cell);
   }
   return tr;
@@ -742,6 +785,11 @@ function renderTimeline() {
   timelineMatch.querySelector('option[value="title"]').disabled = !preferences.showTabTitles;
   if (!preferences.showTabTitles && timelineMatch.value === "title") timelineMatch.value = "site";
   filtered = matchingTimelineRows();
+  if (timelineSelection.size) {
+    const available = new Set(timelineSessions.map(sessionReference));
+    for (const ref of timelineSelection) if (!available.has(ref)) timelineSelection.delete(ref);
+  }
+  showTimelineSelection();
   renderTimelineSummary();
   sortTimeline(filtered, timelineSort);
   const entries = combineSessions.checked
@@ -767,8 +815,24 @@ function renderTimeline() {
   byId("previous-page").disabled = pageIndex === 0;
   byId("next-page").disabled = pageIndex === pages - 1;
   byId("page-counter").textContent = `Page ${pageIndex + 1} of ${pages}`;
-  byId("review-idle").disabled = !filtered.some(row => phaseOf(row) !== "work");
+  byId("review-idle").disabled = !filtered.some(row => hasTimes(row) && phaseOf(row) !== "work");
 }
+
+function showTimelineSelection() {
+  const count = timelineSelection.size;
+  const button = byId("timeline-privacy-selected");
+  button.hidden = byId("timeline-clear-selection").hidden = !count;
+  button.textContent = `Privacy actions for ${count} selected`;
+}
+
+byId("timeline-privacy-selected").addEventListener("click", () => {
+  privacy.select({ from, to, refs: [...timelineSelection] });
+  location.hash = "#privacy-history";
+});
+byId("timeline-clear-selection").addEventListener("click", () => {
+  timelineSelection.clear();
+  renderTimeline();
+});
 
 function showTimeline({ site = "", bucket, phases = chartPhases, category = "", phase = "all", selection, scope } = {}) {
   pageIndex = 0;

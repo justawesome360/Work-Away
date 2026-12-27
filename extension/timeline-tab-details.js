@@ -1,4 +1,5 @@
-import { dateLabel, duration, element, symbol, timeLabel } from "./view.js";
+import { dateLabel, duration, element, rangeLabel, symbol, timeLabel } from "./view.js";
+import { elapsedOf, hasTimes } from "./tracking.js";
 
 function positionDetails(popup, trigger) {
   const margin = 8;
@@ -37,9 +38,9 @@ export function tabDetails(row, activity, category) {
   const fields = [
     ["Website", row.site],
     ["Activity", activity],
-    ["Date", dateLabel(row.day)],
-    ["Time", `${timeLabel(row.start)} – ${timeLabel(row.end)}`],
-    ["Duration", duration(row.end - row.start, true)],
+    ["Date", row.through ? rangeLabel(row.day, row.through) : dateLabel(row.day)],
+    ["Time", hasTimes(row) ? `${timeLabel(row.start)} – ${timeLabel(row.end)}` : "No time log present"],
+    ["Duration", duration(elapsedOf(row), true)],
   ];
   if (category) fields.push(["Category", category]);
   for (const [name, value] of fields) {

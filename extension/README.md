@@ -78,6 +78,16 @@ Search across websites, desktop apps, categories, labels, projects, tags, break 
 
 Sort Timeline by newest, oldest, shortest, longest, or website name in either direction. Turn on **Combine website sessions** and choose whether to match by website or by website and tab title. Each group shows the sum of the matching sessions. Expand a group to see and edit its individual entries.
 
+### Privacy controls
+
+Open **Privacy → Site tracking** to hide tab titles, record a website alone, record only its category, or skip tracking for that site. A rule also applies to subdomains, and a more specific rule takes precedence. Category-only activity uses the site's assigned category or the override you enter.
+
+Use **Privacy → History cleanup** to preview changes for a date range or all saved dates. Filter by websites or category, or select specific rows in **Timeline** and choose **Privacy actions for selection**. You can remove titles, exact times, and entry details independently, keep only a website or category, group matching totals, or combine the selection into a single named entry. The **Actions** menu on each Timeline row can replace it with Short idle or Long idle or delete it. Click **Edit** to change the entry's details.
+
+Untimed entries show **No time log present** below the timed rows. View a range covering the whole date span to see a multi-day total. Hourly charts use timed entries. Pay estimates use dated entries and daily totals with an identifiable pay date.
+
+Cleanup confirmation uses a random letter code followed by two five-second holds by default. Change the code length, hold duration, and number of holds in **Privacy → Cleanup confirmation**. Changing the length requires entering a code at the current length first. A history backup can be downloaded from the preview before applying the changes. Copies made before cleanup keep their original details.
+
 In **Timeline**, select **Day**, **Week**, **Month**, or **Year** and use the arrows or date field to browse periods. Week follows your **Totals → Week starts** settings. Current periods show activity through today. Choose **Last X days** for a rolling range that includes today or **Custom range** to choose both dates.
 
 In **Settings → Reporting**, assign a category to a website and its subdomains. A specific website rule takes priority over a broader one. A category on an individual entry overrides its website rule. The dashboard shows active work by category.
@@ -266,7 +276,7 @@ The Calendar week follows **Insights → Totals → Week starts**, including sho
 
 **Focus timer** on Overview runs alongside automatic tracking. Set the focus and break lengths, choose whether a break starts automatically, and optionally enable notifications. Use **Pause timer**, **Resume timer**, or **+5 min** during a focus session or break. Pausing the countdown keeps your remaining time and lets activity tracking continue. The popup shows the countdown and its paused state.
 
-In **Settings → Tracking**, add separate tracking windows for individual days, including split and overnight shifts. Named break thresholds label recorded breaks based on their duration. **Website title privacy** omits titles for future sessions on chosen domains and subdomains.
+In **Settings → Tracking**, add separate tracking windows for individual days, including split and overnight shifts. Named break thresholds label recorded breaks based on their duration. Use **Privacy → Site tracking** to omit titles or other details for future sessions on chosen websites.
 
 In **Settings → Rules and goals**, combine a website, URL path text, and tab title text to assign categories, projects, and tags to new sessions. Rules run in the order shown. The first matching category or project wins and matching tags are combined. The URL path is used for matching in memory. Title matching follows your recording and per-site privacy settings. Add daily or weekly targets or limits for websites and categories, with optional notifications.
 

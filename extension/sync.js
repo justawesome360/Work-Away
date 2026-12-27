@@ -68,6 +68,7 @@ function withoutTitle(row) {
 }
 
 function localParts(row, device) {
+  if (row.durationMs !== undefined) return [{ ...row, syncSource: device }];
   const parts = [];
   for (let day = localDay(row.start), at = row.start; at < row.end; day = offsetDay(day, 1)) {
     const next = Math.min(row.end, Date.parse(offsetDay(day, 1) + "T00:00:00"));
@@ -109,8 +110,9 @@ export async function exchangeHistory(setup, { sessions, edits, categories, note
     return response;
   }
   const includeTitle = titles ? row => row : withoutTitle;
+  // Keep the v3 envelope accepted by existing sync servers.
   const snapshot = makeBackup(sessions.filter(row => !row.syncSource).map(includeTitle),
-    edits.map(includeTitle), categories, notes);
+    edits.map(includeTitle), categories, notes, { sync: true });
   // The same history has the same server revision after a retry.
   delete snapshot.createdAt;
   const upload = new Blob([JSON.stringify(snapshot)]);

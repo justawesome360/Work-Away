@@ -2,7 +2,7 @@ import { backupParts, blockingFromBackup } from "./backup-files.js";
 import { readBackup } from "./backup.js";
 import { readBlockingBackup } from "./blocking/backup.js";
 import { readSettingsFile } from "./settings-file.js";
-import { localDay } from "./tracking.js";
+import { localDay, throughDay } from "./tracking.js";
 import { byId, deviceTheme, download, element, rangeLabel, send } from "./view.js";
 
 const modes = {
@@ -73,7 +73,7 @@ async function describeBackup(parts) {
       if (!first || day < first) first = day;
       if (!last || day > last) last = day;
     }
-    for (const row of sessions) include(row.day);
+    for (const row of sessions) { include(row.day); include(throughDay(row)); }
     for (const row of edits) {
       if (row.deleted) continue;
       include(localDay(row.start));

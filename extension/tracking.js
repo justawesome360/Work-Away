@@ -47,6 +47,10 @@ export function phaseOf(session) {
   return session.kind ?? "work";
 }
 
+export const hasTimes = row => row.durationMs === undefined;
+export const elapsedOf = row => row.durationMs ?? row.end - row.start;
+export const throughDay = row => row.through ?? row.day;
+
 function updateSegment(changes, segment, previousEnd, end) {
   if (previousEnd === end) return;
   const lastDay = localDay(Math.max(previousEnd, end) - 1);
@@ -70,6 +74,8 @@ function addBreak(changes, quiet, kind, start, end, id = quiet.id) {
   if (end <= start) return;
   const breakType = breakTypeAt(quiet.tiers, end - start);
   updateSegment(changes, { site: quiet.site, start, id, kind, ...(breakType ? { breakType } : {}),
+    ...(quiet.category ? { category: quiet.category } : {}),
+    ...(quiet.hideCategory ? { hideCategory: true } : {}),
     ...(quiet.personal ? { personal: true } : {}) }, start, end);
 }
 
@@ -129,6 +135,8 @@ export function advance(previous, sample, browserId) {
     const origin = earlierVisits.find(visit => visit.end > start) ?? working;
     quiet = {
       start, until: start + pauseMinutes * 60_000, site: origin.site, wholeGap: true,
+      ...(origin.category ? { category: origin.category } : {}),
+      ...(origin.hideCategory ? { hideCategory: true } : {}),
       ...(origin.personal ? { personal: true } : {}),
       ...(idleGraceMinutes ? { workUntil, workVisits: [...earlierVisits, working] } : {}),
       ...(idleMaxMinutes ? { skipAt: start + idleMaxMinutes * 60_000 } : {}),

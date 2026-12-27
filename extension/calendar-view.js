@@ -1,6 +1,6 @@
 import { PHASE_LABELS, summarize } from "./analytics.js";
 import { FIRST_DAY, readTotalsWeeks, shiftDate, totalsWeek } from "./totals-weeks.js";
-import { daysInRange, isDay, localDay, monthEnd, offsetDay, phaseOf } from "./tracking.js";
+import { daysInRange, elapsedOf, hasTimes, isDay, localDay, monthEnd, offsetDay, phaseOf } from "./tracking.js";
 import { byId, dateLabel, duration, element, rangeLabel, send, timeLabel } from "./view.js";
 
 const shortMonth = new Intl.DateTimeFormat(undefined, { month: "short" });
@@ -31,7 +31,7 @@ function dailyActivity(sessions) {
   const totals = new Map();
   for (const row of sessions) {
     const day = totals.get(row.day) ?? { work: 0, pause: 0, idle: 0 };
-    day[phaseOf(row)] += row.end - row.start;
+    if (!row.through) day[phaseOf(row)] += elapsedOf(row);
     totals.set(row.day, day);
   }
   return totals;
@@ -76,7 +76,7 @@ function weekGrid(from, to, sessions, notes, openDay, openEntry, openNote) {
     const start = Date.parse(day + "T00:00:00");
     const span = Date.parse(offsetDay(day, 1) + "T00:00:00") - start;
     // Short sessions are still available through the full day’s Timeline.
-    for (const row of sessions.filter(item => item.day === day)) {
+    for (const row of sessions.filter(item => item.day === day && hasTimes(item))) {
       const phase = phaseOf(row);
       const label = row.label || row.breakType || row.site || row.app || PHASE_LABELS[phase];
       const block = element("button", `calendar-session ${phase}`, label);

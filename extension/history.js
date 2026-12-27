@@ -170,11 +170,30 @@ export async function saveEdits(entries) {
   await saved;
 }
 
+export async function savePrivacyHistory(plan, state) {
+  const transaction = await startTransaction(["sessions", "edits", "tracking"], "readwrite");
+  const done = transactionDone(transaction);
+  const sessions = transaction.objectStore("sessions");
+  const edits = transaction.objectStore("edits");
+  const tracker = transaction.objectStore("tracking");
+  for (const row of plan.removed) sessions.delete([row.day, row.id]);
+  for (const row of plan.added) sessions.put(row);
+  for (const row of plan.edits) edits.put(row);
+  if (state) tracker.put(state, "state");
+  const imported = plan.removed.filter(row => row.syncSource).map(row => row.id);
+  if (imported.length) {
+    const request = tracker.get("privacy-removed-sync-ids");
+    request.onsuccess = () => tracker.put([...new Set([...(request.result ?? []), ...imported])], "privacy-removed-sync-ids");
+  }
+  await done;
+}
+
 export async function mergeHistory(incoming, liveIds, edits, preferences, notes, { syncDevice, checkpoint, personalization } = {}) {
   const transaction = await startTransaction(["sessions", "edits", "tracking"], "readwrite");
   const done = transactionDone(transaction);
   const store = transaction.objectStore("sessions");
   const tracker = transaction.objectStore("tracking");
+  const suppressed = syncDevice && tracker.get("privacy-removed-sync-ids");
   if (checkpoint) writeCheckpoint(tracker, store, checkpoint);
   const request = store.getAll();
   const editStore = transaction.objectStore("edits");
@@ -194,7 +213,9 @@ export async function mergeHistory(incoming, liveIds, edits, preferences, notes,
         if (row.syncSource === syncDevice && !fromDevice.has(key(row))) store.delete([row.day, row.id]);
       }
     }
+    const removed = new Set(suppressed?.result);
     for (const session of incoming) {
+      if (removed.has(session.id)) continue;
       const id = key(session);
       const saved = existing.get(id);
       if (!saved) {

@@ -1,6 +1,6 @@
 import { categoryKey } from "./analytics.js";
 import { sessionCategory } from "./preferences.js";
-import { phaseOf } from "./tracking.js";
+import { phaseOf, elapsedOf } from "./tracking.js";
 import { byId } from "./view.js";
 
 const groupLabels = { sites: "website", categories: "category", titles: "tab title" };
@@ -39,7 +39,7 @@ export function createChartGroups(sessions, preferences) {
         },
       };
       group.rows.push(row);
-      group.elapsed += row.end - row.start;
+      group.elapsed += elapsedOf(row);
       records.set(key, group);
     }
     const choices = [...records.values()].sort((a, b) => b.elapsed - a.elapsed || a.name.localeCompare(b.name));

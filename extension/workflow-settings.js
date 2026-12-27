@@ -81,15 +81,6 @@ export function bindWorkflowSettings(apply, reload, settingsSave) {
     return true;
   });
 
-  byId("title-privacy-form").addEventListener("submit", async event => {
-    event.preventDefault();
-    const site = hostFromInput(value("title-privacy-host"));
-    if (!site) return feedback("title-privacy-feedback", "Enter a website such as example.com.", true);
-    if (await change("titlePrivacy", [...settings.titlePrivacy, site], "title-privacy-feedback", "Website saved.")) {
-      byId("title-privacy-host").value = "";
-    }
-  });
-
   byId("goal-period").addEventListener("change", () => {
     byId("goal-minutes").max = byId("goal-period").value === "week" ? 10080 : 1440;
   });
@@ -214,8 +205,6 @@ export function bindWorkflowSettings(apply, reload, settingsSave) {
     list("breakTiers", "break-tiers", (tier, index) =>
       item(`${tier.name} · ${tier.minutes} min and up`, [action("Remove", () => change("breakTiers",
         settings.breakTiers.filter((_, i) => i !== index), "break-tier-feedback", "Break type removed."))]));
-    list("titlePrivacy", "title-privacy-list", site => item(site, [action("Remove", () => change("titlePrivacy",
-      settings.titlePrivacy.filter(item => item !== site), "title-privacy-feedback", "Website removed."))]));
     list("scopedGoals", "scoped-goals", (goal, index) => item(
       `${goal.name} · ${goal.minutes} min per ${goal.period} · ${goal.limit ? "limit" : "target"}${goal.remind ? " · alert" : ""}`,
       [action("Remove", () => change("scopedGoals",

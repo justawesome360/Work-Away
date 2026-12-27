@@ -3,6 +3,7 @@ import { matchesHost, readBreakTiers, readLabels, shortText } from "./organize.j
 import { isDay, localDay } from "./tracking.js";
 import { readTotalsWeeks } from "./totals-weeks.js";
 import { readPay } from "./pay.js";
+import { readPrivacyConfirmation } from "./privacy-options.js";
 
 export const MAX_PAUSE_MINUTES = 60;
 export const THEMES = ["system", "light", "dark"];
@@ -41,8 +42,26 @@ export function readCategoryRules(saved) {
 }
 
 export function sessionCategory(session, rules = []) {
+  if (session.hideCategory) return "";
   return session.category || rules.find(rule =>
     matchesHost(session.site, rule.site))?.name || "";
+}
+
+const privacyModes = ["titles", "domain", "category", "skip"];
+
+function readSitePrivacy(value, legacy = []) {
+  const rules = new Map();
+  for (const rule of Array.isArray(value) ? value : legacy.map(site => ({ site, mode: "titles" }))) {
+    const site = hostFromInput(rule?.site);
+    if (!site || !privacyModes.includes(rule.mode)) continue;
+    const category = rule.mode === "category" ? categoryName(rule.category) : "";
+    rules.set(site, { site, mode: rule.mode, ...(category ? { category } : {}) });
+  }
+  return [...rules.values()].sort((a, b) => b.site.length - a.site.length || a.site.localeCompare(b.site));
+}
+
+export function sitePrivacyFor(site, rules) {
+  return rules.find(rule => matchesHost(site, rule.site));
 }
 
 function readSchedule(value) {
@@ -130,6 +149,8 @@ export function readPreferences(saved = {}) {
     pay: readPay(saved.pay),
     titlePrivacy: Array.isArray(saved.titlePrivacy)
       ? [...new Set(saved.titlePrivacy.map(hostFromInput).filter(Boolean))] : [],
+    sitePrivacy: readSitePrivacy(saved.sitePrivacy, Array.isArray(saved.titlePrivacy) ? saved.titlePrivacy : []),
+    privacyConfirmation: readPrivacyConfirmation(saved.privacyConfirmation),
     breakTiers: readBreakTiers(saved.breakTiers),
     rules: readRules(saved.rules),
     scopedGoals: readScopedGoals(saved.scopedGoals),
@@ -144,16 +165,26 @@ export function readPreferences(saved = {}) {
 export function changePreferences(current, patch, at = Date.now()) {
   if (patch.expected) {
     const { key, value } = patch.expected;
-    if (!["rules", "breakTiers", "titlePrivacy", "scopedGoals", "pay"].includes(key) ||
+    if (!["rules", "breakTiers", "titlePrivacy", "sitePrivacy", "scopedGoals", "pay"].includes(key) ||
         JSON.stringify(current[key]) !== JSON.stringify(value)) {
       throw new Error("These settings changed in another window. Refresh and try again.");
     }
   }
   const next = readPreferences({
     ...current, ...patch, excluded: current.excluded, categories: current.categories,
+    privacyConfirmation: current.privacyConfirmation,
     overrideUntil: current.overrideUntil,
     backupReminder: current.backupReminder,
   });
+  if (patch.setSitePrivacy !== undefined) {
+    const [rule] = readSitePrivacy([patch.setSitePrivacy]);
+    if (!rule) throw new Error("Enter a valid website and choose how to track it.");
+    next.sitePrivacy = readSitePrivacy([...next.sitePrivacy, rule]);
+  }
+  if (patch.removeSitePrivacy !== undefined) next.sitePrivacy = next.sitePrivacy.filter(rule => rule.site !== patch.removeSitePrivacy);
+  if (patch.setSitePrivacy !== undefined || patch.removeSitePrivacy !== undefined) {
+    next.titlePrivacy = next.sitePrivacy.filter(rule => rule.mode === "titles").map(rule => rule.site);
+  }
   if (patch.paused === true && patch.pausedUntil === undefined) next.pausedUntil = 0;
   if (patch.pausedUntil && (!next.pausedUntil || next.pausedUntil <= at)) {
     throw new Error("Choose a future time to resume tracking.");

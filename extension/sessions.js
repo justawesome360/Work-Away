@@ -1,6 +1,6 @@
 import { readLabels } from "./organize.js";
 import { categoryName, hostFromInput } from "./preferences.js";
-import { isDay, localDay, offsetDay, readTabTitle } from "./tracking.js";
+import { hasTimes, isDay, localDay, offsetDay, readTabTitle, throughDay } from "./tracking.js";
 
 export const validId = value => typeof value === "string" && /^[a-z0-9_-]{1,128}$/i.test(value);
 const validTime = time => Number.isSafeInteger(time) && isDay(localDay(time));
@@ -29,7 +29,7 @@ export function readEdit(value) {
   if (value.site != null && (typeof value.site !== "string" || (value.site.trim() && !site))) {
     throw new Error("Enter a website such as example.com or leave it blank.");
   }
-  const tabTitle = kind === "work" && site && value.origin ? readTabTitle(value.tabTitle) : undefined;
+  const tabTitle = kind === "work" && site ? readTabTitle(value.tabTitle) : undefined;
   return {
     id, updatedAt, start, end, kind, site,
     ...readLabels(value),
@@ -54,7 +54,7 @@ export function removeRanges(row, ranges) {
   return fragments;
 }
 
-function partsByDay(entry, from, to) {
+export function partsByDay(entry, from, to) {
   const parts = [];
   const firstDay = localDay(entry.start);
   const lastDay = localDay(entry.end - 1);
@@ -94,6 +94,11 @@ export function mergeEdits(saved, incoming) {
 }
 
 export function visibleSessions(raw, edits, from, to) {
+  const summaries = raw.filter(row => !hasTimes(row) && row.day >= from && throughDay(row) <= to);
+  return [...timedSessions(raw.filter(hasTimes), edits, from, to), ...summaries];
+}
+
+function timedSessions(raw, edits, from, to) {
   const entries = edits.filter(entry => !entry.deleted);
   if (!entries.length) return collapseOverlaps(raw);
   const replacements = new Map();
@@ -123,6 +128,19 @@ export function visibleSessions(raw, edits, from, to) {
     rows.push(...removeRanges(row, ranges));
   }
   return collapseOverlaps(rows);
+}
+
+export function readSummary(value) {
+  const { id, day, through, durationMs, kind, site = "" } = value;
+  if (!validId(id) || !isDay(day) || (through !== undefined && (!isDay(through) || through < day))
+      || !Number.isSafeInteger(durationMs) || durationMs <= 0 || !["work", "pause", "idle"].includes(kind)
+      || typeof site !== "string" || (site && hostFromInput(site) !== site)) {
+    throw new Error("Invalid untimed history entry.");
+  }
+  const tabTitle = site && kind === "work" ? readTabTitle(value.tabTitle) : undefined;
+  return { id, day, ...(through && through !== day ? { through } : {}), durationMs, kind, site,
+    ...readLabels(value), label: textField(value.label, 100), note: textField(value.note, 1000),
+    ...(tabTitle ? { tabTitle } : {}), ...(validId(value.syncSource) ? { syncSource: value.syncSource } : {}) };
 }
 
 // Keep manual corrections first. Active work wins over simultaneous personal

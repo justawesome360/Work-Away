@@ -1,5 +1,5 @@
 import { FIRST_DAY, readTotalsWeeks, shiftDate, totalsWeek } from "./totals-weeks.js";
-import { daysInRange, isDay, localDay, offsetDay, phaseOf } from "./tracking.js";
+import { daysInRange, elapsedOf, isDay, localDay, offsetDay, phaseOf } from "./tracking.js";
 import { byId, copyHoursField, decimalHours, duration, element, rangeLabel, send } from "./view.js";
 
 const dayFormat = new Intl.DateTimeFormat(undefined, { weekday: "short", month: "short", day: "numeric" });
@@ -40,10 +40,11 @@ function summarizePeriod(sessions, unit, weeks) {
       groupKeys.set(row.day, key);
     }
     const phase = phaseOf(row);
-    const elapsed = row.end - row.start;
+    const elapsed = elapsedOf(row);
+    totals[phase] += elapsed;
+    if (row.through && periodStart(row.through, unit, weeks) !== key) continue;
     const group = groups.get(key) ?? { ...zeroTime };
     group[phase] += elapsed;
-    totals[phase] += elapsed;
     groups.set(key, group);
   }
   return { totals, groups };

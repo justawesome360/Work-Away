@@ -1,5 +1,5 @@
 import { hourlySlices } from "./analytics.js";
-import { phaseOf } from "./tracking.js";
+import { elapsedOf, hasTimes, phaseOf } from "./tracking.js";
 
 export const weekdayOf = day => new Date(day + "T12:00:00Z").getUTCDay();
 
@@ -14,11 +14,12 @@ export function activeHours(sessions) {
 
 export function rankTabTitles(sessions) {
   const titles = new Map();
-  for (const { tabTitle, site, start, end } of sessions) {
+  for (const row of sessions) {
+    const { tabTitle, site } = row;
     if (!tabTitle) continue;
     const key = JSON.stringify([site, tabTitle]);
     const group = titles.get(key) ?? { name: tabTitle, site, elapsed: 0 };
-    group.elapsed += end - start;
+    group.elapsed += elapsedOf(row);
     titles.set(key, group);
   }
   return [...titles.values()].sort((a, b) => b.elapsed - a.elapsed || a.name.localeCompare(b.name));
@@ -34,13 +35,13 @@ const lengthBins = [
 ];
 
 export function matchesLength(row, bin) {
-  const elapsed = row.end - row.start;
+  const elapsed = elapsedOf(row);
   return bin.from <= elapsed && elapsed < bin.to;
 }
 
 export function sessionLengths(sessions) {
   const bins = lengthBins.map(bin => ({ ...bin, count: 0 }));
-  for (const row of sessions) bins.find(bin => matchesLength(row, bin)).count += 1;
+  for (const row of sessions.filter(hasTimes)) bins.find(bin => matchesLength(row, bin)).count += 1;
   return bins;
 }
 
@@ -53,7 +54,7 @@ export function leadingGroups(groups, limit, other) {
 }
 
 export function sessionsOnDay(sessions, day) {
-  const rows = sessions.filter(row => row.day === day);
+  const rows = sessions.filter(row => row.day === day && hasTimes(row));
   const lanes = { work: [], pause: [], idle: [] };
   let end = -Infinity;
   for (const row of rows) {

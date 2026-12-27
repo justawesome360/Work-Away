@@ -1,6 +1,6 @@
 import { hourlySlices } from "./analytics.js";
 import { minutes } from "./organize.js";
-import { localDay, offsetDay, phaseOf } from "./tracking.js";
+import { elapsedOf, hasTimes, localDay, offsetDay, phaseOf, throughDay } from "./tracking.js";
 
 // Reports supply the effective timeline in chronological order, after edits
 // and overlapping device activity have been resolved.
@@ -8,6 +8,7 @@ export function productivityPatterns(rows) {
   const hours = Array(24).fill(0);
   let active = 0;
   let web = 0;
+  let timed = 0;
   let switches = 0;
   let blocks = 0;
   let longest = 0;
@@ -18,8 +19,10 @@ export function productivityPatterns(rows) {
       previous = undefined;
       continue;
     }
-    const elapsed = row.end - row.start;
+    const elapsed = elapsedOf(row);
     active += elapsed;
+    if (!hasTimes(row)) continue;
+    timed += elapsed;
     if (row.site) web += elapsed;
     if (previous?.end !== row.start) {
       blocks += 1;
@@ -34,7 +37,7 @@ export function productivityPatterns(rows) {
   }
   return {
     hours, active, web, switches, blocks, longest,
-    average: blocks ? active / blocks : 0,
+    average: blocks ? timed / blocks : 0,
     perHour: web ? switches * 60 * minutes / web : 0,
   };
 }
@@ -68,9 +71,9 @@ export function idlePreview(rows, limits, from, to) {
     if (row.personal) continue;
     const phase = phaseOf(row);
     const day = row.day ?? localDay(row.start);
-    const counted = day >= from && day <= to ? row.end - row.start : 0;
+    const counted = day >= from && throughDay(row) <= to ? elapsedOf(row) : 0;
     recorded[phase] += counted;
-    if (phase === "work" || row.entryStart !== undefined) {
+    if (phase === "work" || !hasTimes(row) || row.entryStart !== undefined) {
       simulated[phase] += counted;
       continue;
     }

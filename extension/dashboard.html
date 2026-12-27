@@ -49,6 +49,7 @@
       <nav class="navigation" id="sidebar-navigation" aria-label="Dashboard">
         <a href="#overview" data-page="overview" aria-current="page"><span class="icon" aria-hidden="true">bar_chart</span>Overview</a>
         <a href="#timeline" data-page="timeline"><span class="icon" aria-hidden="true">history</span>Timeline</a>
+        <a href="#privacy" data-page="privacy"><span class="icon" aria-hidden="true">shield</span>Privacy</a>
         <a href="#blocking" data-page="blocking">
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/>
@@ -176,6 +177,97 @@
     </div>
 
     <p class="notice daily-note" id="range-note" hidden></p>
+    <section class="settings-grid" id="privacy-panel" hidden aria-label="Privacy">
+      <section class="card settings-card" id="site-privacy" data-page-section="Site tracking">
+        <header class="card-header"><h2>Site tracking</h2></header>
+        <p class="field-help">Choose what to record on a website and its subdomains. The most specific rule applies. For saved activity, use History cleanup.</p>
+        <form class="settings-block" id="site-privacy-form">
+          <div class="form-fields">
+            <label>Website<input id="privacy-site" type="text" placeholder="example.com" required></label>
+            <label>Record<select id="privacy-mode">
+              <option value="titles">Hide tab titles</option><option value="domain">Website only</option>
+              <option value="category">Category only</option><option value="skip">Skip tracking</option>
+            </select></label>
+            <label id="privacy-site-category-field" hidden>Category override<input id="privacy-site-category" maxlength="64" list="category-names" placeholder="Use the assigned category"></label>
+          </div>
+          <div class="input-actions">
+            <button class="button primary" type="submit">Save site rule</button>
+            <button class="button subtle" id="privacy-site-cancel" type="button" hidden>Cancel</button>
+            <span class="save-feedback" id="privacy-site-feedback" role="status"></span>
+          </div>
+        </form>
+        <ul class="settings-list" id="privacy-site-rules"></ul>
+      </section>
+      <section class="card settings-card" id="privacy-history" data-page-section="History cleanup">
+        <header class="card-header"><h2>History cleanup</h2></header>
+        <form class="settings-block" id="privacy-history-form">
+          <div id="privacy-range-fields" class="settings-block">
+            <label class="check-label"><input id="privacy-all-dates" type="checkbox">All saved dates</label>
+            <div class="form-fields">
+            <label>From<input id="privacy-from" type="date" required></label>
+            <label>Through<input id="privacy-to" type="date" required></label>
+            <label>Websites <small>Optional</small><input id="privacy-sites" placeholder="example.com, example.net"></label>
+            <label>Category <small>Optional</small><input id="privacy-category" list="category-names" maxlength="64"></label>
+            </div>
+          </div>
+          <div class="input-actions" id="privacy-selection" hidden>
+            <strong id="privacy-selection-count"></strong><button class="button subtle small" id="privacy-clear-selection" type="button">Use date range</button>
+          </div>
+          <div class="form-fields">
+            <label>Action<select id="privacy-operation">
+              <option value="reduce">Reduce detail</option><option value="combine">Combine into one entry</option>
+              <option value="pause">Replace with Short idle</option><option value="idle">Replace with Long idle</option>
+              <option value="delete">Delete entries</option>
+            </select></label>
+          </div>
+          <fieldset class="settings-block" id="privacy-reduce-fields">
+            <div class="form-fields">
+              <label>Keep names<select id="privacy-identity">
+                <option value="keep">Website and category</option><option value="website">Website only</option><option value="category">Category only</option>
+                <option value="none">Duration and activity only</option>
+              </select></label>
+              <label>Date detail<select id="privacy-period">
+                <option value="day">Day</option><option value="week">Week</option><option value="month">Month</option>
+                <option value="year">Year</option><option value="range">Entire selection</option>
+              </select></label>
+            </div>
+            <label class="check-label"><input id="privacy-titles" type="checkbox" checked>Remove tab titles</label>
+            <label class="check-label"><input id="privacy-times" type="checkbox">Remove exact times</label>
+            <label class="check-label"><input id="privacy-details" type="checkbox">Remove labels, entry notes, apps, projects, and tags</label>
+            <label class="check-label"><input id="privacy-group" type="checkbox">Combine entries that keep the same details into totals</label>
+            <p class="field-help">Grouped totals and wider dates drop start and end times. Website-only, category-only, and duration-only cleanups drop titles and other labels.</p>
+          </fieldset>
+          <fieldset class="settings-block" id="privacy-combine-fields" hidden disabled>
+            <div class="form-fields">
+              <label>Entry name<input id="privacy-combine-name" maxlength="100" required></label>
+              <label>Category <small>Optional</small><input id="privacy-combine-category" maxlength="64" list="category-names"></label>
+              <label>Activity for the total<select id="privacy-combine-kind">
+                <option value="work">Active work</option><option value="pause">Short idle</option><option value="idle">Long idle</option>
+              </select></label>
+            </div>
+            <label class="check-label"><input id="privacy-combine-personal" type="checkbox">Personal time</label>
+          </fieldset>
+          <div class="input-actions">
+            <button class="button primary" id="privacy-preview" type="submit">Preview changes</button>
+            <span class="save-feedback" id="privacy-history-feedback" role="status"></span>
+          </div>
+        </form>
+      </section>
+      <section class="card settings-card" id="privacy-confirmation" data-page-section="Cleanup confirmation">
+        <header class="card-header"><h2>Cleanup confirmation</h2></header>
+        <form class="settings-block" id="privacy-confirmation-form">
+          <label class="check-label"><input type="checkbox" id="privacy-confirm-enabled">Require a letter code and timed confirmations</label>
+          <div class="form-fields">
+            <label>Letters in the code<input type="number" id="privacy-confirm-length" min="4" max="50" step="1" required></label>
+            <label>Seconds per hold<input type="number" id="privacy-hold-seconds" min="1" max="60" step="1" required></label>
+            <label>Number of holds<input type="number" id="privacy-hold-count" min="0" max="5" step="1" required></label>
+          </div>
+          <p class="field-help">Enter a code at the current length before changing the letter count. Set the number of holds to 0 to confirm with the letters alone.</p>
+          <div class="input-actions"><button class="button primary" type="submit">Save confirmation settings</button>
+            <span class="save-feedback" id="privacy-settings-feedback" role="status"></span></div>
+        </form>
+      </section>
+    </section>
     <section id="blocking-panel" hidden aria-label="Blocking"></section>
     <section id="patterns-panel" hidden aria-label="Patterns"><div id="patterns-root"></div></section>
     <section id="pay-panel" hidden aria-label="Pay"><div id="pay-root"></div></section>
@@ -340,6 +432,8 @@
       </div>
       <div class="results-label" id="timeline-results" data-page-section="Sessions" role="group" aria-label="Session results">
         <span id="results-count" aria-live="polite"></span>
+        <button class="button secondary small" id="timeline-privacy-selected" type="button" hidden>Privacy actions for selection</button>
+        <button class="button subtle small" id="timeline-clear-selection" type="button" hidden>Clear selection</button>
         <button class="filter-chip" id="clear-bucket" type="button" hidden>
           <span id="bucket-label"></span><span class="icon" aria-hidden="true">close</span>
         </button>
@@ -1367,16 +1461,6 @@
           <div class="input-actions"><button type="submit" class="button secondary">Save break type</button><span class="save-feedback" id="break-tier-feedback" role="status"></span></div>
           <ul class="settings-list" id="break-tiers"></ul>
         </form>
-        <form class="settings-block" id="title-privacy-form">
-          <div><h3>Website title privacy</h3><p>Keep tracking these websites and their subdomains without saving tab titles for new sessions.</p></div>
-          <div class="input-actions">
-            <label class="sr-only" for="title-privacy-host">Website</label>
-            <input id="title-privacy-host" placeholder="example.com" required>
-            <button type="submit" class="button secondary">Add website</button>
-            <span class="save-feedback" id="title-privacy-feedback" role="status"></span>
-          </div>
-          <ul class="settings-list" id="title-privacy-list"></ul>
-        </form>
       </section>
 
       <section class="card settings-card" id="offline-clock-settings" data-page-section="Offline clock">
@@ -1713,6 +1797,26 @@
       <button type="submit" class="button primary" id="idle-review-save">Save selected periods</button>
     </form>
   </dialog>
+  <dialog id="privacy-review-dialog" aria-labelledby="privacy-review-heading">
+    <header class="card-header"><h2 id="privacy-review-heading">Review history changes</h2>
+      <button class="button subtle small" id="privacy-review-close" type="button">Cancel</button></header>
+    <p id="privacy-review-summary"></p>
+    <div id="privacy-backup-warning">
+      <p class="field-help">These changes permanently replace or remove stored history. Download a backup if you need a copy.</p>
+      <button class="button secondary small" id="privacy-download-backup" type="button">Download history backup</button>
+    </div>
+    <form id="privacy-code-form" class="settings-block" hidden>
+      <code id="privacy-code-display"></code>
+      <label>Enter the letters shown<input id="privacy-code" maxlength="50" autocomplete="off" spellcheck="false" aria-describedby="privacy-code-display" required></label>
+      <button class="button primary" type="submit">Continue</button>
+    </form>
+    <div class="settings-block" id="privacy-review-action" hidden>
+      <p class="field-help" id="privacy-hold-instruction"></p>
+      <progress id="privacy-hold-progress" value="0" aria-label="Hold progress" hidden></progress>
+      <button class="button primary" type="button" id="privacy-review-confirm">Apply permanently</button>
+    </div>
+    <p class="save-feedback" role="status" id="privacy-review-feedback"></p>
+  </dialog>
   <dialog id="day-note-dialog" aria-labelledby="day-note-heading">
     <form id="day-note-form">
       <header class="card-header"><h2 id="day-note-heading">Daily log</h2><button type="button" class="button subtle small" id="day-note-close">Close</button></header>
@@ -1790,7 +1894,7 @@
         <div><h2 id="entry-heading">Add entry</h2><p id="entry-help">Log work or a break in your timeline.</p></div>
         <button class="icon-button subtle" id="close-entry" type="button" aria-label="Close entry editor"><span class="icon" aria-hidden="true">close</span></button>
       </header>
-      <div class="form-fields">
+      <div class="form-fields" id="entry-times">
         <label>Start<input type="datetime-local" id="entry-start" step="1" required></label>
         <label>End<input type="datetime-local" id="entry-end" step="1" required></label>
       </div>
@@ -1808,7 +1912,7 @@
       </div>
       <label class="check-label"><input type="checkbox" id="entry-personal">Personal time · exclude from work reports, goals and pay</label>
       <label class="entry-notes">Notes <small>Optional</small><textarea id="entry-note" rows="3" maxlength="1000" placeholder="What were you doing?"></textarea></label>
-      <p class="field-help">Overlapping browser time is replaced while this entry exists.</p>
+      <p class="field-help" id="entry-overlap-help">Overlapping browser time is replaced while this entry exists.</p>
       <p class="alert" id="entry-error" role="alert" hidden></p>
       <footer class="entry-actions">
         <button class="button secondary" type="button" id="remove-entry" hidden></button>

@@ -1,4 +1,4 @@
-import { daysInRange, offsetDay, phaseOf } from "./tracking.js";
+import { daysInRange, elapsedOf, offsetDay, phaseOf, throughDay } from "./tracking.js";
 import { sessionCategory } from "./preferences.js";
 
 export const PHASE_LABELS = {
@@ -14,7 +14,7 @@ export function summarize(sessions) {
   for (const session of sessions) {
     if (session.personal) continue;
     const phase = phaseOf(session);
-    const elapsed = session.end - session.start;
+    const elapsed = elapsedOf(session);
     totals[phase] += elapsed;
     if (phase !== "work" || !session.site) continue;
     const site = sites.get(session.site) ?? { site: session.site, elapsed: 0, sessions: 0 };
@@ -35,7 +35,7 @@ export function workByCategory(sessions, rules, { includeSites = false } = {}) {
     const name = sessionCategory(row, rules);
     const key = categoryKey(name);
     const group = groups.get(key) ?? { key, name: name || "Uncategorized", elapsed: 0 };
-    const elapsed = row.end - row.start;
+    const elapsed = elapsedOf(row);
     group.elapsed += elapsed;
     if (includeSites) {
       group.sites ??= new Map();
@@ -79,14 +79,14 @@ export function activityBuckets(sessions, from, to, keys = ["work", "pause", "id
     if (row.personal) continue;
     const index = Math.floor((daysInRange(from, row.day) - 1) / width);
     const bucket = buckets[index];
-    if (bucket) bucket[seriesFor(row)] += row.end - row.start;
+    if (bucket && throughDay(row) <= bucket.to) bucket[seriesFor(row)] += elapsedOf(row);
   }
   return buckets;
 }
 
 export function matchesBucket(row, bucket) {
   if (!bucket) return true;
-  if (bucket.hour === undefined) return row.day >= bucket.from && row.day <= bucket.to;
+  if (bucket.hour === undefined) return row.day >= bucket.from && throughDay(row) <= bucket.to;
 
   for (const { hour } of hourlySlices(row)) if (hour === bucket.hour) return true;
   return false;

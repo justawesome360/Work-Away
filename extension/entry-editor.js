@@ -1,5 +1,6 @@
-import { localDay, phaseOf } from "./tracking.js";
+import { hasTimes, localDay, phaseOf, throughDay } from "./tracking.js";
 import { byId, send } from "./view.js";
+import { sessionReference } from "./privacy-history.js";
 
 const dialog = byId("entry-dialog");
 const form = byId("entry-form");
@@ -39,7 +40,10 @@ export function bindEntryEditor(onChange) {
     busy = save.disabled = remove.disabled = close.disabled = true;
     errorBox.hidden = true;
     try {
-      await send(type, { ...reference(), entry });
+      if (source && !hasTimes(source)) {
+        await send("privacy-edit-summary", { input: { ...entry, newSite: entry.site, newCategory: entry.category,
+          refs: [sessionReference(source)], from: source.day, to: throughDay(source) } });
+      } else await send(type, { ...reference(), entry });
     } catch (error) {
       errorBox.textContent = error.message;
       errorBox.hidden = false;
@@ -48,7 +52,7 @@ export function bindEntryEditor(onChange) {
       busy = save.disabled = remove.disabled = close.disabled = false;
     }
     dialog.close();
-    await onChange(entry, type, source);
+    await onChange(source && !hasTimes(source) ? null : entry, type, source);
   }
 
   form.addEventListener("submit", event => {
@@ -71,6 +75,8 @@ export function bindEntryEditor(onChange) {
 
   return (row, day) => {
     source = row;
+    const untimed = Boolean(row && !hasTimes(row));
+    byId("entry-times").hidden = byId("entry-overlap-help").hidden = start.disabled = end.disabled = untimed;
     const now = Date.now();
     const defaultEnd = day === localDay(now) ? now : Date.parse(day + "T09:15:00");
     originalStart = row?.entryStart ?? row?.start ?? defaultEnd - 900_000;
@@ -84,8 +90,9 @@ export function bindEntryEditor(onChange) {
     for (const name of ["site", "label", "category", "note", "project"]) byId("entry-" + name).value = row?.[name] ?? "";
     byId("entry-tags").value = (row?.tags ?? []).join(", ");
     byId("entry-heading").textContent = row ? "Edit entry" : "Add entry";
-    byId("entry-help").textContent = row ? "Adjust the time or add details." : "Log work or a break in your timeline.";
-    remove.hidden = row?.entryStart === undefined;
+    byId("entry-help").textContent = untimed ? "No time log present. Edit the details for this entry."
+      : row ? "Adjust the time or add details." : "Log work or a break in your timeline.";
+    remove.hidden = !row?.origin;
     remove.textContent = row?.origin ? "Undo correction" : "Remove entry";
     errorBox.hidden = true;
     dialog.showModal();

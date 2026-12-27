@@ -1,13 +1,13 @@
 import { categoryKey } from "./analytics.js";
 import { sessionCategory } from "./preferences.js";
-import { phaseOf } from "./tracking.js";
+import { phaseOf, elapsedOf } from "./tracking.js";
 
 export function timelineTotals(rows) {
   const totals = { work: 0, pause: 0, idle: 0, personal: 0, personalIdle: 0 };
   for (const row of rows) {
     const phase = phaseOf(row);
     const key = row.personal ? (phase === "work" ? "personal" : "personalIdle") : phase;
-    totals[key] += row.end - row.start;
+    totals[key] += elapsedOf(row);
   }
   return totals;
 }

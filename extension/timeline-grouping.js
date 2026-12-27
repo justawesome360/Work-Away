@@ -1,4 +1,4 @@
-import { phaseOf } from "./tracking.js";
+import { elapsedOf, hasTimes, phaseOf, throughDay } from "./tracking.js";
 
 const websites = new Intl.Collator(undefined, { sensitivity: "base", numeric: true });
 
@@ -6,7 +6,7 @@ export function combineTimelineSessions(rows, byTitle) {
   const entries = [];
   const groups = new Map();
   for (const row of rows) {
-    if (phaseOf(row) !== "work" || !row.site || (byTitle && !row.tabTitle)) {
+    if (!hasTimes(row) || phaseOf(row) !== "work" || !row.site || (byTitle && !row.tabTitle)) {
       entries.push(row);
       continue;
     }
@@ -34,6 +34,14 @@ export function combineTimelineSessions(rows, byTitle) {
 }
 
 export function sortTimeline(entries, sort) {
+  const untimed = entries.filter(row => !hasTimes(row));
+  if (untimed.length) {
+    const timed = sortTimeline(entries.filter(hasTimes), sort);
+    untimed.sort((a, b) => throughDay(b).localeCompare(throughDay(a)) || elapsedOf(b) - elapsedOf(a));
+    entries.splice(0, entries.length);
+    for (const row of timed.concat(untimed)) entries.push(row);
+    return entries;
+  }
   const newest = (a, b) => (b.latestStart ?? b.start) - (a.latestStart ?? a.start) || b.end - a.end || b.start - a.start;
   const elapsed = entry => entry.elapsed ?? entry.end - entry.start;
   if (sort === "shortest") return entries.sort((a, b) => elapsed(a) - elapsed(b) || newest(a, b));

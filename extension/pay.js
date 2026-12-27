@@ -1,4 +1,4 @@
-import { daysInRange, isDay, localDay, monthEnd, phaseOf } from "./tracking.js";
+import { daysInRange, elapsedOf, isDay, localDay, monthEnd, phaseOf } from "./tracking.js";
 import { readTotalsWeeks, shiftDate, totalsWeek } from "./totals-weeks.js";
 
 const hour = 3_600_000;
@@ -70,8 +70,8 @@ function paidDays(rows, pay, weeks, through) {
   const paid = new Map();
   for (const row of rows) {
     const phase = phaseOf(row);
-    if (row.personal || row.day > through || (phase !== "work" && !(phase === "pause" && pay.shortIdle))) continue;
-    paid.set(row.day, (paid.get(row.day) || 0) + row.end - row.start);
+    if (row.personal || row.through || row.day > through || (phase !== "work" && !(phase === "pause" && pay.shortIdle))) continue;
+    paid.set(row.day, (paid.get(row.day) || 0) + elapsedOf(row));
   }
   const days = [];
   const threshold = pay.overtime ? Math.round(pay.threshold * hour) : Infinity;
