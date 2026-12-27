@@ -63,7 +63,8 @@ function layoutName(name) {
 }
 
 function updateLayout(library, preset, patch) {
-  const layout = readLayout({ ...preset.layout, ...patch });
+  const layout = readLayout({ ...preset.layout, ...patch,
+    sidebarOrderVersion: patch.sidebarOrder === undefined ? preset.layout.sidebarOrderVersion : defaults.sidebarOrderVersion });
   return { ...library, presets: library.presets.map(item => item === preset ? { ...item, layout } : item) };
 }
 

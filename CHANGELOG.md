@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.6.2
+
+- Move Privacy directly above Settings in the default sidebar and give it a crossed-out eye icon.
+
 ## 3.6.1
 
 - Choose which details to record for all websites in **Privacy → Default logging**. Exact times, duration, domains, tab titles, categories, projects, tags, and named breaks can be turned off individually.

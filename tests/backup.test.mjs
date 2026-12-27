@@ -135,6 +135,7 @@ test("sidebar preferences survive settings transfer and always leave Layout acce
   const layouts = migrateLayouts(appearance, "light", new Date());
   const defaults = readLayout();
   assert.deepEqual(defaults.sidebarOrder, Object.keys(sidebarSections));
+  assert.deepEqual(defaults.sidebarOrder.slice(-2), ["privacy", "settings"]);
   assert.deepEqual(defaults.hiddenSidebar, []);
   layouts.presets[0].layout = {
     ...defaults, sidebarOrder: ["accounting", "unknown", "widgets", "accounting"],
@@ -148,6 +149,20 @@ test("sidebar preferences survive settings transfer and always leave Layout acce
     ...Object.keys(sidebarSections).filter(id => id !== "accounting" && id !== "widgets")]);
   assert.deepEqual(sidebar.hiddenSidebar, ["widgets"]);
   assert.deepEqual(restored.preferences.pay.rateChanges, pay.rateChanges);
+});
+
+test("old default sidebars pick up the new order and explicit reorders can still use the old positions", () => {
+  const defaults = readLayout().sidebarOrder;
+  const old = defaults.filter(id => id !== "privacy");
+  const withPrivacy = [...old.slice(0, 2), "privacy", ...old.slice(2)];
+  for (const sidebarOrder of [old, withPrivacy, [...old, "privacy"]]) {
+    assert.deepEqual(readLayout({ sidebarOrder }).sidebarOrder, defaults);
+  }
+  const library = migrateLayouts(upgradeAppearance({}, "dark"), "light", new Date());
+  const preset = library.presets[0];
+  preset.layout = { sidebarOrder: withPrivacy };
+  const saved = changeLayoutLibrary(library, { id: preset.id, type: "update", patch: { sidebarOrder: withPrivacy } });
+  assert.deepEqual(readLayout(saved.presets[0].layout).sidebarOrder, withPrivacy);
 });
 
 test("widget placements and orders are independent across surfaces and saved layouts", async () => {

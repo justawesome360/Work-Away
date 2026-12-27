@@ -30,10 +30,18 @@ export const insightViews = { graphs: "Graphs", calendar: "Calendar", totals: "T
 export const accountingViews = { pay: "Pay", patterns: "Patterns", meetings: "Meetings" };
 
 export const sidebarSections = {
-  overview: "Overview", timeline: "Timeline", privacy: "Privacy", blocking: "Blocking", insights: "Insights",
+  overview: "Overview", timeline: "Timeline", blocking: "Blocking", insights: "Insights",
   accounting: "Accounting", widgets: "Widgets", appearance: "Appearance", layout: "Layout",
-  backups: "Backups", about: "About", settings: "Settings",
+  backups: "Backups", about: "About", privacy: "Privacy", settings: "Settings",
 };
+
+const prePrivacySidebar = ["overview", "timeline", "blocking", "insights", "accounting",
+  "widgets", "appearance", "layout", "backups", "about", "settings"];
+const previousSidebarDefaults = [
+  prePrivacySidebar,
+  [...prePrivacySidebar.slice(0, 2), "privacy", ...prePrivacySidebar.slice(2)],
+  [...prePrivacySidebar, "privacy"],
+];
 
 export const graphPanels = {
   comparison: "Period comparison",
@@ -101,8 +109,12 @@ function readPanelOverrides(saved) {
 }
 
 export function readLayout(saved = {}) {
+  const order = saved.sidebarOrder;
+  const oldDefault = saved.sidebarOrderVersion === undefined && Array.isArray(order)
+    && previousSidebarDefaults.some(previous => previous.length === order.length && previous.every((id, index) => id === order[index]));
   return {
-    sidebarOrder: panelOrder(sidebarSections, saved.sidebarOrder),
+    sidebarOrder: panelOrder(sidebarSections, oldDefault ? undefined : order),
+    sidebarOrderVersion: 1,
     hiddenSidebar: listedPanels(sidebarSections, saved.hiddenSidebar).filter(id => id !== "layout"),
     widgetOrder: panelOrder(widgets, saved.widgetOrder),
     hiddenWidgets: listedPanels(overviewCards, saved.hiddenWidgets),
