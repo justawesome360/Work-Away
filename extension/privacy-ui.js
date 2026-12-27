@@ -171,12 +171,17 @@ export function bindPrivacy({ applyPreferences, reload, settingsSave, onCleanup 
   const cancelSite = byId("privacy-site-cancel");
   const ruleList = byId("privacy-site-rules");
   const siteForm = byId("site-privacy-form");
+  const loggingForm = byId("default-logging-form");
+  const loggingFields = [...loggingForm.querySelectorAll("[data-logging-field]")];
+  const titles = byId("show-tab-titles");
   const confirmationForm = byId("privacy-confirmation-form");
   const feedback = byId("privacy-history-feedback");
+  const loggingSave = settingsSave.track(loggingForm, byId("default-logging-feedback"));
   const ruleSave = settingsSave.track(siteForm, byId("privacy-site-feedback"));
   const configSave = settingsSave.track(confirmationForm, byId("privacy-settings-feedback"));
   let selection;
   let preferences;
+  let loggingKey;
   let rulesKey;
   let configKey;
   let reviewing = false;
@@ -186,6 +191,11 @@ export function bindPrivacy({ applyPreferences, reload, settingsSave, onCleanup 
     node.textContent = message;
     node.classList.toggle("is-error", error);
   }
+
+  loggingSave.onSubmit(() => applyPreferences({
+    showTabTitles: titles.checked,
+    websiteLogging: Object.fromEntries(loggingFields.map(input => [input.dataset.loggingField, input.checked])),
+  }, "Default logging saved.", (message, error) => say("default-logging-feedback", message, error)));
 
   function showSite() {
     byId("privacy-site-category-field").hidden = siteCategory.disabled = mode.value !== "category";
@@ -310,6 +320,14 @@ export function bindPrivacy({ applyPreferences, reload, settingsSave, onCleanup 
     },
     render(saved) {
       preferences = saved;
+      const logging = JSON.stringify([saved.websiteLogging, saved.showTabTitles]);
+      if (logging !== loggingKey) {
+        loggingKey = logging;
+        loggingSave.paint(() => {
+          titles.checked = saved.showTabTitles;
+          for (const input of loggingFields) input.checked = saved.websiteLogging[input.dataset.loggingField];
+        });
+      }
       const rules = JSON.stringify(saved.sitePrivacy);
       if (rules !== rulesKey) {
         rulesKey = rules;

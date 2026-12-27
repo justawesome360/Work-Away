@@ -90,7 +90,7 @@ export function bindEntryEditor(onChange) {
     for (const name of ["site", "label", "category", "note", "project"]) byId("entry-" + name).value = row?.[name] ?? "";
     byId("entry-tags").value = (row?.tags ?? []).join(", ");
     byId("entry-heading").textContent = row ? "Edit entry" : "Add entry";
-    byId("entry-help").textContent = untimed ? "No time log present. Edit the details for this entry."
+    byId("entry-help").textContent = untimed ? "Edit the details for this entry."
       : row ? "Adjust the time or add details." : "Log work or a break in your timeline.";
     remove.hidden = !row?.origin;
     remove.textContent = row?.origin ? "Undo correction" : "Remove entry";

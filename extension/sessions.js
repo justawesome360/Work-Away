@@ -29,7 +29,7 @@ export function readEdit(value) {
   if (value.site != null && (typeof value.site !== "string" || (value.site.trim() && !site))) {
     throw new Error("Enter a website such as example.com or leave it blank.");
   }
-  const tabTitle = kind === "work" && site ? readTabTitle(value.tabTitle) : undefined;
+  const tabTitle = kind === "work" ? readTabTitle(value.tabTitle) : undefined;
   return {
     id, updatedAt, start, end, kind, site,
     ...readLabels(value),
@@ -131,14 +131,18 @@ function timedSessions(raw, edits, from, to) {
 }
 
 export function readSummary(value) {
-  const { id, day, through, durationMs, kind, site = "" } = value;
+  const { id, day, through, start, end, durationMs, noDuration, kind, site = "" } = value ?? {};
+  const timing = noDuration === true
+    ? durationMs === undefined && end === undefined && (start === undefined || validTime(start))
+    : Number.isSafeInteger(durationMs) && durationMs > 0 && start === undefined && end === undefined;
   if (!validId(id) || !isDay(day) || (through !== undefined && (!isDay(through) || through < day))
-      || !Number.isSafeInteger(durationMs) || durationMs <= 0 || !["work", "pause", "idle"].includes(kind)
+      || !timing || !["work", "pause", "idle"].includes(kind)
       || typeof site !== "string" || (site && hostFromInput(site) !== site)) {
-    throw new Error("Invalid untimed history entry.");
+    throw new Error("Invalid reduced history entry.");
   }
-  const tabTitle = site && kind === "work" ? readTabTitle(value.tabTitle) : undefined;
-  return { id, day, ...(through && through !== day ? { through } : {}), durationMs, kind, site,
+  const tabTitle = kind === "work" ? readTabTitle(value.tabTitle) : undefined;
+  const recorded = noDuration === true ? { noDuration: true, ...(start !== undefined ? { start } : {}) } : { durationMs };
+  return { id, day, ...(through && through !== day ? { through } : {}), ...recorded, kind, site,
     ...readLabels(value), label: textField(value.label, 100), note: textField(value.note, 1000),
     ...(tabTitle ? { tabTitle } : {}), ...(validId(value.syncSource) ? { syncSource: value.syncSource } : {}) };
 }

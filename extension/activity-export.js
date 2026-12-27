@@ -1,7 +1,7 @@
 import { PHASE_LABELS } from "./analytics.js";
 import { sessionCategory } from "./preferences.js";
 import { shiftDate } from "./totals-weeks.js";
-import { elapsedOf, hasTimes, phaseOf, throughDay } from "./tracking.js";
+import { elapsedOf, hasDuration, hasTimes, phaseOf, throughDay } from "./tracking.js";
 
 const phases = ["work", "pause", "idle"];
 const emptyTime = () => ({ work: 0, pause: 0, idle: 0 });
@@ -24,6 +24,7 @@ function writeCsv(columns, rows) {
 function dailyRows(sessions, from, to) {
   const byDay = new Map();
   for (const row of sessions) {
+    if (!hasDuration(row)) continue;
     const key = dateCell(row);
     const time = byDay.get(key) ?? emptyTime();
     time[phaseOf(row)] += elapsedOf(row);
@@ -44,6 +45,7 @@ function dailyRows(sessions, from, to) {
 function byWebsite(sessions) {
   const groups = new Map();
   for (const row of sessions) {
+    if (!hasDuration(row)) continue;
     const { site = "", tabTitle = "", app = "" } = row;
     const day = dateCell(row);
     const category = site ? "" : row.category ?? "";
@@ -100,8 +102,9 @@ export function activityCsv(sessions, { from, to, detail, categories = [] }) {
     for (const row of ordered.concat(selected.filter(row => !hasTimes(row)))) {
       const phase = phaseOf(row);
       const time = { ...emptyTime(), [phase]: elapsedOf(row) };
+      const measured = hasDuration(row) ? durationCells(time) : ["", "", "", ""];
       rows.push(["session", dateCell(row), PHASE_LABELS[phase], row.site ?? "", row.tabTitle ?? "", row.app ?? "",
-        hasTimes(row) ? utc(row.start) : "", hasTimes(row) ? utc(row.end) : "", ...durationCells(time), row.label ?? "", sessionCategory(row, categories),
+        row.start !== undefined ? utc(row.start) : "", hasTimes(row) ? utc(row.end) : "", ...measured, row.label ?? "", sessionCategory(row, categories),
         row.note ?? "", row.project ?? "", (row.tags ?? []).join(", "), row.breakType ?? ""]);
     }
   }

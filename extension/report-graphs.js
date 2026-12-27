@@ -120,9 +120,10 @@ function activitySeries(rows, mode) {
   }));
   const offline = totals.work - sites.reduce((sum, site) => sum + site.elapsed, 0);
   if (offline > 0) {
+    const name = rows.some(row => row.web) ? "Work without a website name" : "Offline work";
     groups.push({
-      key: "offline-work", name: "Offline work", elapsed: offline, color: "var(--muted)",
-      timeline: { phase: "work", selection: { label: "Offline work", matches: row => !row.site } },
+      key: "offline-work", name, elapsed: offline, color: "var(--muted)",
+      timeline: { phase: "work", selection: { label: name, matches: row => !row.site } },
     });
   }
   groups.push(...phaseGroups.slice(1));
@@ -203,7 +204,7 @@ function renderSessionMap({ sessions, preferences }, day, select) {
       track.append(line);
     }
     for (const row of lanes[phase]) {
-      const label = row.label || row.site || (phase === "work" ? "Offline work" : name);
+      const label = row.label || row.site || (phase === "work" ? (row.web ? "Unnamed website activity" : "Offline work") : name);
       const when = `${timeLabel(row.start)} – ${timeLabel(row.end)}`;
       const title = preferences.showTabTitles && row.tabTitle;
       const category = phase === "work" && sessionCategory(row, preferences.categories);
@@ -309,6 +310,10 @@ function renderLengths(active, select) {
   if (!active.length) return noWork(container);
   const bins = sessionLengths(active);
   const peak = Math.max(...bins.map(bin => bin.count));
+  if (!peak) {
+    container.replaceChildren(element("p", "empty", "No sessions with a recorded start and end time."));
+    return;
+  }
   const plot = element("ul", "graph-histogram");
   for (const bin of bins) {
     const { label, count } = bin;
@@ -331,7 +336,7 @@ function renderLengths(active, select) {
 function activityGroups(mode, report) {
   const { sites, categories, active, preferences } = report;
   if (mode === "titles" && !preferences.showTabTitles) {
-    return { message: "Turn on Show tab titles in Timeline to see this report." };
+    return { message: "Turn on Tab titles under Privacy → Default logging to see this report." };
   }
   if (!active.length) return { message: "No active work in this period." };
   const groups = mode === "sites" ? sites.map(site => ({ ...site, name: site.site }))
@@ -343,7 +348,7 @@ function activityGroups(mode, report) {
 
 function activitySelection(mode, { site, key, name }) {
   const selection = mode === "titles"
-    ? { label: name, needsTabTitles: true, matches: row => row.tabTitle === name }
+    ? { label: name, needsTabTitles: true, matches: row => row.site === site && row.tabTitle === name }
     : undefined;
   return { site, category: key, phase: "work", selection };
 }
@@ -394,7 +399,7 @@ function categoryBreakdown(groups) {
   return leadingGroups(groups, 5, "Other categories").map((group, index) => {
     const color = groupColors[index];
     const sites = group.sites ? [...group.sites].map(([site, elapsed]) => ({
-      site, name: site || "Offline work", elapsed,
+      site, name: site || "Work without a website name", elapsed,
     })).sort((a, b) => b.elapsed - a.elapsed || a.name.localeCompare(b.name)) : [];
     const children = sites.length ? leadingGroups(sites, 3, "Other websites") : [group];
     return {
@@ -447,7 +452,7 @@ function renderCategories(container, categories, total, select) {
           `Show ${site.name} in ${name}, ${duration(site.elapsed, true)}, ${percent.format(site.elapsed / total)} of active time`,
           () => select({
             site: site.site, category: key, phase: "work",
-            selection: site.site ? undefined : { label: "Offline work", matches: row => !row.site },
+            selection: site.site ? undefined : { label: site.name, matches: row => !row.site },
           }));
         button.append(data);
         child.append(button);
@@ -482,11 +487,11 @@ function renderBreakdown(mode, report, select) {
   const slices = leadingGroups(groups, 5, byTitle ? "Other tab titles" : "Other websites").map((group, index) => ({
     ...group,
     color: groupColors[index],
-    timeline: group.site ? activitySelection(mode, group) : null,
+    timeline: group.site !== undefined ? activitySelection(mode, group) : null,
   }));
   const missing = total - groups.reduce((sum, group) => sum + group.elapsed, 0);
   if (missing > 0) {
-    const name = byTitle ? "No recorded tab title" : "Offline work";
+    const name = byTitle ? "No recorded tab title" : "Work without a website name";
     slices.push({
       name, elapsed: missing, color: "var(--muted)",
       timeline: {

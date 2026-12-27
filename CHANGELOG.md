@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.6.1
+
+- Choose which details to record for all websites in **Privacy → Default logging**. Exact times, duration, domains, tab titles, categories, projects, tags, and named breaks can be turned off individually.
+- Keep date-only totals or record visits without a duration. Site-specific privacy rules continue to limit what gets saved.
+
 ## 3.6.0
 
 - Add a **Privacy** section with per-site tracking rules for tab titles, website-only and category-only recording, and skipped tracking.

@@ -1,5 +1,6 @@
 import { paintSiteIcon } from "./site-icons.js";
 import { isBackupAction, transferBackup } from "./backup-transfer.js";
+import { elapsedOf, hasDuration } from "./tracking.js";
 
 export const byId = id => document.getElementById(id);
 
@@ -37,6 +38,11 @@ const hourFormat = new Intl.DateTimeFormat(undefined, { hour: "numeric" });
 
 export const dateLabel = (day, long = false) => (long ? fullDate : shortDate).format(new Date(`${day}T12:00:00`));
 export const timeLabel = timestamp => clock.format(timestamp);
+export function sessionTime(row) {
+  if (row.start === undefined) return "";
+  return row.end === undefined ? timeLabel(row.start) : `${timeLabel(row.start)} – ${timeLabel(row.end)}`;
+}
+export const sessionDuration = row => hasDuration(row) ? duration(elapsedOf(row), true) : "";
 export const hourLabel = hour => hourFormat.format(new Date(2026, 5, 16, hour));
 export function rangeLabel(from, to) {
   if (from === to) return dateLabel(from, true);

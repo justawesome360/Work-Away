@@ -8,7 +8,7 @@ export function fullBackup(settings, history) {
 }
 
 export function supportsBackup(file, format) {
-  return file?.format === format && ([1, 2, 3].includes(file.version) || (format === HISTORY_FORMAT && file.version === 4));
+  return file?.format === format && ([1, 2, 3].includes(file.version) || (format === HISTORY_FORMAT && [4, 5].includes(file.version)));
 }
 
 export function backupParts(file) {

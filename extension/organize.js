@@ -23,6 +23,7 @@ export function readLabels(value = {}) {
   const breakType = shortText(value.breakType);
   return {
     ...(value.personal === true ? { personal: true } : {}),
+    ...(value.web === true ? { web: true } : {}),
     ...(value.hideCategory === true ? { hideCategory: true } : {}),
     ...(project ? { project } : {}),
     ...(tags.length ? { tags } : {}),

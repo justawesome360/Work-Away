@@ -48,6 +48,11 @@ export function sessionCategory(session, rules = []) {
 }
 
 const privacyModes = ["titles", "domain", "category", "skip"];
+export const websiteLoggingFields = ["times", "duration", "site", "category", "project", "tags", "breakNames"];
+
+function readWebsiteLogging(value) {
+  return Object.fromEntries(websiteLoggingFields.map(field => [field, value?.[field] !== false]));
+}
 
 function readSitePrivacy(value, legacy = []) {
   const rules = new Map();
@@ -142,6 +147,7 @@ export function readPreferences(saved = {}) {
     categories: readCategoryRules(saved.categories),
     combinedTotal: saved.combinedTotal === true,
     showTabTitles: saved.showTabTitles !== false,
+    websiteLogging: readWebsiteLogging(saved.websiteLogging),
     schedule: readSchedule(saved.schedule),
     overrideUntil: Number.isSafeInteger(saved.overrideUntil) && saved.overrideUntil > 0 ? saved.overrideUntil : 0,
     backupReminder: readReminder(saved.backupReminder),
@@ -172,6 +178,7 @@ export function changePreferences(current, patch, at = Date.now()) {
   }
   const next = readPreferences({
     ...current, ...patch, excluded: current.excluded, categories: current.categories,
+    websiteLogging: { ...current.websiteLogging, ...patch.websiteLogging },
     privacyConfirmation: current.privacyConfirmation,
     overrideUntil: current.overrideUntil,
     backupReminder: current.backupReminder,

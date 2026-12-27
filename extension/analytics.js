@@ -1,4 +1,4 @@
-import { daysInRange, elapsedOf, offsetDay, phaseOf, throughDay } from "./tracking.js";
+import { daysInRange, elapsedOf, hasDuration, offsetDay, phaseOf, throughDay } from "./tracking.js";
 import { sessionCategory } from "./preferences.js";
 
 export const PHASE_LABELS = {
@@ -12,7 +12,7 @@ export function summarize(sessions) {
   const sites = new Map();
 
   for (const session of sessions) {
-    if (session.personal) continue;
+    if (session.personal || !hasDuration(session)) continue;
     const phase = phaseOf(session);
     const elapsed = elapsedOf(session);
     totals[phase] += elapsed;
@@ -31,7 +31,7 @@ export const categoryKey = name => name ? "category/" + name.toLowerCase() : "un
 export function workByCategory(sessions, rules, { includeSites = false } = {}) {
   const groups = new Map();
   for (const row of sessions) {
-    if (row.personal || phaseOf(row) !== "work") continue;
+    if (row.personal || !hasDuration(row) || phaseOf(row) !== "work") continue;
     const name = sessionCategory(row, rules);
     const key = categoryKey(name);
     const group = groups.get(key) ?? { key, name: name || "Uncategorized", elapsed: 0 };

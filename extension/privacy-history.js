@@ -1,7 +1,7 @@
 import { matchesHost, shortText } from "./organize.js";
 import { hostFromInput, sessionCategory } from "./preferences.js";
 import { readSummary, removeRanges, visibleSessions } from "./sessions.js";
-import { elapsedOf, hasTimes, isDay, localDay, monthEnd, offsetDay, phaseOf, throughDay } from "./tracking.js";
+import { elapsedOf, hasDuration, hasTimes, isDay, localDay, monthEnd, offsetDay, phaseOf, throughDay } from "./tracking.js";
 import { totalsWeek } from "./totals-weeks.js";
 
 const operations = ["reduce", "combine", "delete", "idle", "edit-summary"];
@@ -67,7 +67,8 @@ function bounds(row, spec, weeks, today) {
 
 function reduced(row, spec, prefs, today) {
   const result = { id: crypto.randomUUID(), day: row.day, kind: phaseOf(row),
-    site: ["keep", "website"].includes(spec.identity) ? row.site ?? "" : "", ...(row.personal ? { personal: true } : {}) };
+    site: ["keep", "website"].includes(spec.identity) ? row.site ?? "" : "", ...(row.personal ? { personal: true } : {}),
+    ...(row.web ? { web: true } : {}) };
   const category = spec.identity === "category"
     ? sessionCategory({ ...row, hideCategory: false }, prefs.categories) || "Uncategorized"
     : spec.identity === "keep" ? row.category : "";
@@ -79,7 +80,9 @@ function reduced(row, spec, prefs, today) {
   }
   if (spec.removeTimes || !hasTimes(row)) {
     const { day, through } = bounds(row, spec, prefs.totalsWeeks, today);
-    return { ...result, day, ...(through && { through }), durationMs: elapsedOf(row) };
+    const timing = hasDuration(row) ? { durationMs: elapsedOf(row) }
+      : { noDuration: true, ...(!spec.removeTimes && row.start !== undefined ? { start: row.start } : {}) };
+    return { ...result, day, ...(through && { through }), ...timing };
   }
   return { ...result, start: row.start, end: row.end };
 }
@@ -97,14 +100,17 @@ function replacements(rows, spec, prefs, today) {
   if (spec.operation === "combine") {
     const day = rows.reduce((day, row) => first(day, row.day), spec.to);
     const through = rows.reduce((day, row) => last(day, throughDay(row)), day);
+    const elapsed = rows.reduce((sum, row) => sum + elapsedOf(row), 0);
     return [{ id: crypto.randomUUID(), day, ...(day !== through ? { through } : {}), site: "", kind: spec.kind,
-      durationMs: rows.reduce((sum, row) => sum + elapsedOf(row), 0), label: spec.label,
+      ...(elapsed ? { durationMs: elapsed } : { noDuration: true }), label: spec.label,
       ...(spec.newCategory ? { category: spec.newCategory } : {}), ...(spec.personal ? { personal: true } : {}) }];
   }
-  if (spec.operation === "idle") return rows.map(row => ({
-    id: crypto.randomUUID(), day: row.day, site: "", kind: spec.kind, ...(row.personal ? { personal: true } : {}),
-    ...(hasTimes(row) ? { start: row.start, end: row.end } : { durationMs: row.durationMs, ...(row.through && { through: row.through }) }),
-  }));
+  if (spec.operation === "idle") return rows.map(row => {
+    const { start, end, through, durationMs, noDuration } = row;
+    return { id: crypto.randomUUID(), day: row.day, site: "", kind: spec.kind, ...(row.personal ? { personal: true } : {}),
+      ...(start !== undefined && { start }), ...(end !== undefined && { end }), ...(through && { through }),
+      ...(noDuration ? { noDuration } : durationMs !== undefined && { durationMs }) };
+  });
   const versions = rows.map(row => reduced(row, spec, prefs, today));
   if (!spec.group) return versions;
   const grouped = new Map();
@@ -112,8 +118,8 @@ function replacements(rows, spec, prefs, today) {
     const { id, durationMs, ...details } = row;
     const key = JSON.stringify(details);
     const group = grouped.get(key);
-    if (group) group.durationMs += durationMs;
-    else grouped.set(key, row);
+    if (!group) grouped.set(key, row);
+    else if (hasDuration(row)) group.durationMs += durationMs;
   }
   return [...grouped.values()];
 }

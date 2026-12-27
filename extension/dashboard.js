@@ -1,8 +1,8 @@
 import { activityBuckets, categoryKey, matchesBucket, PHASE_LABELS, summarize, workByCategory } from "./analytics.js";
 import { activityScale, bucketName, renderActivityChart } from "./activity-chart.js";
-import { elapsedOf, hasTimes, isDay, localDay, offsetDay, phaseOf, throughDay } from "./tracking.js";
+import { hasDuration, hasTimes, isDay, localDay, offsetDay, phaseOf, throughDay } from "./tracking.js";
 import { readPreferences, sessionCategory } from "./preferences.js";
-import { backupIsDue, byId, calendarTime, copyHoursField, dateLabel, decimalHours, deviceTheme, download, duration, element, idleCountsAsWork, overrideAction, rangeLabel, send, siteMark, symbol, timeLabel, timerStatus } from "./view.js";
+import { backupIsDue, byId, calendarTime, copyHoursField, dateLabel, decimalHours, deviceTheme, download, duration, element, idleCountsAsWork, overrideAction, rangeLabel, send, sessionDuration, sessionTime, siteMark, symbol, timeLabel, timerStatus } from "./view.js";
 import { bindReportingSettings } from "./dashboard-settings.js";
 import { bindEntryEditor } from "./entry-editor.js";
 import { afterAppearanceSaves, showPresetEditor } from "./appearance-settings.js";
@@ -75,7 +75,6 @@ const purposeFilter = byId("purpose-filter");
 const categoryFilter = byId("category-filter");
 const projectFilter = byId("project-filter");
 const tagFilter = byId("tag-filter");
-const showTabTitles = byId("show-tab-titles");
 const sort = byId("sort");
 const combineSessions = byId("combine-sessions");
 const timelineMatch = byId("timeline-match");
@@ -283,7 +282,6 @@ function renderPreferences() {
     paintedOfflineAutoStop = preferences.offlineAutoStop;
     offlineSave.paint(() => { byId("offline-auto-stop").checked = preferences.offlineAutoStop; });
   }
-  showTabTitles.checked = preferences.showTabTitles;
   domainSearch.placeholder = preferences.showTabTitles ? "Search sites, titles, notes…" : "Search sites, labels, notes…";
   if (chartFilter?.needsTabTitles && !preferences.showTabTitles) chartFilter = null;
   toggle.querySelector(".icon").textContent = preferences.paused ? "play_arrow" : "pause";
@@ -468,9 +466,13 @@ function renderOverview() {
     overviewDecimal.value = value;
     overviewCopyFeedback.textContent = "";
   }
-  const offline = sessions.some(row => phaseOf(row) === "work" && !row.site);
-  const websiteCount = sites.length === 1 ? "1 website" : `${sites.length} websites`;
-  byId("work-detail").textContent = offline ? (sites.length ? websiteCount + " + offline work" : "Offline work") : websiteCount;
+  const workRows = sessions.filter(row => phaseOf(row) === "work");
+  const websiteCount = new Set(workRows.map(row => row.site).filter(Boolean)).size;
+  const workDetails = [];
+  if (websiteCount) workDetails.push(websiteCount === 1 ? "1 website" : `${websiteCount} websites`);
+  if (workRows.some(row => row.web && !row.site)) workDetails.push("Unnamed website activity");
+  if (workRows.some(row => !row.web && !row.site)) workDetails.push(workDetails.length ? "offline work" : "Offline work");
+  byId("work-detail").textContent = workDetails.join(" + ") || "0 websites";
   byId("domains-count").textContent = sites.length > 6 ? `Showing 6 of ${sites.length}` : "Ranked by active work";
   byId("domains-empty").hidden = sites.length > 0;
   byId("domains").replaceChildren(...sites.slice(0, 6).map(({ site, elapsed }) => {
@@ -537,7 +539,7 @@ function renderChart(rows, select) {
 
 function sessionRow(row, editable = false) {
   const phase = phaseOf(row);
-  const timed = hasTimes(row);
+  const hasStart = row.start !== undefined;
   const tr = document.createElement("tr");
   const identity = element("td", "session-identity");
   const content = element("div", "session-content");
@@ -575,7 +577,8 @@ function sessionRow(row, editable = false) {
     meta.append(site);
   }
   if (category && category !== name) meta.append(element("span", "category-tag", category));
-  if (!timed) meta.append(element("span", "category-tag", "No time log present"));
+  if (!hasStart) meta.append(element("span", "category-tag", "No time log present"));
+  if (!hasDuration(row)) meta.append(element("span", "category-tag", "No duration recorded"));
   if (row.project) meta.append(element("span", "category-tag", row.project));
   for (const tag of row.tags ?? []) meta.append(element("span", "session-tag", tag));
   if (meta.childNodes.length) details.append(meta);
@@ -589,15 +592,15 @@ function sessionRow(row, editable = false) {
   tr.append(
     identity,
     element("td", "session-date", row.through ? rangeLabel(row.day, row.through) : dateLabel(row.day)),
-    element("td", "session-time", timed ? `${timeLabel(row.start)} – ${timeLabel(row.end)}` : ""),
-    element("td", "right duration", duration(elapsedOf(row), true)),
+    element("td", "session-time", sessionTime(row)),
+    element("td", "right duration", sessionDuration(row)),
   );
   if (editable) {
     const cell = element("td", "session-edit");
     const button = element("button", "icon-button subtle");
     button.type = "button";
     button.title = "Edit entry";
-    button.setAttribute("aria-label", "Edit " + name + (timed ? " at " + timeLabel(row.start) : ""));
+    button.setAttribute("aria-label", "Edit " + name + (hasStart ? " at " + timeLabel(row.start) : ""));
     button.append(symbol("edit"));
     button.addEventListener("click", () => openEntry(row, row.day));
     const actions = element("div", "timeline-row-actions");
@@ -981,12 +984,6 @@ for (const input of [phaseFilter, purposeFilter, categoryFilter, projectFilter, 
     renderTimeline();
   });
 }
-showTabTitles.addEventListener("change", async () => {
-  showTabTitles.disabled = true;
-  await applyPreferences({ showTabTitles: showTabTitles.checked });
-  showTabTitles.checked = preferences.showTabTitles;
-  showTabTitles.disabled = false;
-});
 byId("clear-bucket").addEventListener("click", () => {
   chartFilter = null;
   pageIndex = 0;

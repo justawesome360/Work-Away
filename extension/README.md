@@ -70,15 +70,17 @@ The trend, activity breakdown, session map, heatmap, and session lengths each ha
 
 Use **Timeline → Add entry** to record a call, offline work, or a break. Open a session’s editor to correct its timestamps or activity type, or to add a label and notes. An entry replaces automatic time it overlaps, so the same minutes only count once. **Undo correction** restores the original tracked time. Entries, labels, notes, and website categories are included in history backups. The timeline can filter by category and search notes.
 
-**Show tab titles** is on by default in the timeline. Use the checkbox to choose whether to save and display titles for active work entries. Long titles appear shortened beneath the website. Hover over a title or click it to see the full title and session details. Saved titles stay in your browser profile and are included in history backups.
+**Tab titles** are enabled by default. Change this setting in **Privacy → Default logging**. Long titles appear shortened beneath the website in Timeline. Hover over a title or click it to see the full title and session details. Saved titles stay in your browser profile and are included in history backups.
 
-Search across websites, desktop apps, categories, labels, projects, tags, break names, and entry notes. Saved titles are searchable while **Show tab titles** is on. The summary adds up all matching sessions across every page, even when entries are combined. Use **Copy** to copy active work plus short idle as decimal hours. **Clear filters** keeps the date range.
+Search across websites, desktop apps, categories, labels, projects, tags, break names, and entry notes. Saved titles are searchable while **Tab titles** is on. The summary adds up recorded durations for matching sessions across every page, even when entries are combined. Use **Copy** to copy active work plus short idle as decimal hours. **Clear filters** keeps the date range.
 
 ![A sample Timeline search finds three Bluebird sessions totaling 2.78 decimal hours](../docs/timeline-search.png)
 
 Sort Timeline by newest, oldest, shortest, longest, or website name in either direction. Turn on **Combine website sessions** and choose whether to match by website or by website and tab title. Each group shows the sum of the matching sessions. Expand a group to see and edit its individual entries.
 
 ### Privacy controls
+
+Under **Privacy → Default logging**, choose which details to record for new visits across all websites. Turn off **Exact times** to save visits by date. Turn off **Duration** to omit elapsed time and the end time. Visits without duration appear in Timeline and are excluded from duration totals and pay estimates. Turn off all the options to skip browsing history. The controls apply to automatic website activity. Use **History cleanup** for entries already saved.
 
 Open **Privacy → Site tracking** to hide tab titles, record a website alone, record only its category, or skip tracking for that site. A rule also applies to subdomains, and a more specific rule takes precedence. Category-only activity uses the site's assigned category or the override you enter.
 

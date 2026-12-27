@@ -1,5 +1,5 @@
 import { hourlySlices } from "./analytics.js";
-import { elapsedOf, hasTimes, phaseOf } from "./tracking.js";
+import { elapsedOf, hasDuration, hasTimes, phaseOf } from "./tracking.js";
 
 export const weekdayOf = day => new Date(day + "T12:00:00Z").getUTCDay();
 
@@ -16,7 +16,7 @@ export function rankTabTitles(sessions) {
   const titles = new Map();
   for (const row of sessions) {
     const { tabTitle, site } = row;
-    if (!tabTitle) continue;
+    if (!tabTitle || !hasDuration(row)) continue;
     const key = JSON.stringify([site, tabTitle]);
     const group = titles.get(key) ?? { name: tabTitle, site, elapsed: 0 };
     group.elapsed += elapsedOf(row);
@@ -35,6 +35,7 @@ const lengthBins = [
 ];
 
 export function matchesLength(row, bin) {
+  if (!hasTimes(row)) return false;
   const elapsed = elapsedOf(row);
   return bin.from <= elapsed && elapsed < bin.to;
 }

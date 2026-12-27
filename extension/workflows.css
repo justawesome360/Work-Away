@@ -172,6 +172,12 @@
 .daily-note { margin-bottom: 12px; }
 #privacy-panel { max-width: 880px; }
 #privacy-panel .settings-block { margin-top: 12px; }
+.privacy-logging-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr));
+  gap: 12px 20px;
+  max-width: 690px;
+}
 #privacy-panel fieldset { border: 0; padding: 0; min-width: 0; }
 #privacy-site-rules li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 #privacy-review-dialog { width: min(520px, calc(100vw - 28px)); }

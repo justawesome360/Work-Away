@@ -1,6 +1,6 @@
 import { allEdits, allSessions, mergeHistory, readPersonalization, readTracker, readNotes, saveEdits, saveNotes, savePrivacyHistory, saveTracking, sessionsForRange } from "./history.js";
 import { advance, canContinue, hasTimes, INPUT_IDLE_SECONDS, isDay, localDay, offsetDay, phaseOf, readTabTitle } from "./tracking.js";
-import { changePreferences, isExcluded, readCategoryRules, readPreferences, sessionCategory, sitePrivacyFor } from "./preferences.js";
+import { changePreferences, isExcluded, readCategoryRules, readPreferences, sessionCategory, sitePrivacyFor, websiteLoggingFields } from "./preferences.js";
 import { makeBackup, readBackup } from "./backup.js";
 import { BLOCKERS_FORMAT, fullBackup } from "./backup-files.js";
 import { bindBackupTransfers } from "./backup-transfer.js";
@@ -106,7 +106,8 @@ function trackingStatus(front, idle, settings, open, privacy) {
   if (!open) return "scheduled";
   if (front.status === "unfocused") return "unfocused";
   if (idle !== "active") return idle;
-  if (privacy?.mode === "skip" || front.site && isExcluded(front.site, settings.excluded)) return "excluded";
+  if (privacy?.mode === "skip" || front.site && (isExcluded(front.site, settings.excluded)
+    || !settings.showTabTitles && !Object.values(settings.websiteLogging).some(Boolean))) return "excluded";
   return front.status;
 }
 
@@ -115,14 +116,21 @@ async function transition(observation, prior, settings, offlineClock) {
   const front = settings.desktopEnabled && desktopApp && observation.front.status === "unfocused"
     ? { status: "tracking", site: "", app: desktopApp } : observation.front;
   const privacy = sitePrivacyFor(front.site, settings.sitePrivacy);
+  const logging = front.site ? settings.websiteLogging : null;
   const { open } = trackingWindow(at, settings.schedule, settings.overrideUntil);
   const status = offlineClock ? "offline-work" : trackingStatus(front, idleEvent ?? idle, settings, open, privacy);
   const current = {
-    at, site: ["category", "skip"].includes(privacy?.mode) ? "" : front.site, status, pauseMinutes: settings.idleMinutes,
+    at, site: logging?.site === false || ["category", "skip"].includes(privacy?.mode) ? "" : front.site,
+    status, pauseMinutes: settings.idleMinutes,
     idleGraceMinutes: settings.idleGraceMinutes, idleMaxMinutes: settings.idleMaxMinutes, breakTiers: settings.breakTiers,
   };
   const titlesAllowed = settings.showTabTitles && !privacy;
   if (status === "tracking") {
+    if (logging) {
+      if (!logging.duration) current.recording = logging.times ? "start" : "date";
+      else if (!logging.times) current.recording = "duration";
+      if (!logging.breakNames) current.omitBreakName = true;
+    }
     if (titlesAllowed) current.tabTitle = readTabTitle(front.tabTitle);
     let labels = labelsFor({ ...front, tabTitle: current.tabTitle }, settings.rules);
     if (privacy?.mode === "domain") labels = { hideCategory: true, ...(labels.personal ? { personal: true } : {}) };
@@ -130,6 +138,18 @@ async function transition(observation, prior, settings, offlineClock) {
       category: privacy.category || sessionCategory({ site: front.site, category: labels.category }, settings.categories) || "Uncategorized",
       ...(labels.personal ? { personal: true } : {}),
     };
+    if (logging) {
+      if (!current.site) labels.web = true;
+      if (!logging.category) {
+        delete labels.category;
+        labels.hideCategory = true;
+      } else if (!current.site && !labels.hideCategory && !labels.category) {
+        const category = sessionCategory(front, settings.categories);
+        if (category) labels.category = category;
+      }
+      if (!logging.project) delete labels.project;
+      if (!logging.tags) delete labels.tags;
+    }
     if (Object.keys(labels).length) current.labels = labels;
   }
   let earlier = [];
@@ -270,7 +290,8 @@ function currentStatus(observation) {
   return {
     status: previous.status,
     personal: Boolean(quiet?.personal || previous.visit?.personal),
-    site: quiet?.site ?? previous.visit?.site ?? (["category", "skip"].includes(mode) ? "" : observation.front.site),
+    site: quiet?.site ?? previous.visit?.site
+      ?? (!preferences.websiteLogging.site || ["category", "skip"].includes(mode) ? "" : observation.front.site),
     app: previous.visit?.app ?? quiet?.workVisits?.at(-1)?.app ?? quiet?.graceVisit?.app,
     focus: focusStatus(),
     offlineClock: previous.offlineClock ?? null,
@@ -343,6 +364,14 @@ function report(from, to, includeLive = false) {
 async function preferencesCheckpoint(observation, updated) {
   if (previous?.offlineClock) return { state: previous, changes: [] };
   const before = await transition(observation, previous, preferences);
+  const loggingChanged = preferences.showTabTitles !== updated.showTabTitles
+    || websiteLoggingFields.some(field => preferences.websiteLogging[field] !== updated.websiteLogging[field])
+    || JSON.stringify(preferences.sitePrivacy) !== JSON.stringify(updated.sitePrivacy);
+  if (loggingChanged && before.state.quiet) {
+    const closed = advance(before.state, { at: observation.at, status: "scheduled" }, browserId);
+    before.state = closed.state;
+    before.changes.push(...closed.changes);
+  }
   const after = await transition(observation, before.state, updated);
   return { state: after.state, changes: [...before.changes, ...after.changes] };
 }

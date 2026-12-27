@@ -109,6 +109,7 @@ export async function readSettingsFile(file, at, current, scheme) {
     privacyConfirmation: current.privacyConfirmation,
     idleMaxMinutes: file.preferences.idleMaxMinutes ?? current.idleMaxMinutes,
     showTabTitles: typeof showTabTitles === "boolean" ? showTabTitles : current.showTabTitles,
+    websiteLogging: file.preferences.websiteLogging ?? current.websiteLogging,
     offlineAutoStop: file.preferences.offlineAutoStop ?? current.offlineAutoStop,
     overrideUntil: 0,
     backupReminder: reminder && { ...reminder, since: localDay(at) },

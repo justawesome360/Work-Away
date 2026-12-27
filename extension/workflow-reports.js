@@ -1,7 +1,7 @@
 import { hourlySlices, PHASE_LABELS, summarize } from "./analytics.js";
 import { daysInRange, elapsedOf, hasTimes, isDay, offsetDay, phaseOf } from "./tracking.js";
 import { sessionCategory } from "./preferences.js";
-import { byId, dateLabel, duration, element, hourLabel, rangeLabel, send, timeLabel } from "./view.js";
+import { byId, dateLabel, duration, element, hourLabel, rangeLabel, send, sessionDuration, sessionTime, timeLabel } from "./view.js";
 
 /** Dialogs act on the selected range at the time they open. */
 export function bindWorkflows({ reload, current }) {
@@ -209,10 +209,10 @@ function buildTimesheet(paper, { rows, notes, from, to, preferences }, entries, 
     if (!entries || !rows.length) continue;
     paper.append(table(["Time", "Activity", "Category / Project", "Duration", ...(includeNotes ? ["Notes"] : [])],
       rows.map(row => [
-        hasTimes(row) ? `${timeLabel(row.start)} – ${timeLabel(row.end)}` : "No time log present",
+        sessionTime(row) || "No time log present",
         row.label || row.breakType || row.site || row.app || PHASE_LABELS[phaseOf(row)],
         [sessionCategory(row, preferences.categories), row.project].filter(Boolean).join(" / "),
-        duration(elapsedOf(row), true),
+        sessionDuration(row) || "No duration recorded",
         ...(includeNotes ? [row.note ?? ""] : []),
       ])));
   }

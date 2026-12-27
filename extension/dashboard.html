@@ -178,6 +178,27 @@
 
     <p class="notice daily-note" id="range-note" hidden></p>
     <section class="settings-grid" id="privacy-panel" hidden aria-label="Privacy">
+      <section class="card settings-card" id="default-logging" data-page-section="Default logging">
+        <header class="card-header"><h2>Default logging</h2></header>
+        <p class="field-help">Choose what new browsing activity records across all websites. Site rules can further limit what gets saved.</p>
+        <form class="settings-block" id="default-logging-form">
+          <div class="privacy-logging-fields" role="group" aria-label="Website logging details">
+            <label class="check-label"><input type="checkbox" data-logging-field="times" checked>Exact times</label>
+            <label class="check-label"><input type="checkbox" data-logging-field="duration" checked>Duration</label>
+            <label class="check-label"><input type="checkbox" data-logging-field="site" checked>Website domains</label>
+            <label class="check-label"><input id="show-tab-titles" type="checkbox" checked>Tab titles</label>
+            <label class="check-label"><input type="checkbox" data-logging-field="category" checked>Categories</label>
+            <label class="check-label"><input type="checkbox" data-logging-field="project" checked>Projects</label>
+            <label class="check-label"><input type="checkbox" data-logging-field="tags" checked>Tags</label>
+            <label class="check-label"><input type="checkbox" data-logging-field="breakNames" checked>Named breaks</label>
+          </div>
+          <p class="field-help">With exact times off, entries keep their date. With duration off, entries keep only the start time if exact times are on. Uncheck everything to skip website logging.</p>
+          <div class="input-actions">
+            <button class="button primary" type="submit">Save default logging</button>
+            <span class="save-feedback" id="default-logging-feedback" role="status"></span>
+          </div>
+        </form>
+      </section>
       <section class="card settings-card" id="site-privacy" data-page-section="Site tracking">
         <header class="card-header"><h2>Site tracking</h2></header>
         <p class="field-help">Choose what to record on a website and its subdomains. The most specific rule applies. For saved activity, use History cleanup.</p>
@@ -419,9 +440,8 @@
           </div>
         </div>
       </header>
-      <div class="timeline-tab-option" id="timeline-titles" data-page-section="Tab titles" role="group" aria-label="Tab title settings">
-        <label class="check-label"><input id="show-tab-titles" type="checkbox" aria-describedby="tab-titles-help" checked>Show tab titles</label>
-        <span id="tab-titles-help">Saves page titles for new work and personal sessions in this browser.</span>
+      <div class="timeline-tab-option" id="timeline-titles" data-page-section="Tab titles">
+        <a href="#default-logging">Tab titles and other logging settings</a>
       </div>
       <div class="input-actions timeline-group-option" role="group" aria-label="Combine sessions">
         <label class="check-label"><input id="combine-sessions" type="checkbox">Combine website sessions</label>

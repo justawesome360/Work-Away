@@ -47,9 +47,23 @@ export function phaseOf(session) {
   return session.kind ?? "work";
 }
 
-export const hasTimes = row => row.durationMs === undefined;
-export const elapsedOf = row => row.durationMs ?? row.end - row.start;
+export const hasDuration = row => row.noDuration !== true;
+export const hasTimes = row => hasDuration(row) && row.durationMs === undefined;
+export const elapsedOf = row => hasDuration(row) ? (row.durationMs ?? row.end - row.start) : 0;
 export const throughDay = row => row.through ?? row.day;
+
+export function recordedSession(session) {
+  if (!session.recording) return session;
+  const { recording, start, end, ...row } = session;
+  if (recording === "duration") return { ...row, durationMs: end - start };
+  return { ...row, noDuration: true, ...(recording === "start" ? { start } : {}) };
+}
+
+export function hasPrivateTiming(state) {
+  const quiet = state?.quiet;
+  return Boolean(state?.visit?.recording || state?.recentVisits?.some(row => row.recording)
+    || quiet?.recording || quiet?.graceVisit?.recording || quiet?.workVisits?.some(row => row.recording));
+}
 
 function updateSegment(changes, segment, previousEnd, end) {
   if (previousEnd === end) return;
@@ -57,7 +71,7 @@ function updateSegment(changes, segment, previousEnd, end) {
   for (let day = localDay(Math.min(previousEnd, end)); day <= lastDay; day = offsetDay(day, 1)) {
     const start = Math.max(segment.start, new Date(`${day}T00:00:00`).getTime());
     const stop = Math.min(end, new Date(`${offsetDay(day, 1)}T00:00:00`).getTime());
-    const { labels, ...row } = segment;
+    const { labels, omitBreakName, ...row } = segment;
     changes.push({ ...row, day, start, end: stop });
   }
 }
@@ -74,6 +88,8 @@ function addBreak(changes, quiet, kind, start, end, id = quiet.id) {
   if (end <= start) return;
   const breakType = breakTypeAt(quiet.tiers, end - start);
   updateSegment(changes, { site: quiet.site, start, id, kind, ...(breakType ? { breakType } : {}),
+    ...(quiet.recording ? { recording: quiet.recording } : {}),
+    ...(quiet.web ? { web: true } : {}),
     ...(quiet.category ? { category: quiet.category } : {}),
     ...(quiet.hideCategory ? { hideCategory: true } : {}),
     ...(quiet.personal ? { personal: true } : {}) }, start, end);
@@ -106,7 +122,8 @@ function finishQuiet(changes, quiet, end) {
 }
 
 export function advance(previous, sample, browserId) {
-  const { at, site, tabTitle, status, quietSince, pauseMinutes, idleGraceMinutes, idleMaxMinutes, labels, breakTiers } = sample;
+  const { at, site, tabTitle, status, quietSince, pauseMinutes, idleGraceMinutes, idleMaxMinutes,
+    labels, breakTiers, recording, omitBreakName } = sample;
   const sameSession = previous?.browserId === browserId && at >= previous.checkedAt;
   const prior = sameSession && (previous.quiet || canContinue(previous, browserId, at))
     ? previous : null;
@@ -135,12 +152,14 @@ export function advance(previous, sample, browserId) {
     const origin = earlierVisits.find(visit => visit.end > start) ?? working;
     quiet = {
       start, until: start + pauseMinutes * 60_000, site: origin.site, wholeGap: true,
+      ...(origin.recording ? { recording: origin.recording } : {}),
+      ...(origin.web ? { web: true } : {}),
       ...(origin.category ? { category: origin.category } : {}),
       ...(origin.hideCategory ? { hideCategory: true } : {}),
       ...(origin.personal ? { personal: true } : {}),
       ...(idleGraceMinutes ? { workUntil, workVisits: [...earlierVisits, working] } : {}),
       ...(idleMaxMinutes ? { skipAt: start + idleMaxMinutes * 60_000 } : {}),
-      id: crypto.randomUUID(), pending: true, ...(breakTiers?.length ? { tiers: breakTiers } : {}),
+      id: crypto.randomUUID(), pending: true, ...(!origin.omitBreakName && breakTiers?.length ? { tiers: breakTiers } : {}),
     };
     for (const visit of earlierVisits) {
       if (visit.end > start) updateSegment(changes, visit, visit.end, Math.max(visit.start, start));
@@ -160,18 +179,20 @@ export function advance(previous, sample, browserId) {
   let visit = null;
   let recentVisits = [];
   if (status === "tracking") {
-    const sameSite = working && working.site === site;
-    const sameTitle = working?.tabTitle === tabTitle;
-    const sameLabels = JSON.stringify(working?.labels) === JSON.stringify(labels);
+    const sameVisit = working && working.site === site && working.tabTitle === tabTitle
+      && working.recording === recording && working.omitBreakName === omitBreakName
+      && JSON.stringify(working.labels) === JSON.stringify(labels);
     if (working) {
       // Keep recent title transitions available for the idle timer's backdating.
       const cutoff = at - (INPUT_IDLE_SECONDS + 1) * 1000;
       recentVisits = earlierVisits.filter(row => row.end > cutoff);
-      if ((!sameSite || !sameTitle || !sameLabels) && working.start < at) recentVisits.push({ ...working, end: at });
+      if (!sameVisit && working.start < at) recentVisits.push({ ...working, end: at });
     }
-    visit = sameSite && sameTitle && sameLabels
+    visit = sameVisit
       ? { ...working, end: at }
-      : { id: crypto.randomUUID(), site, start: at, end: at, kind: "work", ...labels, ...(labels ? { labels } : {}), ...(tabTitle ? { tabTitle } : {}) };
+      : { id: crypto.randomUUID(), site, start: at, end: at, kind: "work", ...labels,
+        ...(labels ? { labels } : {}), ...(tabTitle ? { tabTitle } : {}),
+        ...(recording ? { recording } : {}), ...(omitBreakName ? { omitBreakName } : {}) };
   }
   const phase = quiet ? "break" : status;
   const state = { browserId, checkedAt: at, status: phase, visit, quiet };

@@ -1,13 +1,16 @@
 import { categoryKey } from "./analytics.js";
 import { sessionCategory } from "./preferences.js";
-import { phaseOf, elapsedOf } from "./tracking.js";
+import { phaseOf, elapsedOf, hasDuration } from "./tracking.js";
 import { byId } from "./view.js";
 
 const groupLabels = { sites: "website", categories: "category", titles: "tab title" };
 const activeWork = row => phaseOf(row) === "work";
 
 function identifyGroup(row, mode, rules) {
-  if (mode === "sites") return { key: `site/${row.site || ""}`, name: row.site || "Offline activity" };
+  if (mode === "sites") {
+    if (!row.site && row.web) return { key: "unnamed-website", name: "Unnamed website activity" };
+    return { key: `site/${row.site || ""}`, name: row.site || "Offline activity" };
+  }
   if (mode === "categories") {
     const category = sessionCategory(row, rules);
     return { key: categoryKey(category), name: category || "Uncategorized" };
@@ -27,6 +30,7 @@ export function createChartGroups(sessions, preferences) {
     const identify = row => identifyGroup(row, mode, preferences.categories);
     const records = new Map();
     for (const row of activeOnly ? active : sessions) {
+      if (!hasDuration(row)) continue;
       const identity = identify(row);
       if (!identity) continue;
       const { key, name } = identity;
@@ -46,7 +50,7 @@ export function createChartGroups(sessions, preferences) {
     cache.set(cacheKey, choices);
     return choices;
   }
-  const active = sessions.filter(activeWork);
+  const active = sessions.filter(row => activeWork(row) && hasDuration(row));
   return { sessions, active, groups, showTabTitles: preferences.showTabTitles };
 }
 
@@ -115,7 +119,7 @@ export function bindChartGrouping(id, draw, select, { activeOnly = false, initia
     message.hidden = !noTitles;
     if (noTitles) {
       message.textContent = titlesHidden
-        ? "Turn on Show tab titles in Timeline to see this report."
+        ? "Turn on Tab titles under Privacy → Default logging to see this report."
         : "No tab titles recorded in this period.";
     }
     render();

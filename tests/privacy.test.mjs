@@ -9,6 +9,7 @@ import { planPrivacy, sessionKey, sessionReference } from "../extension/privacy-
 import { readPrivacyConfirmation } from "../extension/privacy-options.js";
 import { readEdit, visibleSessions } from "../extension/sessions.js";
 import { sortTimeline } from "../extension/timeline-grouping.js";
+import { advance, hasPrivateTiming, recordedSession } from "../extension/tracking.js";
 
 const day = "2026-12-25";
 const at = Date.parse(day + "T09:00:00");
@@ -37,6 +38,71 @@ test("site rules inherit through subdomains and preserve existing title exclusio
   assert.equal(sitePrivacyFor("notexample.com", next.sitePrivacy), undefined);
   assert.equal(sessionCategory({ site: "example.com", hideCategory: true }, prefs.categories), "");
   assert.equal(changePreferences(next, { privacyConfirmation: { enabled: false } }).privacyConfirmation.enabled, true);
+});
+
+test("new logging details default to on and independent changes preserve saved choices", () => {
+  const defaults = readPreferences();
+  assert.equal(defaults.showTabTitles, true);
+  assert.ok(Object.values(defaults.websiteLogging).every(Boolean));
+  const first = changePreferences(defaults, { showTabTitles: false, websiteLogging: { times: false, site: false } });
+  const next = changePreferences(first, { websiteLogging: { duration: false } });
+  assert.equal(next.showTabTitles, false);
+  assert.deepEqual(next.websiteLogging, {
+    times: false, duration: false, site: false, category: true, project: true, tags: true, breakNames: true,
+  });
+});
+
+test("website visits and their breaks keep only the permitted timing fields", () => {
+  const timingFields = session => Object.keys(session).filter(key =>
+    ["start", "end", "durationMs", "noDuration", "recording"].includes(key)).sort();
+  for (const [recording, fields] of [
+    [undefined, ["end", "start"]], ["duration", ["durationMs"]],
+    ["start", ["noDuration", "start"]], ["date", ["noDuration"]],
+  ]) {
+    const sample = { at, site: "example.com", status: "tracking", pauseMinutes: 5, recording, omitBreakName: true };
+    const initial = advance(null, sample, "browser");
+    assert.equal(hasPrivateTiming(initial.state), Boolean(recording));
+    const breakTiers = [{ name: "Named break", minutes: 0 }];
+    const away = advance(initial.state, { ...sample, at: at + minute, status: "unfocused", breakTiers }, "browser");
+    const next = advance(away.state, { ...sample, at: at + 2 * minute }, "browser");
+    for (const change of [...away.changes, ...next.changes]) {
+      const saved = recordedSession(change);
+      assert.deepEqual(timingFields(saved), fields);
+      assert.equal(saved.breakType, undefined);
+      if (recording === "duration") assert.equal(saved.durationMs, minute);
+    }
+  }
+});
+
+test("backups, sync and CSV retain a start-only visit without inventing a duration", () => {
+  const visit = { id: "visit", day, site: "", web: true, kind: "work", start: at, noDuration: true, tabTitle: "Title retained" };
+  const full = makeBackup([visit], [], []);
+  assert.equal(full.version, 5);
+  const sync = makeBackup([visit], [], [], [], { sync: true });
+  assert.equal(sync.version, 3);
+  assert.deepEqual(sync.sessions, []);
+  assert.deepEqual(sync.visits, [visit]);
+  for (const backup of [full, sync]) {
+    const [restored] = readBackup(JSON.parse(JSON.stringify(backup))).sessions;
+    assert.equal(restored.tabTitle, "Title retained");
+    assert.equal(restored.start, at);
+    assert.equal(restored.end, undefined);
+    assert.equal(restored.durationMs, undefined);
+    assert.equal(summarize([restored]).totals.work, 0);
+  }
+  assert.throws(() => readBackup({ ...full, sessions: [{ ...visit, end: at + minute }] }), /Invalid reduced history/);
+  const csv = activityCsv([visit], { ...scope, detail: "full" });
+  const cells = csv.trim().split("\r\n").at(-1).split(",");
+  assert.equal(cells[6], JSON.stringify(new Date(at).toISOString()));
+  assert.deepEqual(cells.slice(7, 12), ['""', '""', '""', '""', '""']);
+});
+
+test("cleanup can remove the start of a visit recorded without duration", () => {
+  const visit = { id: "visit", day, site: "example.com", kind: "work", start: at, noDuration: true };
+  const plan = planPrivacy([visit], [], prefs, { ...scope, operation: "reduce", removeTimes: true }, at + minute);
+  assert.equal(plan.added[0].start, undefined);
+  assert.equal(plan.added[0].noDuration, true);
+  assert.equal(plan.added[0].durationMs, undefined);
 });
 
 test("daily totals retain elapsed time and erase original titles and timestamps from backups", () => {

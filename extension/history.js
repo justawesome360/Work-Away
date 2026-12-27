@@ -2,9 +2,12 @@ import { changeAppearanceLibrary, upgradeAppearance } from "./appearance-presets
 import { readLayout } from "./customization.js";
 import { databaseTransactions, requestResult, transactionDone } from "./indexed-db.js";
 import { changeLayoutLibrary, detachLegacyLayouts, migrateLayouts } from "./layout-presets.js";
+import { hasPrivateTiming, recordedSession } from "./tracking.js";
 
 let appearanceChannel;
 let layoutChannel;
+let savedPrivateTracker;
+const privateTrackerKey = "private-tracker";
 
 export function appearanceUpdates() {
   return appearanceChannel ??= new BroadcastChannel("work-and-away-appearance");
@@ -29,6 +32,11 @@ export async function readTracker() {
   const [state, preferences] = await Promise.all([
     requestResult(store.get("state")), requestResult(store.get("preferences")),
   ]);
+  if (state?.privateCheckpoint) {
+    const snapshots = (await chrome.storage.session.get(privateTrackerKey))[privateTrackerKey];
+    savedPrivateTracker = [snapshots?.current, snapshots?.previous].find(snapshot => snapshot?.id === state.privateCheckpoint);
+    return { state: savedPrivateTracker?.state ?? (state.offlineClock ? { offlineClock: state.offlineClock } : undefined), preferences };
+  }
   return { state, preferences };
 }
 
@@ -96,10 +104,19 @@ export async function changeLayout(action, scheme) {
   layoutUpdates().postMessage(null);
 }
 
-function writeCheckpoint(tracker, sessions, { state, changes }) {
+async function prepareTracker(state) {
+  if (!hasPrivateTiming(state)) return { state };
+  // Keep live timing through worker restarts without putting exact times on disk.
+  // The prior snapshot remains usable if the IndexedDB commit is interrupted.
+  const snapshot = { id: crypto.randomUUID(), state };
+  await chrome.storage.session.set({ [privateTrackerKey]: { current: snapshot, previous: savedPrivateTracker ?? null } });
+  return { snapshot, state: { privateCheckpoint: snapshot.id, ...(state.offlineClock ? { offlineClock: state.offlineClock } : {}) } };
+}
+
+function writeCheckpoint(tracker, sessions, state, changes) {
   tracker.put(state, "state");
   for (const session of changes) {
-    if (session.end > session.start) sessions.put(session);
+    if (session.end > session.start) sessions.put(recordedSession(session));
     else sessions.delete([session.day, session.id]);
   }
 }
@@ -115,13 +132,14 @@ function notifyPersonalization() {
 }
 
 export async function saveTracking({ state, changes, edits = [] }, preferences, personalization) {
+  const prepared = await prepareTracker(state);
   const stores = ["sessions", "tracking"];
   if (edits.length) stores.push("edits");
   const transaction = await startTransaction(stores, "readwrite");
   const saved = transactionDone(transaction);
   const sessions = transaction.objectStore("sessions");
   const tracker = transaction.objectStore("tracking");
-  writeCheckpoint(tracker, sessions, { state, changes });
+  writeCheckpoint(tracker, sessions, prepared.state, changes);
   if (preferences) tracker.put(preferences, "preferences");
   if (personalization) writePersonalization(tracker, personalization);
   if (edits.length) {
@@ -129,6 +147,7 @@ export async function saveTracking({ state, changes, edits = [] }, preferences, 
     for (const entry of edits) entries.put(entry);
   }
   await saved;
+  savedPrivateTracker = prepared.snapshot;
   if (personalization) notifyPersonalization();
 }
 
@@ -171,6 +190,7 @@ export async function saveEdits(entries) {
 }
 
 export async function savePrivacyHistory(plan, state) {
+  const prepared = state && await prepareTracker(state);
   const transaction = await startTransaction(["sessions", "edits", "tracking"], "readwrite");
   const done = transactionDone(transaction);
   const sessions = transaction.objectStore("sessions");
@@ -179,22 +199,24 @@ export async function savePrivacyHistory(plan, state) {
   for (const row of plan.removed) sessions.delete([row.day, row.id]);
   for (const row of plan.added) sessions.put(row);
   for (const row of plan.edits) edits.put(row);
-  if (state) tracker.put(state, "state");
+  if (prepared) tracker.put(prepared.state, "state");
   const imported = plan.removed.filter(row => row.syncSource).map(row => row.id);
   if (imported.length) {
     const request = tracker.get("privacy-removed-sync-ids");
     request.onsuccess = () => tracker.put([...new Set([...(request.result ?? []), ...imported])], "privacy-removed-sync-ids");
   }
   await done;
+  if (prepared) savedPrivateTracker = prepared.snapshot;
 }
 
 export async function mergeHistory(incoming, liveIds, edits, preferences, notes, { syncDevice, checkpoint, personalization } = {}) {
+  const prepared = checkpoint && await prepareTracker(checkpoint.state);
   const transaction = await startTransaction(["sessions", "edits", "tracking"], "readwrite");
   const done = transactionDone(transaction);
   const store = transaction.objectStore("sessions");
   const tracker = transaction.objectStore("tracking");
   const suppressed = syncDevice && tracker.get("privacy-removed-sync-ids");
-  if (checkpoint) writeCheckpoint(tracker, store, checkpoint);
+  if (prepared) writeCheckpoint(tracker, store, prepared.state, checkpoint.changes);
   const request = store.getAll();
   const editStore = transaction.objectStore("edits");
   for (const entry of edits) editStore.put(entry);
@@ -240,6 +262,7 @@ export async function mergeHistory(incoming, liveIds, edits, preferences, notes,
   };
 
   await done;
+  if (prepared) savedPrivateTracker = prepared.snapshot;
   if (personalization) notifyPersonalization();
   return { added, extended };
 }

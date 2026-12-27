@@ -1,4 +1,4 @@
-import { elapsedOf, hasTimes, phaseOf, throughDay } from "./tracking.js";
+import { elapsedOf, hasDuration, hasTimes, phaseOf, throughDay } from "./tracking.js";
 
 const websites = new Intl.Collator(undefined, { sensitivity: "base", numeric: true });
 
@@ -34,19 +34,24 @@ export function combineTimelineSessions(rows, byTitle) {
 }
 
 export function sortTimeline(entries, sort) {
-  const untimed = entries.filter(row => !hasTimes(row));
+  const untimed = entries.filter(row => row.start === undefined);
   if (untimed.length) {
-    const timed = sortTimeline(entries.filter(hasTimes), sort);
+    const timed = sortTimeline(entries.filter(row => row.start !== undefined), sort);
     untimed.sort((a, b) => throughDay(b).localeCompare(throughDay(a)) || elapsedOf(b) - elapsedOf(a));
     entries.splice(0, entries.length);
     for (const row of timed.concat(untimed)) entries.push(row);
     return entries;
   }
-  const newest = (a, b) => (b.latestStart ?? b.start) - (a.latestStart ?? a.start) || b.end - a.end || b.start - a.start;
-  const elapsed = entry => entry.elapsed ?? entry.end - entry.start;
-  if (sort === "shortest") return entries.sort((a, b) => elapsed(a) - elapsed(b) || newest(a, b));
-  if (sort === "longest") return entries.sort((a, b) => elapsed(b) - elapsed(a) || newest(a, b));
-  if (sort === "oldest") return entries.sort((a, b) => a.start - b.start || a.end - b.end);
+  const endOrStart = row => row.end ?? row.start;
+  const newest = (a, b) => (b.latestStart ?? b.start) - (a.latestStart ?? a.start)
+    || endOrStart(b) - endOrStart(a) || b.start - a.start;
+  const elapsed = entry => entry.elapsed ?? elapsedOf(entry);
+  if (sort === "shortest" || sort === "longest") {
+    const direction = sort === "shortest" ? 1 : -1;
+    return entries.sort((a, b) => Number(hasDuration(b)) - Number(hasDuration(a))
+      || direction * (elapsed(a) - elapsed(b)) || newest(a, b));
+  }
+  if (sort === "oldest") return entries.sort((a, b) => a.start - b.start || endOrStart(a) - endOrStart(b));
   if (sort === "site-asc" || sort === "site-desc") {
     const direction = sort === "site-asc" ? 1 : -1;
     return entries.sort((a, b) => {

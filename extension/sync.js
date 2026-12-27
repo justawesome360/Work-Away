@@ -1,5 +1,5 @@
 import { makeBackup, readBackup } from "./backup.js";
-import { localDay, offsetDay } from "./tracking.js";
+import { hasTimes, localDay, offsetDay } from "./tracking.js";
 
 export const SYNC_ALARM = "history-sync";
 const devicePattern = /^[a-z0-9-]{1,64}$/i;
@@ -68,7 +68,7 @@ function withoutTitle(row) {
 }
 
 function localParts(row, device) {
-  if (row.durationMs !== undefined) return [{ ...row, syncSource: device }];
+  if (!hasTimes(row)) return [{ ...row, syncSource: device }];
   const parts = [];
   for (let day = localDay(row.start), at = row.start; at < row.end; day = offsetDay(day, 1)) {
     const next = Math.min(row.end, Date.parse(offsetDay(day, 1) + "T00:00:00"));
